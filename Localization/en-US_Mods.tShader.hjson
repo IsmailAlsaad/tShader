@@ -1,1 +1,10 @@
+Configs: {
+	TShaderConfig: {
+		DisplayName: T Shader Config
 
+		FxcPath: {
+			Label: Fxc Path
+			Tooltip: ""
+		}
+	}
+}
