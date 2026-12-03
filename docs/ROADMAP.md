@@ -4,7 +4,7 @@ Legend: `[ ]` not started, `[~]` applied untested, `[x]` tested done. One chat =
 
 ## Progress
 - [x] P0 Foundation (P0a, P0b, P0c tested)
-- [~] P1 Compile loop (template, fxc hot-recompile, ShaderHelper): P1a applied untested
+- [~] P1 Compile loop (template, fxc hot-recompile, ShaderHelper): P1a tested, P1b applied untested
 - [ ] P2 Codegen (graph JSON to HLSL, 15 nodes)
 - [ ] P3 Preview (quad panel, parameter-only value edits)
 - [ ] P4a Editor UI: canvas, nodes, wires
@@ -48,14 +48,14 @@ fxc source: `fxc.exe` is Microsoft's binary (the copy in the Luminance repo is t
 **Goal:** save an `.fx`, see it change in game with no reload.
 **Design:** `FxcRunner` (process, timeout, error capture; finds fxc by: a path in the client config, then the newest `Windows Kits\10\bin\<version>\x64\fxc.exe`, then a readable error that includes `winget install Microsoft.WindowsSDK.10.0.22621`; never bundled; when none is found it shows an in-game message with the copy-paste install command and puts that command on the clipboard, verifying the clipboard API in P1; the same command is in `README.md` and the Workshop description), `FileSystemWatcher` on the target mod's source folder, `ShaderHelper` (load with `RequestIfExists`-style safety, type-dispatching `TrySetParameter` with cache, auto `globalTime`, `textureSizeN`). Errors shown in chat. Runs only in singleplayer with the source folder present.
 **Patches:**
-1. P1a [~]: `Core/Compile/FxcRunner.cs` (locator, `Compile`, `Report`; the missing-fxc message goes to chat, `client.log` and the clipboard, once per session), `TShaderConfig` (client config `FxcPath`; a path to a missing file simulates a missing fxc), `Common/DevToolGuard.cs`, and a temporary `/tshaderspike compile` test mode.
-2. P1b [ ]: `ShaderHelper`, `ModSourceFinder` (logs which candidate path matched), spike rewired to them.
+1. P1a [x]: `Core/Compile/FxcRunner.cs` (locator, `Compile`, `Report`; the missing-fxc message goes to chat, `client.log` and the clipboard, once per session), `TShaderConfig` (client config `FxcPath`; a path to a missing file simulates a missing fxc), `Common/DevToolGuard.cs`, and a temporary `/tshaderspike compile` test mode.
+2. P1b [~]: `Core/Compile/ShaderHelper.cs` (load from bytes or packed asset, `TrySetParameter` overloads that remember values and replay them after a reload, `SetTexture` sets `uImageN` + `textureSizeN`, `Apply()` sets `globalTime` and applies the pass; main thread only), `Core/Compile/ModSourceFinder.cs` (needs `build.txt`, logs which candidate matched), spike rewired: `/tshaderspike compile` now hot-loads the compiled result through `ShaderHelper`.
 3. P1c [ ]: `ShaderWatcher` (debounced, off-thread compile, main-thread swap), P0b spike removed.
 **Test checklist:**
 - [ ] Editing a test `.fx` updates the on-screen effect within about a second.
 - [ ] A syntax error shows a readable message and keeps the old shader running.
 - [ ] Loading a world on a server or in multiplayer does nothing and logs nothing scary.
-- [ ] With fxc not found (the P1 patch gives a way to simulate this), the in-game message shows the install command and the clipboard holds it.
+- [x] With fxc not found (P1a: set `FxcPath` to a bogus path), the in-game message shows the install command and the clipboard holds it.
 
 ## P2 Codegen
 **Goal:** a JSON graph becomes a valid `.fx`.

@@ -19,20 +19,14 @@ namespace tShader.Core.Compile
 	// Dev-tool rule: singleplayer only, never on a dedicated server.
 	public class ShaderSpikeSystem : ModSystem
 	{
-		private Effect effect;
-		private bool effectFromDisk;
+		private ShaderHelper helper = new ShaderHelper();
 		private string activeLabel = "";
 
 		public bool DevToolAllowed => DevToolGuard.Allowed;
 
-		// Tries Main.SavePath\ModSources first, then the sibling tModLoader folder. The spike logs which one hit.
 		public string FindSourceFolder()
 		{
-			string a = Path.Combine(Main.SavePath, "ModSources", Mod.Name);
-			if (Directory.Exists(a))
-				return a;
-			string b = Path.GetFullPath(Path.Combine(Main.SavePath, "..", "tModLoader", "ModSources", Mod.Name));
-			return Directory.Exists(b) ? b : null;
+			return ModSourceFinder.Find(Mod);
 		}
 
 		public string Run(string mode)
@@ -48,21 +42,34 @@ namespace tShader.Core.Compile
 				FxcRunner runner = ModContent.GetInstance<FxcRunner>();
 				Task.Run(() => {
 					FxcResult compiled = runner.Compile(fxPath);
-					Main.QueueMainThreadAction(() => runner.Report(compiled, "TestSpike.fx"));
+					Main.QueueMainThreadAction(() => {
+						runner.Report(compiled, "TestSpike.fx");
+						if (!compiled.Ok)
+							return;
+						if (helper.LoadFromBytes(compiled.Bytes, out string reloadError)) {
+							activeLabel = "compiled";
+							Main.NewText("tShader: TestSpike.fx loaded into the spike.", Color.LightGreen);
+						}
+						else {
+							Mod.Logger.Error("tShader: loading compiled TestSpike.fx failed: " + reloadError);
+							Main.NewText("tShader: load failed (old shader kept): " + reloadError, Color.OrangeRed);
+						}
+					});
 				});
 				return "Spike: compiling TestSpike.fx...";
 			}
 
 			if (mode == "off") {
-				SetEffect(null, false, "");
+				helper.Unload();
+				activeLabel = "";
 				return "Spike off.";
 			}
 
 			try {
 				if (mode == "asset") {
-					if (!ModContent.RequestIfExists<Effect>("tShader/Assets/Effects/TestSpike", out Asset<Effect> asset, AssetRequestMode.ImmediateLoad))
-						return "No packed asset tShader/Assets/Effects/TestSpike. Compile the .fxc first, then Build + Reload.";
-					SetEffect(asset.Value, false, "asset");
+					if (!helper.LoadFromAsset("tShader/Assets/Effects/TestSpike", out string assetError))
+						return assetError + " Compile the .fxc first, then Build + Reload.";
+					activeLabel = "asset";
 					Mod.Logger.Info("tShader spike: loaded packed asset OK.");
 					return "Spike on: loaded from the packed mod asset.";
 				}
@@ -74,8 +81,9 @@ namespace tShader.Core.Compile
 					string path = Path.Combine(folder, "Assets", "Effects", "TestSpike.fxc");
 					if (!File.Exists(path))
 						return "File not found: " + path;
-					Effect fromDisk = new Effect(Main.instance.GraphicsDevice, File.ReadAllBytes(path));
-					SetEffect(fromDisk, true, "disk");
+					if (!helper.LoadFromBytes(File.ReadAllBytes(path), out string diskError))
+						return "Load failed: " + diskError;
+					activeLabel = "disk";
 					Mod.Logger.Info("tShader spike: loaded from disk OK: " + path);
 					return "Spike on: loaded straight from disk (" + path + ").";
 				}
@@ -88,26 +96,9 @@ namespace tShader.Core.Compile
 			return "Usage: /tshaderspike asset | disk | compile | off";
 		}
 
-		private void SetEffect(Effect next, bool fromDisk, string label)
-		{
-			DisposeDiskEffect();
-			effect = next;
-			effectFromDisk = fromDisk;
-			activeLabel = label;
-		}
-
-		private void DisposeDiskEffect()
-		{
-			if (effect != null && effectFromDisk) {
-				Effect old = effect;
-				Main.QueueMainThreadAction(() => old.Dispose());
-			}
-		}
-
 		public override void Unload()
 		{
-			DisposeDiskEffect();
-			effect = null;
+			helper.Unload();
 		}
 
 		public override void ModifyInterfaceLayers(List<GameInterfaceLayer> layers)
@@ -123,15 +114,15 @@ namespace tShader.Core.Compile
 
 		private void DrawSpike(SpriteBatch spriteBatch)
 		{
-			if (effect == null || !DevToolAllowed)
+			if (!helper.Loaded || !DevToolAllowed)
 				return;
 
-			effect.Parameters["globalTime"]?.SetValue((float)(Main.timeForVisualEffects / 60.0));
-			effect.Parameters["uColor"]?.SetValue(new Vector4(1f, 0.55f, 0.2f, 1f));
+			helper.TrySetParameter("uColor", new Vector4(0.2f, 0.8f, 1f, 1f));
+			helper.TrySetParameter("uNoSuchParameter", 1f);
 
 			spriteBatch.End();
-			spriteBatch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullNone, effect, Main.UIScaleMatrix);
-			effect.CurrentTechnique.Passes[0].Apply();
+			spriteBatch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullNone, helper.Effect, Main.UIScaleMatrix);
+			helper.Apply();
 			spriteBatch.Draw(TextureAssets.MagicPixel.Value, new Rectangle(100, 200, 256, 256), Color.White);
 			spriteBatch.End();
 			spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, Main.DefaultSamplerState, DepthStencilState.None, Main.Rasterizer, null, Main.UIScaleMatrix);
