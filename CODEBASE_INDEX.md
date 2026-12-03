@@ -29,7 +29,8 @@ tModLoader/other bases -> project types:
 ## Non-code files (png omitted; sprites follow <Name>_On/_Off/_On_FirstLiquid naming)
 - (root)/: .gitattributes, .gitignore, LICENSE; tShader.csproj; build.txt, description.txt, description_workshop.txt
 - Assets/Effects/: TestSpike.fx; TestSpike.fxc
+- Assets/Templates/: SpriteQuad.fx
 - Localization/: en-US_Mods.tShader.hjson
 - Properties/: launchSettings.json
-- docs/: ROADMAP.md
+- docs/: ROADMAP.md, SHADER_CONTRACT.md
 - tools/: patch_engine.ps1
