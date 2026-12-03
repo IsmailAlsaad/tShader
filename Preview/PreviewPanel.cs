@@ -51,11 +51,14 @@ namespace tShader.Preview
 				height += 16;
 
 			// Panel space: the panel is shrunk (never enlarged) so the whole of it fits the screen at the current UI scale.
-			float uiWidth = Main.screenWidth / Main.UIScale;
-			float uiHeight = Main.screenHeight / Main.UIScale;
+			// Inside a UI-scale layer Main.mouseX/Y are already in UI space (the space this panel draws in), so the mouse is only divided by fit.
+			// The visible UI size comes from the real viewport (always unscaled pixels), so it is right whether or not Main.screenWidth is already UI-scaled here.
+			Viewport viewport = Main.instance.GraphicsDevice.Viewport;
+			float uiWidth = viewport.Width / Main.UIScale;
+			float uiHeight = viewport.Height / Main.UIScale;
 			float fit = MathHelper.Clamp(Math.Min((uiWidth - 8f) / width, (uiHeight - 8f) / height), 0.4f, 1f);
 			Matrix panelMatrix = Matrix.CreateScale(fit, fit, 1f) * Main.UIScaleMatrix;
-			Vector2 mouse = new Vector2(Main.mouseX, Main.mouseY) / (Main.UIScale * fit);
+			Vector2 mouse = new Vector2(Main.mouseX, Main.mouseY) / fit;
 			spriteBatch.End();
 			spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, Main.DefaultSamplerState, DepthStencilState.None, Main.Rasterizer, null, panelMatrix);
 			float maxX = Math.Max(0f, uiWidth / fit - width);

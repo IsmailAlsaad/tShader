@@ -6,7 +6,7 @@ Legend: `[ ]` not started, `[~]` applied untested, `[x]` tested done. One chat =
 - [x] P0 Foundation (P0a, P0b, P0c tested)
 - [x] P1 Compile loop (P1a, P1b, P1c tested)
 - [x] P2 Codegen (graph JSON to HLSL, 15 nodes): P2a to P2d tested
-- [~] P3 Preview (quad panel, parameter-only value edits): P3a applied (quad invisible, panel ignored UI scale), P3b applied untested
+- [~] P3 Preview (quad panel, parameter-only value edits): P3a applied (quad invisible, panel ignored UI scale), P3b applied (animation works, panel fits the screen), P3c applied untested (mouse offset at non-100% UI scale)
 - [ ] P4a Editor UI: canvas, nodes, wires
 - [ ] P4b Editor UI: search menu, pickers, save/load
 - [ ] P5 Export and polish
@@ -124,8 +124,10 @@ fxc source: `fxc.exe` is Microsoft's binary (the copy in the Luminance repo is t
 - Shown on the panel: what is displayed, the last compile result, and the last problem in red. Compile results still go to chat and `client.log` (P1c).
 **Patches:**
 1. P3a [~]: `Core/Codegen/NodeValueReader.cs`, `GraphSignature.cs`, `Preview/PreviewParam.cs`, `PreviewTextures.cs`, `PreviewSystem.cs`, `PreviewPanel.cs`; `GraphGen.Generate` extracted; `ShaderHelper.ClearValues`; `ShaderWatcher` exposes state and loses the stand-in quad; command `/tshader preview [<graph> | off | tex <slot> <name or path>]`; test graph `dissolve_noise.json` (dissolve driven by the noise texture in slot 1).
-2. P3b [~]: fix from the P3a test: `/tshader preview dissolve_noise` showed the backdrop but no animated quad, and the panel ignored the UI scale. Panel now draws in its own matrix (`Matrix.CreateScale(fit) * Main.UIScaleMatrix`, fit = largest scale up to 1 that makes the whole panel fit the screen, minimum 0.4); mouse and clamp use the same space. Slots 1 to 3 are also bound with `GraphicsDevice.Textures[slot]` / `SamplerStates[slot]` right before the quad draw (SpriteBatch only binds slot 0; unproven that this was the cause, see test list).
+2. P3b [~]: fix from the P3a test: `/tshader preview dissolve_noise` showed the backdrop but no animated quad, and the panel ignored the UI scale. Panel now draws in its own matrix (`Matrix.CreateScale(fit) * Main.UIScaleMatrix`, fit = largest scale up to 1 that makes the whole panel fit the screen, minimum 0.4); mouse and clamp use the same space. Slots 1 to 3 are also bound with `GraphicsDevice.Textures[slot]` / `SamplerStates[slot]` right before the quad draw (SpriteBatch only binds slot 0; unproven that this was the cause, see test list). Result: the animation works and the panel fits; mouse clicks were offset at a UI scale other than 100%.
+3. P3c [~]: `Preview/PreviewPanel.cs` only. Cause: inside an `InterfaceScaleType.UI` layer `Main.mouseX/Y` are already in UI space (tModLoader's ExampleMod draggable panel uses them directly), so P3b's `/ (Main.UIScale * fit)` divided by the scale twice. The mouse is now `Main.mouse / fit`. The visible UI size now comes from `GraphicsDevice.Viewport / Main.UIScale` instead of `Main.screenWidth / Main.UIScale`, because `Main.screenWidth` may already be UI-scaled inside the layer (not confirmed in the local source). Shrink-to-fit and the draw matrix are unchanged.
 **Test checklist:**
+- [ ] P3c: at UI scale 75%, 100%, 150% and the maximum, every click and drag lands exactly where the cursor points (slot buttons, all sliders, title-bar drag, x button); the panel stays on screen at every edge; tooltips still draw; the player does not swing an item while the cursor is over the panel.
 - [ ] `/tshader preview dissolve_noise`: the panel appears with the quad dissolving through a noise pattern, sliders Speed, Softness and Tint (R, G, B, A), slot buttons for slots 0 and 1, status "compiled in N ms".
 - [ ] Slider drag changes the preview with no recompile: dragging Speed or Softness changes the animation at once, and no new "compiled" line appears in chat or `client.log`.
 - [ ] Edit `docs\TestGraphs\dissolve_noise.json`, change the Speed `value` (1 to 3) and save: chat says "values only, no recompile", the slider moves to the new value, no compile.
