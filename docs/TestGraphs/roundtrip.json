@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "name": "RoundTrip",
+  "profile": "ps_3_0",
+  "nodes": [
+    {
+      "id": "n1",
+      "type": "Time",
+      "x": 0,
+      "y": 0,
+      "values": []
+    },
+    {
+      "id": "n2",
+      "type": "Float",
+      "x": 0,
+      "y": 120,
+      "values": [
+        {
+          "key": "name",
+          "text": "Speed"
+        },
+        {
+          "key": "value",
+          "numbers": [
+            1.5
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n3",
+      "type": "Multiply",
+      "x": 240,
+      "y": 60,
+      "values": []
+    },
+    {
+      "id": "n4",
+      "type": "Output",
+      "x": 480,
+      "y": 60,
+      "values": []
+    }
+  ],
+  "edges": [
+    {
+      "fromNode": "n1",
+      "fromPort": "Time",
+      "toNode": "n3",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n2",
+      "fromPort": "Out",
+      "toNode": "n3",
+      "toPort": "B"
+    },
+    {
+      "fromNode": "n3",
+      "fromPort": "Out",
+      "toNode": "n4",
+      "toPort": "Alpha"
+    }
+  ]
+}

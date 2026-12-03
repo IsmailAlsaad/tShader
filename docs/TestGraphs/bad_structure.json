@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "name": "BadStructure",
+  "profile": "ps_3_0",
+  "nodes": [
+    { "id": "n1", "type": "UV", "x": 0, "y": 0, "values": [] },
+    { "id": "n2", "type": "Float", "x": 0, "y": 120, "values": [] },
+    { "id": "n2", "type": "Float", "x": 0, "y": 240, "values": [] },
+    { "id": "n3", "type": "Multiply", "x": 240, "y": 60, "values": [] },
+    { "id": "n4", "type": "Output", "x": 480, "y": 60, "values": [] }
+  ],
+  "edges": [
+    { "fromNode": "n1", "fromPort": "Out", "toNode": "n3", "toPort": "A" },
+    { "fromNode": "n2", "fromPort": "Out", "toNode": "n3", "toPort": "A" },
+    { "fromNode": "n3", "fromPort": "Out", "toNode": "n9", "toPort": "Color" },
+    { "fromNode": "n3", "fromPort": "Out", "toNode": "n3", "toPort": "B" }
+  ]
+}

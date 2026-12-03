@@ -5,7 +5,7 @@ Legend: `[ ]` not started, `[~]` applied untested, `[x]` tested done. One chat =
 ## Progress
 - [x] P0 Foundation (P0a, P0b, P0c tested)
 - [x] P1 Compile loop (P1a, P1b, P1c tested)
-- [ ] P2 Codegen (graph JSON to HLSL, 15 nodes)
+- [~] P2 Codegen (graph JSON to HLSL, 15 nodes): P2a applied, untested
 - [ ] P3 Preview (quad panel, parameter-only value edits)
 - [ ] P4a Editor UI: canvas, nodes, wires
 - [ ] P4b Editor UI: search menu, pickers, save/load
@@ -61,10 +61,27 @@ fxc source: `fxc.exe` is Microsoft's binary (the copy in the Luminance repo is t
 **Goal:** a JSON graph becomes a valid `.fx`.
 **Design:** topological sort with cycle detection, node table (data entries), HLSL emitter with one commented line per node, property list becomes `float`/`float4`/sampler parameters, instruction estimate, unsupported-node warnings.
 **MVP nodes (15):** Float, Color, Time, UV, Texture Sample, Add, Multiply, Lerp, Smoothstep, Power, Saturate, Sine, Rotate UV, Tiling/Offset, Output.
+**Design details (decided in the P2 planning chat):**
+- Graph JSON (`Core/Graph`): `version`, `name`, `profile` (`ps_3_0` or `ps_2_0`), `nodes` (`id`, `type`, `x`, `y`, `values`), `edges` (`fromNode`, `fromPort`, `toNode`, `toPort`). `values` is an ordered list of `{key, text?, numbers?}`: no dictionaries, so output order is stable. Ids are letters and digits only (they become HLSL names like `n3_Out`). System.Text.Json (runtime-provided, no extra dependency), written without a BOM, LF line endings, 2-space indent, final newline.
+- No separate property list: Float and Color nodes own `name`, `value` and `exposed` (default true: becomes a `u<Name>` parameter; unexposed is baked in as a literal). The generator derives the parameter list. Value keys are provisional until P2b.
+- The node table is an instance class (not static). Entry = type, ports (name, type, default kind: literal / binding / required), HLSL templates, cost (arithmetic, texture).
+- Sort: post-order DFS from the single Output node, inputs in port order, ties by id; a revisit of a node still on the stack is a cycle, reported as a path. Nodes not reachable from Output warn.
+- Connections: scalar splats, vectors truncate, widening a vector is an error until a Combine node exists. The compatibility function lives in `Core/Graph` so P4a wire snapping can reuse it.
+- The emitter reads `Assets/Templates/SpriteQuad.fx` from the mod source folder (`*.fx` is in `buildIgnore`, so it is not in the packed mod). No timestamps in the output. Unsupported node: warning naming type and id, an `// UNSUPPORTED` comment, outputs become 0.
+- Estimate: table-based and labeled approximate, against ps_2_0 (64 arithmetic + 32 texture) and ps_3_0 (512 minimum). P2d compares it with what fxc reports.
+- Open decisions, ask Ismail before building P2b/P2c: where the Y flip lives (UV node or Texture Sample node), which ports are required and which have defaults, and whether an unsupported node should block output instead of being zeroed.
+**Patches:**
+1. P2a [~]: `Core/Graph/GraphModel.cs`, `GraphJson.cs`, `GraphValidator.cs` (structural checks only), `GraphCheck.cs`; `/tshader graph check <name>` loads `docs\TestGraphs\<name>.json`, validates it and checks that save/load is stable; test graphs `roundtrip.json` and `bad_structure.json`.
+2. P2b [ ]: port types, node table with the 15 MVP nodes, connection compatibility, table self-check logged at load.
+3. P2c [ ]: sorter with cycle detection, `HlslEmitter`, warnings, estimate, `/tshader graph gen <name>` (writes `Assets\Generated\<name>.fx` and reports; no compile yet).
+4. P2d [ ]: test graphs (dissolve, kitchen-sink with all 15 nodes, cycle, missing input, unsupported node, over-budget); `gen` also starts the watcher so the result compiles and shows; `.gitignore` gets `Assets/Generated/`.
 **Test checklist:**
 - [ ] A hand-written dissolve-style graph JSON generates HLSL that fxc accepts.
 - [ ] A graph with a cycle or a missing input reports an error instead of output.
 - [ ] Unsupported node type warns by name.
+- [ ] P2a: after Build + Reload, `/tshader graph check roundtrip` answers "Graph OK" and "Save/load stable: yes" (the "already canonical" note is informational).
+- [ ] P2a: `/tshader graph check bad_structure` reports exactly 4 problems (duplicate id, second connection into one input, edge to a missing node, self-loop).
+- [ ] P2a: a missing name and a path that escapes the source folder each give a readable message.
 
 ## P3 Preview
 **Goal:** see the generated effect live.
