@@ -1,0 +1,25 @@
+# CODEBASE INDEX - tShader
+generated 2026-12-03 | 1 .cs files | regenerate: `python index_codebase.py` (project root)
+
+Legend: `+` public `#` protected `~` internal | s=static ab=abstract v=virtual ov=override c=const | `Name(Types)` method, `Name:Type` field/prop | `uses:` other project types used in file | `ns!=X` namespace differs from folder path (matters for `using`) | no line numbers: grep the name | private members and SetDefaults/SetStaticDefaults omitted
+
+## Most-referenced types (files referencing them)
+
+
+## Inheritance
+Project bases -> derived:
+tModLoader/other bases -> project types:
+- Mod (1): tShader
+
+## Files
+
+### (root)/
+**tShader.cs**
+  class tShader : Mod
+
+## Non-code files (png omitted; sprites follow <Name>_On/_Off/_On_FirstLiquid naming)
+- (root)/: .gitattributes, .gitignore, LICENSE; tShader.csproj; build.txt, description.txt, description_workshop.txt
+- Localization/: en-US_Mods.tShader.hjson
+- Properties/: launchSettings.json
+- docs/: ROADMAP.md
+- tools/: patch_engine.ps1
