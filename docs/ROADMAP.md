@@ -82,9 +82,9 @@ fxc source: `fxc.exe` is Microsoft's binary (the copy in the Luminance repo is t
 - [x] P2a: after Build + Reload, `/tshader graph check roundtrip` answers "Graph OK" and "Save/load stable: yes" (the "already canonical" note is informational).
 - [x] P2a: `/tshader graph check bad_structure` reports exactly 4 problems (duplicate id, second connection into one input, edge to a missing node, self-loop).
 - [x] P2a: a missing name and a path that escapes the source folder each give a readable message.
-- [ ] P2b: after Build + Reload, `/tshader nodes` answers "Node table OK: 15 node types, self-check passed."
-- [ ] P2b: `/tshader graph check types_ok` answers "Graph OK" (Float to Vec2 splat, Vec4 to Vec3 truncation and a Dynamic Multiply of two Vec4s are accepted).
-- [ ] P2b: `/tshader graph check bad_types` reports exactly 6 problems (reused property name, slot out of range, unknown value key, unknown output port, unknown input port, Vec2 into Vec3) and mentions 1 warning (unknown node type Noise).
+- [x] P2b: after Build + Reload, `/tshader nodes` answers "Node table OK: 15 node types, self-check passed."
+- [x] P2b: `/tshader graph check types_ok` answers "Graph OK" (Float to Vec2 splat, Vec4 to Vec3 truncation and a Dynamic Multiply of two Vec4s are accepted).
+- [x] P2b: `/tshader graph check bad_types` reports exactly 6 problems (reused property name, slot out of range, unknown value key, unknown output port, unknown input port, Vec2 into Vec3) and mentions 1 warning (unknown node type Noise).
 - [ ] P2b: `roundtrip` still answers Graph OK and `bad_structure` still reports its 4 structural problems.
 
 ## P3 Preview
