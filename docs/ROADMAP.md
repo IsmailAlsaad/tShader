@@ -5,7 +5,7 @@ Legend: `[ ]` not started, `[~]` applied untested, `[x]` tested done. One chat =
 ## Progress
 - [x] P0 Foundation (P0a, P0b, P0c tested)
 - [x] P1 Compile loop (P1a, P1b, P1c tested)
-- [~] P2 Codegen (graph JSON to HLSL, 15 nodes): P2a tested, P2b applied untested
+- [~] P2 Codegen (graph JSON to HLSL, 15 nodes): P2a and P2b tested, P2c and P2d not started
 - [ ] P3 Preview (quad panel, parameter-only value edits)
 - [ ] P4a Editor UI: canvas, nodes, wires
 - [ ] P4b Editor UI: search menu, pickers, save/load
@@ -72,7 +72,7 @@ fxc source: `fxc.exe` is Microsoft's binary (the copy in the Luminance repo is t
 - Decided in P2b: no Y flip anywhere (V runs top-down as the game gives it; SHADER_CONTRACT updated). Unconnected inputs never error: they default by operation (multiply and power inputs 1, add inputs 0, Color white, Output.Alpha 1, Lerp A 0 B 1 T 0, Smoothstep edges 0 and 1 and In 0, UV inputs bind `coords`, Rotate center 0.5,0.5). So 'missing input is an error' became 'no Output node, or several, is an error' (P2c). An unsupported node type warns, has its outputs zeroed, and the file is still emitted.
 **Patches:**
 1. P2a [x]: `Core/Graph/GraphModel.cs`, `GraphJson.cs`, `GraphValidator.cs` (structural checks only), `GraphCheck.cs`; `/tshader graph check <name>` loads `docs\TestGraphs\<name>.json`, validates it and checks that save/load is stable; test graphs `roundtrip.json` and `bad_structure.json`.
-2. P2b [~]: `Core/Graph/PortType.cs` (port types and `PortRules`), `Common/NameRules.cs` (shared name check; `GraphValidator` now uses it), `Core/Codegen/NodeDef.cs`, `NodeTable.cs` (the 15 MVP nodes), `NodeTableCheck.cs`, `NodeTableSystem.cs` (self-check logged at load, `/tshader nodes`), `GraphTypeChecker.cs` (value keys, ports, connection widths, duplicate property names; unknown node types are warnings). `/tshader graph check` runs the type checks after the structural ones. Test graphs `types_ok.json` and `bad_types.json`. SHADER_CONTRACT: no Y flip.
+2. P2b [x]: `Core/Graph/PortType.cs` (port types and `PortRules`), `Common/NameRules.cs` (shared name check; `GraphValidator` now uses it), `Core/Codegen/NodeDef.cs`, `NodeTable.cs` (the 15 MVP nodes), `NodeTableCheck.cs`, `NodeTableSystem.cs` (self-check logged at load, `/tshader nodes`), `GraphTypeChecker.cs` (value keys, ports, connection widths, duplicate property names; unknown node types are warnings). `/tshader graph check` runs the type checks after the structural ones. Test graphs `types_ok.json` and `bad_types.json`. SHADER_CONTRACT: no Y flip.
 3. P2c [ ]: sorter with cycle detection, `HlslEmitter`, warnings, estimate, `/tshader graph gen <name>` (writes `Assets\Generated\<name>.fx` and reports; no compile yet).
 4. P2d [ ]: test graphs (dissolve, kitchen-sink with all 15 nodes, cycle, missing input, unsupported node, over-budget); `gen` also starts the watcher so the result compiles and shows; `.gitignore` gets `Assets/Generated/`.
 **Test checklist:**
@@ -85,7 +85,7 @@ fxc source: `fxc.exe` is Microsoft's binary (the copy in the Luminance repo is t
 - [x] P2b: after Build + Reload, `/tshader nodes` answers "Node table OK: 15 node types, self-check passed."
 - [x] P2b: `/tshader graph check types_ok` answers "Graph OK" (Float to Vec2 splat, Vec4 to Vec3 truncation and a Dynamic Multiply of two Vec4s are accepted).
 - [x] P2b: `/tshader graph check bad_types` reports exactly 6 problems (reused property name, slot out of range, unknown value key, unknown output port, unknown input port, Vec2 into Vec3) and mentions 1 warning (unknown node type Noise).
-- [ ] P2b: `roundtrip` still answers Graph OK and `bad_structure` still reports its 4 structural problems.
+- [x] P2b: `roundtrip` still answers Graph OK and `bad_structure` still reports its 4 structural problems.
 
 ## P3 Preview
 **Goal:** see the generated effect live.
