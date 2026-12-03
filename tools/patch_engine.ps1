@@ -74,7 +74,9 @@ function Run-Patch {
     foreach ($op in $script:Ops) {
         $full = FullPath $op.File
         if ($op.Kind -eq 'New') {
-            $state[$full] = @{ Text = (Norm $op.Content); Eol = "`r`n"; Bom = $true; Dirty = $true; IsNew = $true }
+            # Shader and JSON files must not start with a BOM (fxc rejects it: error X3000 at 1,1). Everything else keeps the BOM.
+            $noBom = @('.fx', '.fxh', '.hlsl', '.json') -contains [IO.Path]::GetExtension($full).ToLowerInvariant()
+            $state[$full] = @{ Text = (Norm $op.Content); Eol = "`r`n"; Bom = (-not $noBom); Dirty = $true; IsNew = $true }
             continue
         }
         $find = Norm $op.Find; $rep = Norm $op.Replace
