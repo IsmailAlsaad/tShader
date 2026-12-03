@@ -52,6 +52,12 @@ namespace tShader.Core.Compile
 			Swap(null, false);
 		}
 
+		// P3: forget every remembered value (used when the preview switches to a different graph, so old parameters do not leak into it).
+		public void ClearValues()
+		{
+			values.Clear();
+		}
+
 		private void Swap(Effect next, bool owns)
 		{
 			if (effect != null && ownsEffect) {

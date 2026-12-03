@@ -1,15 +1,15 @@
 # CODEBASE INDEX - tShader
-generated 2026-12-03 | 23 .cs files | regenerate: `python index_codebase.py` (project root)
+generated 2026-12-03 | 29 .cs files | regenerate: `python index_codebase.py` (project root)
 
 Legend: `+` public `#` protected `~` internal | s=static ab=abstract v=virtual ov=override c=const | `Name(Types)` method, `Name:Type` field/prop | `uses:` other project types used in file | `ns!=X` namespace differs from folder path (matters for `using`) | no line numbers: grep the name | private members and SetDefaults/SetStaticDefaults omitted
 
 ## Most-referenced types (files referencing them)
-NodeTable(7) GraphModel(7) NodeDef(6) PortType(5) PortDef(5) GraphNode(5) GraphEdge(5) ValueDef(4) NodeValue(4) NameRules(4) DevToolGuard(4) NodeTableSystem(3) TypeCheckResult(2) PortRules(2) ModSourceFinder(2) GraphValidator(2) GraphTypeChecker(2) GraphLoader(2) GraphLoadResult(2) GraphJson(2)
+GraphModel(10) NodeTable(9) NodeDef(9) GraphNode(8) NodeValue(6) DevToolGuard(6) ValueDef(5) PortType(5) PortDef(5) GraphEdge(5) NodeTableSystem(4) NameRules(4) ShaderWatcher(3) ShaderHelper(3) PortRules(3) ModSourceFinder(3) GraphLoader(3) GraphLoadResult(3) TypeCheckResult(2) PreviewSystem(2)
 
 ## Inheritance
 Project bases -> derived:
 tModLoader/other bases -> project types:
-- ModSystem (3): FxcRunner, NodeTableSystem, ShaderWatcher
+- ModSystem (4): FxcRunner, NodeTableSystem, PreviewSystem, ShaderWatcher
 - Mod (1): tShader
 - ModCommand (1): TShaderCommand
 - ModConfig (1): TShaderConfig
@@ -29,9 +29,14 @@ tModLoader/other bases -> project types:
     +IsIdentifier(string,bool)[s]
 
 ### Core/Codegen/
-**GraphGen.cs** uses: DevToolGuard, EmitResult, GraphLoadResult, GraphLoader, HlslEmitter, NodeTable, NodeTableSystem, ShaderWatcher
+**GraphGen.cs** uses: DevToolGuard, EmitResult, GraphLoadResult, GraphLoader, GraphModel, HlslEmitter, NodeTable, NodeTableSystem, ShaderWatcher
+  class GenOutcome
+    +Error:string +Emitted:EmitResult +FileName:string +Unchanged:bool +Summary:string +WarningsText:string
   class GraphGen
-    +Run(Mod,string)
+    +Run(Mod,string) +Generate(Mod,GraphModel,string,string)
+**GraphSignature.cs** uses: GraphModel, GraphNode, NodeDef, NodeTable, NodeValue, NodeValueReader
+  class GraphSignature
+    +Of(GraphModel,NodeTable)
 **GraphSorter.cs** uses: GraphEdge, GraphModel, GraphNode, NodeDef, NodeTable, PortDef
   class SortResult
     +Order:List<GraphNode> +Output:GraphNode +Incoming:Dictionary<string, GraphEdge> +Errors:List<string> +Warnings:List<string>
@@ -70,6 +75,9 @@ tModLoader/other bases -> project types:
 **NodeTableSystem.cs** uses: NodeTable, NodeTableCheck
   class NodeTableSystem : ModSystem
     +Table:NodeTable +Load()[ov] +Unload()[ov] +Describe()
+**NodeValueReader.cs** uses: GraphNode, NodeDef, NodeValue, ValueDef
+  class NodeValueReader
+    +Text(GraphNode,NodeDef,string) +Numbers(GraphNode,NodeDef,string) +Exposed(GraphNode,NodeDef) +SetNumbers(GraphNode,string,List<float>)
 
 ### Core/Compile/
 **FxcRunner.cs** uses: DevToolGuard, TShaderConfig
@@ -82,10 +90,10 @@ tModLoader/other bases -> project types:
     +Find(Mod)[s]
 **ShaderHelper.cs**
   class ShaderHelper
-    +Effect:Effect +Loaded:bool +LastError:string +LoadFromBytes(byte,out string) +LoadFromAsset(string,out string) +Unload() +TrySetParameter(string,float) +TrySetParameter(string,bool) +TrySetParameter(string,Vector2) +TrySetParameter(string,Vector3) +TrySetParameter(string,Vector4) +TrySetParameter(string,Color) +TrySetParameter(string,Texture2D) +SetTexture(int,Texture2D) +Apply()
-**ShaderWatcher.cs** uses: DevToolGuard, FxcResult, FxcRunner, GraphCheck, GraphGen, ModSourceFinder, NodeTableSystem, ShaderHelper
+    +Effect:Effect +Loaded:bool +LastError:string +LoadFromBytes(byte,out string) +LoadFromAsset(string,out string) +Unload() +ClearValues() +TrySetParameter(string,float) +TrySetParameter(string,bool) +TrySetParameter(string,Vector2) +TrySetParameter(string,Vector3) +TrySetParameter(string,Vector4) +TrySetParameter(string,Color) +TrySetParameter(string,Texture2D) +SetTexture(int,Texture2D) +Apply()
+**ShaderWatcher.cs** uses: DevToolGuard, FxcResult, FxcRunner, GraphCheck, GraphGen, ModSourceFinder, NodeTableSystem, PreviewSystem, ShaderHelper
   class ShaderWatcher : ModSystem
-    +Start(string) +Stop() +Unload()[ov] +ModifyInterfaceLayers(List<GameInterfaceLayer>)[ov]
+    +Helper:ShaderHelper +WatchedFx:string +Label:string +Status:string +Start(string) +Stop() +Unload()[ov]
   class TShaderCommand : ModCommand
     +Command:string[ov] +Type:CommandType[ov] +Usage:string[ov] +Description:string[ov] +Action(CommandCaller,string,string)[ov]
 **TShaderConfig.cs**
@@ -122,6 +130,20 @@ tModLoader/other bases -> project types:
   static class PortRules
     +Components(PortType)[s] +Widest(PortType,PortType)[s] +CanConnect(PortType,PortType)[s]
 
+### Preview/
+**PreviewPanel.cs** uses: DevToolGuard, PreviewParam, PreviewSystem, ShaderHelper, ShaderWatcher
+  class PreviewPanel
+    +Draw(PreviewSystem,SpriteBatch)
+**PreviewParam.cs**
+  class PreviewParam
+    +NodeId:string +Label:string +Parameter:string +IsColor:bool +Value:float +Min:float +Max:float
+**PreviewSystem.cs** uses: DevToolGuard, GenOutcome, GraphGen, GraphLoadResult, GraphLoader, GraphModel, GraphNode, GraphSignature, ModSourceFinder, NodeDef, NodeTable, NodeTableSystem, NodeValueReader, PortRules, PreviewPanel, PreviewParam, PreviewTextures, ShaderHelper, ShaderWatcher
+  class PreviewSystem : ModSystem
+    +Visible:bool +Graph:GraphModel +Params:List<PreviewParam> +Slots:List<int> +Additive:bool +BlackBackdrop:bool +Message:string +Show() +Hide() +RunCommand(string) +Detach() +CheckAttached(ShaderWatcher) +SetValue(PreviewParam,int,float) +SlotLabel(int) +TextureFor(int) +CycleTexture(int) +ApplyTextures(ShaderHelper) +ModifyInterfaceLayers(List<GameInterfaceLayer>)[ov] +Unload()[ov]
+**PreviewTextures.cs**
+  class PreviewTextures
+    +Names:string +Has(string) +Get(string) +LoadFile(string,out string) +Dispose()
+
 ## Non-code files (png omitted; sprites follow <Name>_On/_Off/_On_FirstLiquid naming)
 - (root)/: .gitattributes, .gitignore, LICENSE; tShader.csproj; README.md; build.txt, description.txt, description_workshop.txt
 - Assets/Effects/: TestSpike.fx; TestSpike.fxc
@@ -130,5 +152,5 @@ tModLoader/other bases -> project types:
 - Localization/: en-US_Mods.tShader.hjson
 - Properties/: launchSettings.json
 - docs/: ROADMAP.md, SHADER_CONTRACT.md
-- docs/TestGraphs/: bad_structure.json, bad_types.json, cycle.json, dissolve.json, kitchen_sink.json, missing_input.json, mixed_width.json, over_budget.json, roundtrip.json, two_outputs.json, types_ok.json, unsupported_node.json
+- docs/TestGraphs/: bad_structure.json, bad_types.json, cycle.json, dissolve.json, dissolve_noise.json, kitchen_sink.json, missing_input.json, mixed_width.json, over_budget.json, roundtrip.json, two_outputs.json, types_ok.json, unsupported_node.json
 - tools/: patch_engine.ps1

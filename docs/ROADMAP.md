@@ -6,7 +6,7 @@ Legend: `[ ]` not started, `[~]` applied untested, `[x]` tested done. One chat =
 - [x] P0 Foundation (P0a, P0b, P0c tested)
 - [x] P1 Compile loop (P1a, P1b, P1c tested)
 - [x] P2 Codegen (graph JSON to HLSL, 15 nodes): P2a to P2d tested
-- [ ] P3 Preview (quad panel, parameter-only value edits)
+- [~] P3 Preview (quad panel, parameter-only value edits): P3a applied, untested
 - [ ] P4a Editor UI: canvas, nodes, wires
 - [ ] P4b Editor UI: search menu, pickers, save/load
 - [ ] P5 Export and polish
@@ -111,11 +111,30 @@ fxc source: `fxc.exe` is Microsoft's binary (the copy in the Luminance repo is t
 
 ## P3 Preview
 **Goal:** see the generated effect live.
-**Design:** preview panel draws a quad (checker/black backdrop) with the compiled effect and additive/alpha toggle. Value edits go straight to parameters; wiring edits regenerate and recompile.
+**Design:** preview panel draws a quad (checker/black backdrop) with the compiled effect and an alpha/additive toggle. Value edits go straight to parameters; wiring edits regenerate and recompile.
+**Design details (decided in the P3 planning chat):**
+- The P4 editor does not exist yet, so P3 is built to be fed a `GraphModel` by whoever owns it (`PreviewSystem.Submit`). Until P4a, the feed is a JSON graph file: `/tshader preview <graph>` loads it and watches it (300 ms debounce). Editing the JSON and saving stands in for the editor.
+- Two kinds of change, told apart by `GraphSignature` (a text fingerprint of everything that changes the HLSL except node positions and the `value` of exposed Float/Color nodes): same signature = values only, so the new values are set as effect parameters (no HLSL, no fxc); different signature = `GraphGen.Generate` writes the `.fx` and the P1c watcher recompiles and hot-swaps it. A failed generate or compile keeps the old shader and graph.
+- Changing an unexposed (baked) value, a name, the profile, a wire or a node recompiles. Moving a node does nothing.
+- `GraphGen` was split: `Generate(mod, graph, root, fileName)` is the load-free half (returns `GenOutcome`); `Run` (the `gen` command) loads, calls it and starts the watcher as before, with the same messages.
+- The panel replaces the P1c stand-in quad (removed from `ShaderWatcher`). It also shows for `/tshader watch <file>` and `/tshader graph gen <n>`, without sliders (no graph held). `ShaderWatcher` now exposes `Helper`, `WatchedFx`, `Label` and `Status` (last compile result of the displayed file). If the watcher moves to another file or stops, the preview forgets its graph and stops watching the JSON.
+- The panel is draggable by its title bar, has a close button (hides it, keeps watching), blend toggle (alpha, or premultiplied additive: One/One, because the contract outputs premultiplied color), backdrop toggle, one button per texture slot in use (slot 0 plus slots used by Texture Sample nodes), and one slider per exposed property (Float: one slider; Color: R, G, B, A sliders and a swatch; at most 8 properties shown). Float ranges are 0 to about twice the loaded value (at least 1; symmetric when negative), colors 0 to 1; a range is kept across reloads while the value fits.
+- Slider edits change the in-memory graph only (nothing is saved until P4b). Reloading the JSON replaces them with the file's values, and the generated `.fx` keeps the file's defaults.
+- Textures: slot 0 is the texture the quad is drawn with (`textureSize0` is set to its size); slots 1 to 3 set `uImageN` + `textureSizeN` through `ShaderHelper.SetTexture`. Built-ins are generated in code: white (default for slot 0), checker, gradient (black to white, left to right), noise (tiling value noise; default for slots 1 to 3). A slot button cycles through them (and a loaded file); `/tshader preview tex <slot> <name or png path>` loads a png from disk (path relative to the mod source folder, or absolute). Files load straight, not premultiplied.
+- Shown on the panel: what is displayed, the last compile result, and the last problem in red. Compile results still go to chat and `client.log` (P1c).
+**Patches:**
+1. P3a [~]: `Core/Codegen/NodeValueReader.cs`, `GraphSignature.cs`, `Preview/PreviewParam.cs`, `PreviewTextures.cs`, `PreviewSystem.cs`, `PreviewPanel.cs`; `GraphGen.Generate` extracted; `ShaderHelper.ClearValues`; `ShaderWatcher` exposes state and loses the stand-in quad; command `/tshader preview [<graph> | off | tex <slot> <name or path>]`; test graph `dissolve_noise.json` (dissolve driven by the noise texture in slot 1).
 **Test checklist:**
-- [ ] Slider drag changes the preview with no recompile.
-- [ ] Adding a node and wiring it recompiles and the preview updates.
-- [ ] Texture swap updates the preview instantly.
+- [ ] `/tshader preview dissolve_noise`: the panel appears with the quad dissolving through a noise pattern, sliders Speed, Softness and Tint (R, G, B, A), slot buttons for slots 0 and 1, status "compiled in N ms".
+- [ ] Slider drag changes the preview with no recompile: dragging Speed or Softness changes the animation at once, and no new "compiled" line appears in chat or `client.log`.
+- [ ] Edit `docs\TestGraphs\dissolve_noise.json`, change the Speed `value` (1 to 3) and save: chat says "values only, no recompile", the slider moves to the new value, no compile.
+- [ ] Adding a node and wiring it recompiles: save the JSON with a changed wire or node (for example Smoothstep In back from `n16.R` to `n1.Out`): chat says "regenerated HLSL, recompiling", then "compiled", and the preview changes to the U-coordinate sweep.
+- [ ] Texture swap updates the preview instantly: clicking the Slot 1 button cycles noise, white, checker, gradient and the dissolve pattern changes each time; `/tshader preview tex 1 <png path>` loads a file.
+- [ ] A JSON syntax error, or a graph with an error (for example two Output nodes), keeps the old shader running and shows a red message on the panel.
+- [ ] Alpha/Additive and Checker/Black toggles change the look; the panel drags by its title; the x button hides it and `/tshader preview` brings it back.
+- [ ] `/tshader preview off` closes the panel and stops watching; saving the JSON afterwards does nothing.
+- [ ] `/tshader graph gen kitchen_sink` and `/tshader watch` still show the quad in the panel (no sliders).
+- [ ] In multiplayer or on a server the panel never appears and nothing is logged.
 
 ## P4a Editor UI: canvas, nodes, wires
 **Goal:** build a graph with the mouse.

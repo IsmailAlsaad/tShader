@@ -1,0 +1,296 @@
+{
+  "version": 1,
+  "name": "Dissolve Noise",
+  "profile": "ps_3_0",
+  "nodes": [
+    {
+      "id": "n1",
+      "type": "UV",
+      "x": 0,
+      "y": 0,
+      "values": []
+    },
+    {
+      "id": "n2",
+      "type": "Time",
+      "x": 0,
+      "y": 160,
+      "values": []
+    },
+    {
+      "id": "n3",
+      "type": "Float",
+      "x": 0,
+      "y": 320,
+      "values": [
+        {
+          "key": "name",
+          "text": "Speed"
+        },
+        {
+          "key": "value",
+          "numbers": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n4",
+      "type": "Multiply",
+      "x": 240,
+      "y": 240,
+      "values": []
+    },
+    {
+      "id": "n5",
+      "type": "Sine",
+      "x": 480,
+      "y": 240,
+      "values": []
+    },
+    {
+      "id": "n6",
+      "type": "Float",
+      "x": 480,
+      "y": 400,
+      "values": [
+        {
+          "key": "name",
+          "text": "Half"
+        },
+        {
+          "key": "value",
+          "numbers": [
+            0.5
+          ]
+        },
+        {
+          "key": "exposed",
+          "numbers": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n7",
+      "type": "Multiply",
+      "x": 720,
+      "y": 300,
+      "values": []
+    },
+    {
+      "id": "n8",
+      "type": "Add",
+      "x": 960,
+      "y": 300,
+      "values": []
+    },
+    {
+      "id": "n9",
+      "type": "Float",
+      "x": 960,
+      "y": 460,
+      "values": [
+        {
+          "key": "name",
+          "text": "Softness"
+        },
+        {
+          "key": "value",
+          "numbers": [
+            0.1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n10",
+      "type": "Add",
+      "x": 1200,
+      "y": 380,
+      "values": []
+    },
+    {
+      "id": "n11",
+      "type": "Smoothstep",
+      "x": 1440,
+      "y": 200,
+      "values": []
+    },
+    {
+      "id": "n12",
+      "type": "TextureSample",
+      "x": 240,
+      "y": 0,
+      "values": [
+        {
+          "key": "slot",
+          "numbers": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n13",
+      "type": "Color",
+      "x": 240,
+      "y": -160,
+      "values": [
+        {
+          "key": "name",
+          "text": "Tint"
+        },
+        {
+          "key": "value",
+          "numbers": [
+            1,
+            1,
+            1,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n14",
+      "type": "Multiply",
+      "x": 720,
+      "y": 0,
+      "values": []
+    },
+    {
+      "id": "n16",
+      "type": "TextureSample",
+      "x": 1200,
+      "y": 0,
+      "values": [
+        {
+          "key": "slot",
+          "numbers": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n15",
+      "type": "Output",
+      "x": 1680,
+      "y": 100,
+      "values": []
+    }
+  ],
+  "edges": [
+    {
+      "fromNode": "n2",
+      "fromPort": "Time",
+      "toNode": "n4",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n3",
+      "fromPort": "Out",
+      "toNode": "n4",
+      "toPort": "B"
+    },
+    {
+      "fromNode": "n4",
+      "fromPort": "Out",
+      "toNode": "n5",
+      "toPort": "In"
+    },
+    {
+      "fromNode": "n5",
+      "fromPort": "Out",
+      "toNode": "n7",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n6",
+      "fromPort": "Out",
+      "toNode": "n7",
+      "toPort": "B"
+    },
+    {
+      "fromNode": "n7",
+      "fromPort": "Out",
+      "toNode": "n8",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n6",
+      "fromPort": "Out",
+      "toNode": "n8",
+      "toPort": "B"
+    },
+    {
+      "fromNode": "n8",
+      "fromPort": "Out",
+      "toNode": "n10",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n9",
+      "fromPort": "Out",
+      "toNode": "n10",
+      "toPort": "B"
+    },
+    {
+      "fromNode": "n8",
+      "fromPort": "Out",
+      "toNode": "n11",
+      "toPort": "Edge1"
+    },
+    {
+      "fromNode": "n10",
+      "fromPort": "Out",
+      "toNode": "n11",
+      "toPort": "Edge2"
+    },
+    {
+      "fromNode": "n1",
+      "fromPort": "Out",
+      "toNode": "n12",
+      "toPort": "UV"
+    },
+    {
+      "fromNode": "n12",
+      "fromPort": "RGBA",
+      "toNode": "n14",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n13",
+      "fromPort": "Out",
+      "toNode": "n14",
+      "toPort": "B"
+    },
+    {
+      "fromNode": "n14",
+      "fromPort": "Out",
+      "toNode": "n15",
+      "toPort": "Color"
+    },
+    {
+      "fromNode": "n11",
+      "fromPort": "Out",
+      "toNode": "n15",
+      "toPort": "Alpha"
+    },
+    {
+      "fromNode": "n1",
+      "fromPort": "Out",
+      "toNode": "n16",
+      "toPort": "UV"
+    },
+    {
+      "fromNode": "n16",
+      "fromPort": "R",
+      "toNode": "n11",
+      "toPort": "In"
+    }
+  ]
+}

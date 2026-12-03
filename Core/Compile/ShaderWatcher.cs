@@ -12,6 +12,7 @@ using Terraria.UI;
 using tShader.Common;
 using tShader.Core.Codegen;
 using tShader.Core.Graph;
+using tShader.Preview;
 
 namespace tShader.Core.Compile
 {
@@ -30,6 +31,12 @@ namespace tShader.Core.Compile
 		private FxcRunner runner;
 		private string watchedFx;
 		private string activeLabel = "";
+
+		// P3: read by the preview panel. Helper is the effect being displayed; Status is the last compile result of that file.
+		public ShaderHelper Helper => helper;
+		public string WatchedFx => watchedFx;
+		public string Label => activeLabel;
+		public string Status { get; private set; } = "";
 
 		// relativePath is relative to the mod source folder and must be an .fx inside its Assets folder.
 		public string Start(string relativePath)
@@ -66,6 +73,8 @@ namespace tShader.Core.Compile
 			watcher.EnableRaisingEvents = true;
 
 			Mod.Logger.Info("tShader: watching " + assets + " (displaying " + full + ")");
+			Status = "compiling...";
+			ModContent.GetInstance<PreviewSystem>()?.Show();
 			QueueCompile(full);
 			return "Watching " + Path.GetFileName(full) + ". Save any .fx in Assets to recompile it.";
 		}
@@ -86,7 +95,9 @@ namespace tShader.Core.Compile
 			}
 			watchedFx = null;
 			activeLabel = "";
+			Status = "";
 			helper.Unload();
+			ModContent.GetInstance<PreviewSystem>()?.Hide();
 			Mod.Logger.Info("tShader: stopped watching.");
 			return "Stopped watching.";
 		}
@@ -133,7 +144,10 @@ namespace tShader.Core.Compile
 				return;
 			string name = Path.GetFileName(path);
 			runner.Report(result, name);
-			if (!result.Ok || !string.Equals(path, watchedFx, StringComparison.OrdinalIgnoreCase))
+			bool displayed = string.Equals(path, watchedFx, StringComparison.OrdinalIgnoreCase);
+			if (displayed)
+				Status = result.Ok ? "compiled in " + result.Milliseconds + " ms" : "compile FAILED, old shader kept: " + (result.Errors.Count > 0 ? result.Errors[0] : "unknown error");
+			if (!result.Ok || !displayed)
 				return;
 
 			if (helper.LoadFromBytes(result.Bytes, out string error))
@@ -141,6 +155,7 @@ namespace tShader.Core.Compile
 			else {
 				Mod.Logger.Error("tShader: loading compiled " + name + " failed: " + error);
 				Main.NewText("tShader: load failed (old shader kept): " + error, Color.OrangeRed);
+				Status = "load failed, old shader kept: " + error;
 			}
 		}
 
@@ -149,39 +164,14 @@ namespace tShader.Core.Compile
 			Stop();
 		}
 
-		public override void ModifyInterfaceLayers(List<GameInterfaceLayer> layers)
-		{
-			int index = layers.FindIndex(l => l.Name == "Vanilla: Mouse Text");
-			if (index < 0)
-				return;
-			layers.Insert(index, new LegacyGameInterfaceLayer("tShader: Watch quad", delegate {
-				DrawQuad(Main.spriteBatch);
-				return true;
-			}, InterfaceScaleType.UI));
-		}
-
-		private void DrawQuad(SpriteBatch spriteBatch)
-		{
-			if (watchedFx == null || !DevToolGuard.Allowed)
-				return;
-
-			if (helper.Loaded) {
-				spriteBatch.End();
-				spriteBatch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullNone, helper.Effect, Main.UIScaleMatrix);
-				helper.Apply();
-				spriteBatch.Draw(TextureAssets.MagicPixel.Value, new Rectangle(100, 200, 256, 256), Color.White);
-				spriteBatch.End();
-				spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, Main.DefaultSamplerState, DepthStencilState.None, Main.Rasterizer, null, Main.UIScaleMatrix);
-			}
-			Utils.DrawBorderString(spriteBatch, "tShader watch: " + activeLabel, new Vector2(100f, 464f), Color.White);
-		}
+		// The P1c stand-in quad is gone: the P3 preview panel (Preview/PreviewPanel.cs) draws the watched effect.
 	}
 
 	public class TShaderCommand : ModCommand
 	{
 		public override string Command => "tshader";
 		public override CommandType Type => CommandType.Chat;
-		public override string Usage => "/tshader watch [file under Assets] | /tshader watch off | /tshader graph check <name> | /tshader graph gen <name> | /tshader nodes";
+		public override string Usage => "/tshader watch [file under Assets] | /tshader watch off | /tshader graph check <name> | /tshader graph gen <name> | /tshader preview [<graph> | off | tex <slot> <name or png path>] | /tshader nodes";
 		public override string Description => "tShader dev tool: recompile .fx on save and show the result on screen.";
 
 		public override void Action(CommandCaller caller, string input, string[] args)
@@ -198,11 +188,13 @@ namespace tShader.Core.Compile
 				reply = new GraphCheck().Run(Mod, string.Join(" ", args.Skip(2)));
 			else if (args.Length > 1 && args[0].ToLowerInvariant() == "graph" && args[1].ToLowerInvariant() == "gen")
 				reply = new GraphGen().Run(Mod, string.Join(" ", args.Skip(2)));
+			else if (args.Length > 0 && args[0].ToLowerInvariant() == "preview")
+				reply = ModContent.GetInstance<PreviewSystem>().RunCommand(args.Skip(1).ToArray());
 			else if (args.Length > 0 && args[0].ToLowerInvariant() == "nodes")
 				reply = ModContent.GetInstance<NodeTableSystem>().Describe();
 			else
 				reply = "Usage: " + Usage;
-			bool good = reply.StartsWith("Watching") || reply.StartsWith("Stopped") || reply.StartsWith("Not watching") || reply.StartsWith("Graph OK") || reply.StartsWith("Node table OK") || reply.StartsWith("Generated");
+			bool good = reply.StartsWith("Watching") || reply.StartsWith("Stopped") || reply.StartsWith("Not watching") || reply.StartsWith("Graph OK") || reply.StartsWith("Node table OK") || reply.StartsWith("Generated") || reply.StartsWith("Preview");
 			caller.Reply(reply, good ? Color.LightGreen : Color.OrangeRed);
 		}
 	}
