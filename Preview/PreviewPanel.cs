@@ -45,14 +45,21 @@ namespace tShader.Preview
 			ShaderHelper helper = watcher.Helper;
 			preview.ApplyTextures(helper);
 
-			Vector2 mouse = new Vector2(Main.mouseX, Main.mouseY) / Main.UIScale;
 			int shown = Math.Min(preview.Params.Count, maxParams);
 			int height = titleHeight + pad + quadSize + 8 + 52 + 28 + preview.Slots.Count * 24 + 8 + ParamsHeight(preview, shown) + pad;
 			if (preview.Params.Count > shown)
 				height += 16;
 
-			float maxX = Math.Max(0f, Main.screenWidth / Main.UIScale - width);
-			float maxY = Math.Max(0f, Main.screenHeight / Main.UIScale - height);
+			// Panel space: the panel is shrunk (never enlarged) so the whole of it fits the screen at the current UI scale.
+			float uiWidth = Main.screenWidth / Main.UIScale;
+			float uiHeight = Main.screenHeight / Main.UIScale;
+			float fit = MathHelper.Clamp(Math.Min((uiWidth - 8f) / width, (uiHeight - 8f) / height), 0.4f, 1f);
+			Matrix panelMatrix = Matrix.CreateScale(fit, fit, 1f) * Main.UIScaleMatrix;
+			Vector2 mouse = new Vector2(Main.mouseX, Main.mouseY) / (Main.UIScale * fit);
+			spriteBatch.End();
+			spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, Main.DefaultSamplerState, DepthStencilState.None, Main.Rasterizer, null, panelMatrix);
+			float maxX = Math.Max(0f, uiWidth / fit - width);
+			float maxY = Math.Max(0f, uiHeight / fit - height);
 			position.X = MathHelper.Clamp(position.X, 0f, maxX);
 			position.Y = MathHelper.Clamp(position.Y, 0f, maxY);
 			int x = (int)position.X;
@@ -159,13 +166,30 @@ namespace tShader.Preview
 					};
 				}
 				spriteBatch.End();
-				spriteBatch.Begin(SpriteSortMode.Immediate, preview.Additive ? additive : BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullNone, helper.Effect, Main.UIScaleMatrix);
+				spriteBatch.Begin(SpriteSortMode.Immediate, preview.Additive ? additive : BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullNone, helper.Effect, panelMatrix);
 				helper.Apply();
+				// Slots 1 to 3 are bound on the device as well as through the effect parameters (SpriteBatch only binds slot 0).
+				GraphicsDevice device = Main.instance.GraphicsDevice;
+				foreach (int slot in preview.Slots) {
+					Texture2D slotTexture = slot == 0 ? null : preview.TextureFor(slot);
+					if (slotTexture == null)
+						continue;
+					device.Textures[slot] = slotTexture;
+					device.SamplerStates[slot] = SamplerState.LinearWrap;
+				}
 				Texture2D sprite = preview.TextureFor(0);
 				spriteBatch.Draw(sprite ?? TextureAssets.MagicPixel.Value, quadRect, Color.White);
 				spriteBatch.End();
-				spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, Main.DefaultSamplerState, DepthStencilState.None, Main.Rasterizer, null, Main.UIScaleMatrix);
+				foreach (int slot in preview.Slots) {
+					if (slot > 0)
+						device.Textures[slot] = null;
+				}
+				spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, Main.DefaultSamplerState, DepthStencilState.None, Main.Rasterizer, null, panelMatrix);
 			}
+
+			// back to the layer's own UI matrix for whatever draws after the panel
+			spriteBatch.End();
+			spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, Main.DefaultSamplerState, DepthStencilState.None, Main.Rasterizer, null, Main.UIScaleMatrix);
 		}
 
 		private int ParamsHeight(PreviewSystem preview, int shown)

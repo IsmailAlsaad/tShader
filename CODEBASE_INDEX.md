@@ -147,7 +147,7 @@ tModLoader/other bases -> project types:
 ## Non-code files (png omitted; sprites follow <Name>_On/_Off/_On_FirstLiquid naming)
 - (root)/: .gitattributes, .gitignore, LICENSE; tShader.csproj; README.md; build.txt, description.txt, description_workshop.txt
 - Assets/Effects/: TestSpike.fx; TestSpike.fxc
-- Assets/Generated/: dissolve.fx, kitchen_sink.fx, missing_input.fx, over_budget.fx, types_ok.fx; dissolve.fxc, kitchen_sink.fxc, missing_input.fxc, over_budget.fxc, types_ok.fxc; kitchen_sink.lst, over_budget.lst
+- Assets/Generated/: dissolve.fx, dissolve_noise.fx, kitchen_sink.fx, missing_input.fx, over_budget.fx, types_ok.fx; dissolve.fxc, dissolve_noise.fxc, kitchen_sink.fxc, missing_input.fxc, over_budget.fxc, types_ok.fxc; kitchen_sink.lst, over_budget.lst
 - Assets/Templates/: SpriteQuad.fx
 - Localization/: en-US_Mods.tShader.hjson
 - Properties/: launchSettings.json
