@@ -1,15 +1,15 @@
 # CODEBASE INDEX - tShader
-generated 2026-12-03 | 11 .cs files | regenerate: `python index_codebase.py` (project root)
+generated 2026-12-03 | 18 .cs files | regenerate: `python index_codebase.py` (project root)
 
 Legend: `+` public `#` protected `~` internal | s=static ab=abstract v=virtual ov=override c=const | `Name(Types)` method, `Name:Type` field/prop | `uses:` other project types used in file | `ns!=X` namespace differs from folder path (matters for `using`) | no line numbers: grep the name | private members and SetDefaults/SetStaticDefaults omitted
 
 ## Most-referenced types (files referencing them)
-GraphModel(3) DevToolGuard(3) NodeValue(2) ModSourceFinder(2) GraphNode(2) GraphEdge(2) TShaderConfig(1) ShaderHelper(1) GraphValidator(1) GraphJson(1) GraphCheck(1) FxcRunner(1) FxcResult(1)
+PortType(4) NodeTable(4) GraphModel(4) ValueDef(3) PortDef(3) NodeValue(3) NodeDef(3) NameRules(3) GraphNode(3) GraphEdge(3) DevToolGuard(3) NodeTableSystem(2) ModSourceFinder(2) TypeCheckResult(1) TShaderConfig(1) ShaderHelper(1) PortRules(1) NodeTableCheck(1) GraphValidator(1) GraphTypeChecker(1)
 
 ## Inheritance
 Project bases -> derived:
 tModLoader/other bases -> project types:
-- ModSystem (2): FxcRunner, ShaderWatcher
+- ModSystem (3): FxcRunner, NodeTableSystem, ShaderWatcher
 - Mod (1): tShader
 - ModCommand (1): TShaderCommand
 - ModConfig (1): TShaderConfig
@@ -24,6 +24,32 @@ tModLoader/other bases -> project types:
 **DevToolGuard.cs**
   static class DevToolGuard
     +Allowed:bool[s]
+**NameRules.cs**
+  static class NameRules
+    +IsIdentifier(string,bool)[s]
+
+### Core/Codegen/
+**GraphTypeChecker.cs** uses: GraphEdge, GraphModel, GraphNode, NameRules, NodeDef, NodeTable, NodeValue, PortDef, PortRules, PortType, ValueDef
+  class TypeCheckResult
+    +Errors:List<string> +Warnings:List<string>
+  class GraphTypeChecker
+    +Check(GraphModel,NodeTable)
+**NodeDef.cs** uses: PortType
+  class PortDef
+    +Name:string +Type:PortType +Default:string +Expr:string
+  class ValueDef
+    +Key:string +IsText:bool +TextDefault:string +NumberDefaults:List<float> +Min:float +Max:float
+  class NodeDef
+    +Type:string +DisplayName:string +Category:string +Inputs:List<PortDef> +Outputs:List<PortDef> +Values:List<ValueDef> +Pre:List<string> +IsProperty:bool +IsOutput:bool +Arithmetic:int +Textures:int
+**NodeTable.cs** uses: NodeDef, PortDef, PortType, ValueDef
+  class NodeTable
+    +All:IReadOnlyList<NodeDef> +Get(string)
+**NodeTableCheck.cs** uses: NameRules, NodeDef, NodeTable, PortDef, PortType, ValueDef
+  class NodeTableCheck
+    +Check(NodeTable)
+**NodeTableSystem.cs** uses: NodeTable, NodeTableCheck
+  class NodeTableSystem : ModSystem
+    +Table:NodeTable +Load()[ov] +Unload()[ov] +Describe()
 
 ### Core/Compile/
 **FxcRunner.cs** uses: DevToolGuard, TShaderConfig
@@ -37,7 +63,7 @@ tModLoader/other bases -> project types:
 **ShaderHelper.cs**
   class ShaderHelper
     +Effect:Effect +Loaded:bool +LastError:string +LoadFromBytes(byte,out string) +LoadFromAsset(string,out string) +Unload() +TrySetParameter(string,float) +TrySetParameter(string,bool) +TrySetParameter(string,Vector2) +TrySetParameter(string,Vector3) +TrySetParameter(string,Vector4) +TrySetParameter(string,Color) +TrySetParameter(string,Texture2D) +SetTexture(int,Texture2D) +Apply()
-**ShaderWatcher.cs** uses: DevToolGuard, FxcResult, FxcRunner, GraphCheck, ModSourceFinder, ShaderHelper
+**ShaderWatcher.cs** uses: DevToolGuard, FxcResult, FxcRunner, GraphCheck, ModSourceFinder, NodeTableSystem, ShaderHelper
   class ShaderWatcher : ModSystem
     +Start(string) +Stop() +Unload()[ov] +ModifyInterfaceLayers(List<GameInterfaceLayer>)[ov]
   class TShaderCommand : ModCommand
@@ -47,7 +73,7 @@ tModLoader/other bases -> project types:
     +Mode:ConfigScope[ov] +FxcPath:string
 
 ### Core/Graph/
-**GraphCheck.cs** uses: DevToolGuard, GraphJson, GraphModel, GraphValidator, ModSourceFinder
+**GraphCheck.cs** uses: DevToolGuard, GraphJson, GraphModel, GraphTypeChecker, GraphValidator, ModSourceFinder, NodeTable, NodeTableSystem, TypeCheckResult
   class GraphCheck
     +Run(Mod,string)
 **GraphJson.cs** uses: GraphEdge, GraphModel, GraphNode, NodeValue
@@ -62,9 +88,14 @@ tModLoader/other bases -> project types:
     +Key:string +Text:string +Numbers:List<float>
   class GraphEdge
     +FromNode:string +FromPort:string +ToNode:string +ToPort:string
-**GraphValidator.cs** uses: GraphEdge, GraphModel, GraphNode, NodeValue
+**GraphValidator.cs** uses: GraphEdge, GraphModel, GraphNode, NameRules, NodeValue
   class GraphValidator
     +Validate(GraphModel)
+**PortType.cs**
+  enum PortType
+    {Float, Vec2, Vec3, Vec4, Dynamic}
+  static class PortRules
+    +Components(PortType)[s] +Widest(PortType,PortType)[s] +CanConnect(PortType,PortType)[s]
 
 ## Non-code files (png omitted; sprites follow <Name>_On/_Off/_On_FirstLiquid naming)
 - (root)/: .gitattributes, .gitignore, LICENSE; tShader.csproj; README.md; build.txt, description.txt, description_workshop.txt
@@ -73,5 +104,5 @@ tModLoader/other bases -> project types:
 - Localization/: en-US_Mods.tShader.hjson
 - Properties/: launchSettings.json
 - docs/: ROADMAP.md, SHADER_CONTRACT.md
-- docs/TestGraphs/: bad_structure.json, roundtrip.json
+- docs/TestGraphs/: bad_structure.json, bad_types.json, roundtrip.json, types_ok.json
 - tools/: patch_engine.ps1

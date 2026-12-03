@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "name": "BadTypes",
+  "profile": "ps_3_0",
+  "nodes": [
+    {
+      "id": "n1",
+      "type": "UV",
+      "x": 0,
+      "y": 0,
+      "values": []
+    },
+    {
+      "id": "n2",
+      "type": "Float",
+      "x": 0,
+      "y": 120,
+      "values": [
+        {
+          "key": "name",
+          "text": "Speed"
+        }
+      ]
+    },
+    {
+      "id": "n3",
+      "type": "Float",
+      "x": 0,
+      "y": 240,
+      "values": [
+        {
+          "key": "name",
+          "text": "Speed"
+        }
+      ]
+    },
+    {
+      "id": "n4",
+      "type": "TextureSample",
+      "x": 240,
+      "y": 0,
+      "values": [
+        {
+          "key": "slot",
+          "numbers": [
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n5",
+      "type": "Output",
+      "x": 480,
+      "y": 0,
+      "values": []
+    },
+    {
+      "id": "n6",
+      "type": "Noise",
+      "x": 240,
+      "y": 240,
+      "values": []
+    },
+    {
+      "id": "n7",
+      "type": "Multiply",
+      "x": 240,
+      "y": 120,
+      "values": [
+        {
+          "key": "bogus",
+          "numbers": [
+            1
+          ]
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "fromNode": "n1",
+      "fromPort": "Nope",
+      "toNode": "n7",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n2",
+      "fromPort": "Out",
+      "toNode": "n7",
+      "toPort": "Zzz"
+    },
+    {
+      "fromNode": "n1",
+      "fromPort": "Out",
+      "toNode": "n5",
+      "toPort": "Color"
+    },
+    {
+      "fromNode": "n6",
+      "fromPort": "Out",
+      "toNode": "n7",
+      "toPort": "B"
+    }
+  ]
+}

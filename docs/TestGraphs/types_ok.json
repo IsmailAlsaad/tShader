@@ -1,0 +1,158 @@
+{
+  "version": 1,
+  "name": "TypesOk",
+  "profile": "ps_3_0",
+  "nodes": [
+    {
+      "id": "n1",
+      "type": "UV",
+      "x": 0,
+      "y": 0,
+      "values": []
+    },
+    {
+      "id": "n2",
+      "type": "Time",
+      "x": 0,
+      "y": 120,
+      "values": []
+    },
+    {
+      "id": "n3",
+      "type": "Float",
+      "x": 0,
+      "y": 240,
+      "values": [
+        {
+          "key": "name",
+          "text": "Speed"
+        },
+        {
+          "key": "value",
+          "numbers": [
+            1.5
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n4",
+      "type": "Multiply",
+      "x": 240,
+      "y": 180,
+      "values": []
+    },
+    {
+      "id": "n5",
+      "type": "TilingOffset",
+      "x": 480,
+      "y": 60,
+      "values": []
+    },
+    {
+      "id": "n6",
+      "type": "TextureSample",
+      "x": 720,
+      "y": 60,
+      "values": [
+        {
+          "key": "slot",
+          "numbers": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n7",
+      "type": "Color",
+      "x": 480,
+      "y": 300,
+      "values": [
+        {
+          "key": "name",
+          "text": "Tint"
+        },
+        {
+          "key": "value",
+          "numbers": [
+            1,
+            0.5,
+            0.25,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n8",
+      "type": "Multiply",
+      "x": 960,
+      "y": 120,
+      "values": []
+    },
+    {
+      "id": "n9",
+      "type": "Output",
+      "x": 1200,
+      "y": 120,
+      "values": []
+    }
+  ],
+  "edges": [
+    {
+      "fromNode": "n2",
+      "fromPort": "Time",
+      "toNode": "n4",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n3",
+      "fromPort": "Out",
+      "toNode": "n4",
+      "toPort": "B"
+    },
+    {
+      "fromNode": "n1",
+      "fromPort": "Out",
+      "toNode": "n5",
+      "toPort": "UV"
+    },
+    {
+      "fromNode": "n4",
+      "fromPort": "Out",
+      "toNode": "n5",
+      "toPort": "Offset"
+    },
+    {
+      "fromNode": "n5",
+      "fromPort": "Out",
+      "toNode": "n6",
+      "toPort": "UV"
+    },
+    {
+      "fromNode": "n6",
+      "fromPort": "RGBA",
+      "toNode": "n8",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n7",
+      "fromPort": "Out",
+      "toNode": "n8",
+      "toPort": "B"
+    },
+    {
+      "fromNode": "n8",
+      "fromPort": "Out",
+      "toNode": "n9",
+      "toPort": "Color"
+    },
+    {
+      "fromNode": "n6",
+      "fromPort": "A",
+      "toNode": "n9",
+      "toPort": "Alpha"
+    }
+  ]
+}

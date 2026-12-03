@@ -1,9 +1,10 @@
 ﻿using System.Collections.Generic;
+using tShader.Common;
 
 namespace tShader.Core.Graph
 {
-	// P2a: structural checks only (ids, edges, versions). Anything that needs the node table (unknown ports, type
-	// compatibility, missing required inputs) comes in P2b/P2c, and cycles in the sorter (P2c).
+	// P2a: structural checks only (ids, edges, versions). Checks that need the node table live in GraphTypeChecker (P2b),
+	// and cycles come with the sorter (P2c).
 	// Returns one readable line per problem; an empty list means the structure is sound.
 	public class GraphValidator
 	{
@@ -23,7 +24,7 @@ namespace tShader.Core.Graph
 					errors.Add(label + " is empty (null).");
 					continue;
 				}
-				if (!IsIdentifier(node.Id))
+				if (!NameRules.IsIdentifier(node.Id, false))
 					errors.Add(label + " has an invalid id '" + node.Id + "' (letters and digits only, starting with a letter).");
 				else if (!ids.Add(node.Id))
 					errors.Add("Duplicate node id '" + node.Id + "'.");
@@ -78,22 +79,6 @@ namespace tShader.Core.Graph
 					errors.Add("Input " + input + " has more than one connection.");
 			}
 			return errors;
-		}
-
-		private bool IsIdentifier(string text)
-		{
-			if (string.IsNullOrEmpty(text) || !IsLetter(text[0]))
-				return false;
-			for (int i = 1; i < text.Length; i++) {
-				if (!IsLetter(text[i]) && !(text[i] >= '0' && text[i] <= '9'))
-					return false;
-			}
-			return true;
-		}
-
-		private bool IsLetter(char c)
-		{
-			return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
 		}
 	}
 }

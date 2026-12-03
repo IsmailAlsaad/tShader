@@ -1,0 +1,53 @@
+﻿using System.Collections.Generic;
+using tShader.Core.Graph;
+
+namespace tShader.Core.Codegen
+{
+	// P2b: one entry of the node table. Pure data, so adding a node is one entry in NodeTable plus a test graph.
+	// HLSL text in Pre and in output Expr may contain these tokens (the emitter in P2c fills them in):
+	//   {PortName}  an input port: the connected output's variable, or the port's Default, cast to the port's width
+	//   {id}        the node id, for temporaries such as {id}_s
+	//   {key}       a value on the node, for example {slot}
+	//   {Param}     property nodes only: u<Name> when exposed, otherwise the value baked in as a literal
+	public class PortDef
+	{
+		public string Name { get; set; }
+		public PortType Type { get; set; }
+		// Inputs only: HLSL expression used when nothing is connected (no tokens). May name the pixel-shader input, for example "coords".
+		public string Default { get; set; }
+		// Outputs only: HLSL expression template for this output.
+		public string Expr { get; set; }
+	}
+
+	// A literal stored on the node itself (a property name, a slot number, a color).
+	public class ValueDef
+	{
+		public string Key { get; set; }
+		public bool IsText { get; set; }
+		public string TextDefault { get; set; }
+		public List<float> NumberDefaults { get; set; } = new List<float>();
+		// A range is enforced only when Max > Min.
+		public float Min { get; set; }
+		public float Max { get; set; }
+	}
+
+	public class NodeDef
+	{
+		// Key used in graph JSON: letters and digits, no spaces.
+		public string Type { get; set; }
+		public string DisplayName { get; set; }
+		public string Category { get; set; }
+		public List<PortDef> Inputs { get; } = new List<PortDef>();
+		public List<PortDef> Outputs { get; } = new List<PortDef>();
+		public List<ValueDef> Values { get; } = new List<ValueDef>();
+		// Statement templates emitted before the outputs are declared.
+		public List<string> Pre { get; } = new List<string>();
+		// Float and Color nodes: keys name / value / exposed, one output, {Param} token.
+		public bool IsProperty { get; set; }
+		// The single sink node: no outputs, its Pre lines define outColor and outAlpha.
+		public bool IsOutput { get; set; }
+		// Approximate cost in instruction slots (see the P2 notes in docs/ROADMAP.md).
+		public int Arithmetic { get; set; }
+		public int Textures { get; set; }
+	}
+}

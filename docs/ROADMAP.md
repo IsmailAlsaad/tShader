@@ -5,7 +5,7 @@ Legend: `[ ]` not started, `[~]` applied untested, `[x]` tested done. One chat =
 ## Progress
 - [x] P0 Foundation (P0a, P0b, P0c tested)
 - [x] P1 Compile loop (P1a, P1b, P1c tested)
-- [~] P2 Codegen (graph JSON to HLSL, 15 nodes): P2a applied, untested
+- [~] P2 Codegen (graph JSON to HLSL, 15 nodes): P2a tested, P2b applied untested
 - [ ] P3 Preview (quad panel, parameter-only value edits)
 - [ ] P4a Editor UI: canvas, nodes, wires
 - [ ] P4b Editor UI: search menu, pickers, save/load
@@ -64,24 +64,28 @@ fxc source: `fxc.exe` is Microsoft's binary (the copy in the Luminance repo is t
 **Design details (decided in the P2 planning chat):**
 - Graph JSON (`Core/Graph`): `version`, `name`, `profile` (`ps_3_0` or `ps_2_0`), `nodes` (`id`, `type`, `x`, `y`, `values`), `edges` (`fromNode`, `fromPort`, `toNode`, `toPort`). `values` is an ordered list of `{key, text?, numbers?}`: no dictionaries, so output order is stable. Ids are letters and digits only (they become HLSL names like `n3_Out`). System.Text.Json (runtime-provided, no extra dependency), written without a BOM, LF line endings, 2-space indent, final newline.
 - No separate property list: Float and Color nodes own `name`, `value` and `exposed` (default true: becomes a `u<Name>` parameter; unexposed is baked in as a literal). The generator derives the parameter list. Value keys are provisional until P2b.
-- The node table is an instance class (not static). Entry = type, ports (name, type, default kind: literal / binding / required), HLSL templates, cost (arithmetic, texture).
+- The node table (`Core/Codegen/NodeTable.cs`) is an instance class (not static), owned by `NodeTableSystem`. A `NodeDef` has a type key (PascalCase, no spaces), display name, category, input and output `PortDef`s, `ValueDef`s (literals stored on the node), `Pre` statement templates, `IsProperty` / `IsOutput` flags and a cost (arithmetic, texture slots). Input defaults and output expressions are HLSL text. Template tokens: `{PortName}` (an input), `{id}` (node id, for temporaries), `{key}` (a value, for example `{slot}`), `{Param}` (property nodes: `u<Name>` or the baked literal). Port types: Float, Vec2, Vec3, Vec4, Dynamic (the widest connected Dynamic input of the node; unconnected counts as Float). Costs come from Microsoft's slot tables (sincos 8, pow 3, lrp 2, mad/mul/add 1, texld 1) and are approximate.
 - Sort: post-order DFS from the single Output node, inputs in port order, ties by id; a revisit of a node still on the stack is a cycle, reported as a path. Nodes not reachable from Output warn.
 - Connections: scalar splats, vectors truncate, widening a vector is an error until a Combine node exists. The compatibility function lives in `Core/Graph` so P4a wire snapping can reuse it.
 - The emitter reads `Assets/Templates/SpriteQuad.fx` from the mod source folder (`*.fx` is in `buildIgnore`, so it is not in the packed mod). No timestamps in the output. Unsupported node: warning naming type and id, an `// UNSUPPORTED` comment, outputs become 0.
 - Estimate: table-based and labeled approximate, against ps_2_0 (64 arithmetic + 32 texture) and ps_3_0 (512 minimum). P2d compares it with what fxc reports.
-- Open decisions, ask Ismail before building P2b/P2c: where the Y flip lives (UV node or Texture Sample node), which ports are required and which have defaults, and whether an unsupported node should block output instead of being zeroed.
+- Decided in P2b: no Y flip anywhere (V runs top-down as the game gives it; SHADER_CONTRACT updated). Unconnected inputs never error: they default by operation (multiply and power inputs 1, add inputs 0, Color white, Output.Alpha 1, Lerp A 0 B 1 T 0, Smoothstep edges 0 and 1 and In 0, UV inputs bind `coords`, Rotate center 0.5,0.5). So 'missing input is an error' became 'no Output node, or several, is an error' (P2c). An unsupported node type warns, has its outputs zeroed, and the file is still emitted.
 **Patches:**
-1. P2a [~]: `Core/Graph/GraphModel.cs`, `GraphJson.cs`, `GraphValidator.cs` (structural checks only), `GraphCheck.cs`; `/tshader graph check <name>` loads `docs\TestGraphs\<name>.json`, validates it and checks that save/load is stable; test graphs `roundtrip.json` and `bad_structure.json`.
-2. P2b [ ]: port types, node table with the 15 MVP nodes, connection compatibility, table self-check logged at load.
+1. P2a [x]: `Core/Graph/GraphModel.cs`, `GraphJson.cs`, `GraphValidator.cs` (structural checks only), `GraphCheck.cs`; `/tshader graph check <name>` loads `docs\TestGraphs\<name>.json`, validates it and checks that save/load is stable; test graphs `roundtrip.json` and `bad_structure.json`.
+2. P2b [~]: `Core/Graph/PortType.cs` (port types and `PortRules`), `Common/NameRules.cs` (shared name check; `GraphValidator` now uses it), `Core/Codegen/NodeDef.cs`, `NodeTable.cs` (the 15 MVP nodes), `NodeTableCheck.cs`, `NodeTableSystem.cs` (self-check logged at load, `/tshader nodes`), `GraphTypeChecker.cs` (value keys, ports, connection widths, duplicate property names; unknown node types are warnings). `/tshader graph check` runs the type checks after the structural ones. Test graphs `types_ok.json` and `bad_types.json`. SHADER_CONTRACT: no Y flip.
 3. P2c [ ]: sorter with cycle detection, `HlslEmitter`, warnings, estimate, `/tshader graph gen <name>` (writes `Assets\Generated\<name>.fx` and reports; no compile yet).
 4. P2d [ ]: test graphs (dissolve, kitchen-sink with all 15 nodes, cycle, missing input, unsupported node, over-budget); `gen` also starts the watcher so the result compiles and shows; `.gitignore` gets `Assets/Generated/`.
 **Test checklist:**
 - [ ] A hand-written dissolve-style graph JSON generates HLSL that fxc accepts.
-- [ ] A graph with a cycle or a missing input reports an error instead of output.
+- [ ] A graph with a cycle, or with no Output node or several, reports an error instead of output.
 - [ ] Unsupported node type warns by name.
-- [ ] P2a: after Build + Reload, `/tshader graph check roundtrip` answers "Graph OK" and "Save/load stable: yes" (the "already canonical" note is informational).
-- [ ] P2a: `/tshader graph check bad_structure` reports exactly 4 problems (duplicate id, second connection into one input, edge to a missing node, self-loop).
-- [ ] P2a: a missing name and a path that escapes the source folder each give a readable message.
+- [x] P2a: after Build + Reload, `/tshader graph check roundtrip` answers "Graph OK" and "Save/load stable: yes" (the "already canonical" note is informational).
+- [x] P2a: `/tshader graph check bad_structure` reports exactly 4 problems (duplicate id, second connection into one input, edge to a missing node, self-loop).
+- [x] P2a: a missing name and a path that escapes the source folder each give a readable message.
+- [ ] P2b: after Build + Reload, `/tshader nodes` answers "Node table OK: 15 node types, self-check passed."
+- [ ] P2b: `/tshader graph check types_ok` answers "Graph OK" (Float to Vec2 splat, Vec4 to Vec3 truncation and a Dynamic Multiply of two Vec4s are accepted).
+- [ ] P2b: `/tshader graph check bad_types` reports exactly 6 problems (reused property name, slot out of range, unknown value key, unknown output port, unknown input port, Vec2 into Vec3) and mentions 1 warning (unknown node type Noise).
+- [ ] P2b: `roundtrip` still answers Graph OK and `bad_structure` still reports its 4 structural problems.
 
 ## P3 Preview
 **Goal:** see the generated effect live.

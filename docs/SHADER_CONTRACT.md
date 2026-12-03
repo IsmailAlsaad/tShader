@@ -16,7 +16,7 @@ Locked in P0c. Generated shaders in other mods rely on this: change it only thro
 - The generated body must define `float3 outColor` and `float outAlpha`. The graph's Output node maps to these two.
 - Technique `Technique1`, pass `AutoloadPass` (keeps the output usable with Luminance's autoloader).
 - Only a pixel shader; no vertex shader (proven to draw through SpriteBatch in P0b).
-- UVs are what the game gives (origin top-left). Unity's bottom-left flip is handled by the node table in P2, never by the template.
+- UVs are what the game gives (origin top-left, V grows downward). There is no Y flip anywhere: neither the template nor the node table flips, and a UV node outputs `coords` unchanged. A Unity graph that relies on V = 0 at the bottom needs `1 - V` when ported. (Decided in P2b.)
 
 ### Template markers (replaced by the generator)
 - `#define PS_PROFILE ps_3_0`: profile line.
