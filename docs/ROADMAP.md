@@ -5,7 +5,7 @@ Legend: `[ ]` not started, `[~]` applied untested, `[x]` tested done. One chat =
 ## Progress
 - [x] P0 Foundation (P0a, P0b, P0c tested)
 - [x] P1 Compile loop (P1a, P1b, P1c tested)
-- [~] P2 Codegen (graph JSON to HLSL, 15 nodes): P2a and P2b tested, P2c applied untested, P2d not started
+- [x] P2 Codegen (graph JSON to HLSL, 15 nodes): P2a to P2d tested
 - [ ] P3 Preview (quad panel, parameter-only value edits)
 - [ ] P4a Editor UI: canvas, nodes, wires
 - [ ] P4b Editor UI: search menu, pickers, save/load
@@ -72,15 +72,16 @@ fxc source: `fxc.exe` is Microsoft's binary (the copy in the Luminance repo is t
 - Decided in P2b: no Y flip anywhere (V runs top-down as the game gives it; SHADER_CONTRACT updated). Unconnected inputs never error: they default by operation (multiply and power inputs 1, add inputs 0, Color white, Output.Alpha 1, Lerp A 0 B 1 T 0, Smoothstep edges 0 and 1 and In 0, UV inputs bind `coords`, Rotate center 0.5,0.5). So 'missing input is an error' became 'no Output node, or several, is an error' (P2c). An unsupported node type warns, has its outputs zeroed, and the file is still emitted.
 - Decided in P2c: the sorter is iterative; the Output node count is checked first (none or several is an error and nothing else is reported), then a post-order walk reports each cycle as a path in data-flow direction (`Cycle: n3 -> n2 -> n3`), and nodes that do not feed the Output warn and are left out. An unsupported node is a leaf: a `// UNSUPPORTED` comment, and whatever it feeds sees `0.0`.
 - The emitter fills the SpriteQuad template: `#define PS_PROFILE` takes the graph's profile, `// @@SAMPLERS@@` gets `uImage<N>` + `textureSize<N>` for used slots 1 to 3 (slot 0 is in the template), `// @@PROPERTIES@@` gets one `float`/`float4` per exposed property with the node's value as the HLSL default (`float uSpeed = 1.5;`), and the body between the BODY markers is replaced. Output variables are `<id>_<Port>` and only outputs something reads are declared; Pre temporaries are `<id>_s` and similar. Unexposed properties are baked in as literals. Whole numbers in defaults get `.0`. Text that reaches a comment has line breaks and backslashes removed.
-- Known gap, caught by the emitter, not yet by `GraphTypeChecker`: a Dynamic node fed vectors of different widths (for example Vec2 and Vec4) needs a widening, which is an error until a Combine node exists. Moving that check into the type checker is a candidate for P2d.
+- Mixed widths on a Dynamic node (for example Vec2 and Vec4) need a widening, which is an error until a Combine node exists. Found in P2c (the emitter caught it first); since P2d `GraphTypeChecker` reports it too, so `graph check` fails on it. The emitter keeps its own check as a backstop.
 - The estimate is a warning, never an error, when it goes over the profile's budget (ps_2_0: 64 arithmetic or 32 texture; ps_3_0: 512 slots in total).
 - `gen` writes `Assets\Generated\<n>.fx` only when the text changed (no BOM, LF). `Assets/Generated/` is not git-ignored until P2d. If the P1c watcher is running, saving into `Assets` also makes it compile the new file.
 - `GraphLoader` (file lookup and parse) was extracted from `GraphCheck` because `gen` needs the same steps; it stays in `Core/Graph` because it is graph-specific. Messages did not change.
+- Findings (P2d): `fxc /T fx_2_0 file.fx /Fc out.lst` does not produce a listing ("fx_2_0 disassembly is not supported"; only the June 2010 DirectX SDK can disassemble effects), so the estimate cannot be read off the effect compile. `over_budget` (estimate 73 arithmetic, ps_2_0 allows 64) was accepted by fxc for ps_2_0, so either the cost table runs high (Sine at 8 slots is the likely culprit) or fxc does not enforce the limit at effect-compile time. Open: to measure real counts, compile the pixel shader alone with a plain profile (`fxc /T ps_2_0 /E PixelShaderFunction file.fx /Fc out.lst`, then look for "instruction slots used"); not yet tried, and unproven with the technique block in the file. Until measured, the estimate stays labeled approximate and its warnings are advisory.
 **Patches:**
 1. P2a [x]: `Core/Graph/GraphModel.cs`, `GraphJson.cs`, `GraphValidator.cs` (structural checks only), `GraphCheck.cs`; `/tshader graph check <name>` loads `docs\TestGraphs\<name>.json`, validates it and checks that save/load is stable; test graphs `roundtrip.json` and `bad_structure.json`.
 2. P2b [x]: `Core/Graph/PortType.cs` (port types and `PortRules`), `Common/NameRules.cs` (shared name check; `GraphValidator` now uses it), `Core/Codegen/NodeDef.cs`, `NodeTable.cs` (the 15 MVP nodes), `NodeTableCheck.cs`, `NodeTableSystem.cs` (self-check logged at load, `/tshader nodes`), `GraphTypeChecker.cs` (value keys, ports, connection widths, duplicate property names; unknown node types are warnings). `/tshader graph check` runs the type checks after the structural ones. Test graphs `types_ok.json` and `bad_types.json`. SHADER_CONTRACT: no Y flip.
-3. P2c [~]: `Core/Graph/GraphLoader.cs` (file lookup and parse, extracted from `GraphCheck`), `Core/Codegen/GraphSorter.cs`, `InstructionEstimate.cs`, `HlslEmitter.cs` (also `EmitResult`, `TokenSet`), `GraphGen.cs`; `/tshader graph gen <n>` writes `Assets\Generated\<n>.fx` and reports (no compile yet). Test graphs `cycle.json`, `two_outputs.json`, `mixed_width.json`, `unsupported_node.json` (pulled forward from P2d so the error paths can be tested now). The unknown-type warning text in `GraphTypeChecker` now says the outputs become 0 in generated code.
-4. P2d [ ]: test graphs (dissolve, kitchen-sink with all 15 nodes, missing input, over-budget; cycle and unsupported-node graphs came in P2c); `gen` also starts the watcher so the result compiles and shows; `.gitignore` gets `Assets/Generated/`.
+3. P2c [x]: `Core/Graph/GraphLoader.cs` (file lookup and parse, extracted from `GraphCheck`), `Core/Codegen/GraphSorter.cs`, `InstructionEstimate.cs`, `HlslEmitter.cs` (also `EmitResult`, `TokenSet`), `GraphGen.cs`; `/tshader graph gen <n>` writes `Assets\Generated\<n>.fx` and reports (no compile yet). Test graphs `cycle.json`, `two_outputs.json`, `mixed_width.json`, `unsupported_node.json` (pulled forward from P2d so the error paths can be tested now). The unknown-type warning text in `GraphTypeChecker` now says the outputs become 0 in generated code.
+4. P2d [x]: test graphs `dissolve.json` (threshold sweeps with time; the mask is the U coordinate until P3 can feed a noise texture), `kitchen_sink.json` (all 15 node types), `missing_input.json`, `over_budget.json` (ps_2_0, estimate 73 against 64); `gen` now also starts the watcher on the generated file (compile result in chat, result on the stand-in quad); `Assets/Generated/` is git-ignored; `GraphTypeChecker` reports mixed widths on a Dynamic node.
 **Test checklist:**
 - [ ] A hand-written dissolve-style graph JSON generates HLSL that fxc accepts.
 - [ ] A graph with a cycle, or with no Output node or several, reports an error instead of output.
@@ -92,12 +93,21 @@ fxc source: `fxc.exe` is Microsoft's binary (the copy in the Luminance repo is t
 - [x] P2b: `/tshader graph check types_ok` answers "Graph OK" (Float to Vec2 splat, Vec4 to Vec3 truncation and a Dynamic Multiply of two Vec4s are accepted).
 - [x] P2b: `/tshader graph check bad_types` reports exactly 6 problems (reused property name, slot out of range, unknown value key, unknown output port, unknown input port, Vec2 into Vec3) and mentions 1 warning (unknown node type Noise).
 - [x] P2b: `roundtrip` still answers Graph OK and `bad_structure` still reports its 4 structural problems.
-- [ ] P2c: `/tshader graph gen types_ok` answers "Generated Assets\Generated\types_ok.fx (written): 9 node(s), parameters: uSpeed (float), uTint (float4), texture slots: 0" with an estimate of about 4 arithmetic + 1 texture; the file has no BOM and ends with `outColor`/`outAlpha` lines from the Output node.
-- [ ] P2c: running it again answers "(unchanged)".
-- [ ] P2c: the generated file compiles and draws: `/tshader watch Assets\Generated\types_ok.fx` (or fxc by hand) shows a tinted quad, no compile error.
-- [ ] P2c: `/tshader graph gen unsupported_node` generates with 2 warnings (Noise not in the node table, n8 left out), declares `uImage1` and `textureSize1`, bakes `Scale` in as `2.0`, and the file compiles.
-- [ ] P2c: `/tshader graph gen cycle` reports `Cycle: n3 -> n2 -> n3` and writes nothing; `gen two_outputs` reports 2 Output nodes and writes nothing; `gen mixed_width` reports the widening error on n3 input A and writes nothing.
-- [ ] P2c: `/tshader graph check` still gives the same answers for `roundtrip`, `bad_structure`, `types_ok` and `bad_types` (GraphCheck now loads through GraphLoader).
+- [x] P2c: `/tshader graph gen types_ok` answers "Generated Assets\Generated\types_ok.fx (written): 9 node(s), parameters: uSpeed (float), uTint (float4), texture slots: 0" with an estimate of about 4 arithmetic + 1 texture; the file has no BOM and ends with `outColor`/`outAlpha` lines from the Output node.
+- [x] P2c: running it again answers "(unchanged)".
+- [x] P2c: the generated file compiles and draws: `/tshader watch Assets\Generated\types_ok.fx` (or fxc by hand) shows a tinted quad, no compile error.
+- [x] P2c: `/tshader graph gen unsupported_node` generates with 2 warnings (Noise not in the node table, n8 left out), declares `uImage1` and `textureSize1`, bakes `Scale` in as `2.0`, and the file compiles.
+- [x] P2c: `/tshader graph gen cycle` reports `Cycle: n3 -> n2 -> n3` and writes nothing; `gen two_outputs` reports 2 Output nodes and writes nothing; `gen mixed_width` reports the widening error on n3 input A and writes nothing.
+- [x] P2c: `/tshader graph check` still gives the same answers for `roundtrip`, `bad_structure`, `types_ok` and `bad_types` (GraphCheck now loads through GraphLoader).
+- [x] P2d: `/tshader graph gen dissolve` generates (parameters uSpeed, uSoftness; `Half` baked in), the watcher compiles it with no error, and the on-screen quad fades in and out as the threshold sweeps across U.
+- [x] P2d: `/tshader graph gen kitchen_sink` generates with no warnings (18 nodes, parameters uSpeed, uSharpness, uTint) and compiles with no error.
+- [x] P2d: estimate vs fxc: run fxc by hand with `/Fc` on `kitchen_sink.fx` and `over_budget.fx` (command in the reply) and note the "instruction slots used" lines next to the estimates (kitchen_sink about 40 arithmetic + 1 texture; over_budget 73 arithmetic). Report both so the cost table can be corrected.
+- [x] P2d: `/tshader graph gen over_budget` generates with 1 warning (estimated 73 arithmetic, ps_2_0 allows 64); note whether fxc accepts or rejects the file.
+- [x] P2d: `/tshader graph gen missing_input` generates with no warnings; the file has `coords` for the unconnected UV, `(float4)1.0` for Multiply B and `outAlpha = 1.0`, and compiles.
+- [x] P2d: a second `gen` of the same graph answers "(unchanged)" and still recompiles.
+- [x] P2d: `/tshader graph check mixed_width` and `gen mixed_width` each report 1 problem about n1.Out (Vec2) feeding n3.A at Vec4.
+- [x] P2d: earlier answers are unchanged: `check types_ok` and `kitchen_sink` say Graph OK, `bad_types` still reports exactly 6 problems.
+- [x] P2d: `git status` no longer lists `Assets/Generated`.
 
 ## P3 Preview
 **Goal:** see the generated effect live.

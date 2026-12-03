@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "name": "MissingInput",
+  "profile": "ps_3_0",
+  "nodes": [
+    {
+      "id": "n1",
+      "type": "TextureSample",
+      "x": 0,
+      "y": 0,
+      "values": [
+        {
+          "key": "slot",
+          "numbers": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n2",
+      "type": "Multiply",
+      "x": 240,
+      "y": 0,
+      "values": []
+    },
+    {
+      "id": "n3",
+      "type": "Output",
+      "x": 480,
+      "y": 0,
+      "values": []
+    }
+  ],
+  "edges": [
+    {
+      "fromNode": "n1",
+      "fromPort": "RGBA",
+      "toNode": "n2",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n2",
+      "fromPort": "Out",
+      "toNode": "n3",
+      "toPort": "Color"
+    }
+  ]
+}

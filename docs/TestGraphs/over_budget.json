@@ -1,0 +1,146 @@
+{
+  "version": 1,
+  "name": "OverBudget",
+  "profile": "ps_2_0",
+  "nodes": [
+    {
+      "id": "n1",
+      "type": "Time",
+      "x": 0,
+      "y": 0,
+      "values": []
+    },
+    {
+      "id": "n2",
+      "type": "Sine",
+      "x": 240,
+      "y": 0,
+      "values": []
+    },
+    {
+      "id": "n3",
+      "type": "Sine",
+      "x": 480,
+      "y": 0,
+      "values": []
+    },
+    {
+      "id": "n4",
+      "type": "Sine",
+      "x": 720,
+      "y": 0,
+      "values": []
+    },
+    {
+      "id": "n5",
+      "type": "Sine",
+      "x": 960,
+      "y": 0,
+      "values": []
+    },
+    {
+      "id": "n6",
+      "type": "Sine",
+      "x": 1200,
+      "y": 0,
+      "values": []
+    },
+    {
+      "id": "n7",
+      "type": "Sine",
+      "x": 1440,
+      "y": 0,
+      "values": []
+    },
+    {
+      "id": "n8",
+      "type": "Sine",
+      "x": 1680,
+      "y": 0,
+      "values": []
+    },
+    {
+      "id": "n9",
+      "type": "Sine",
+      "x": 1920,
+      "y": 0,
+      "values": []
+    },
+    {
+      "id": "n10",
+      "type": "Sine",
+      "x": 2160,
+      "y": 0,
+      "values": []
+    },
+    {
+      "id": "n11",
+      "type": "Output",
+      "x": 2400,
+      "y": 0,
+      "values": []
+    }
+  ],
+  "edges": [
+    {
+      "fromNode": "n1",
+      "fromPort": "Time",
+      "toNode": "n2",
+      "toPort": "In"
+    },
+    {
+      "fromNode": "n2",
+      "fromPort": "Out",
+      "toNode": "n3",
+      "toPort": "In"
+    },
+    {
+      "fromNode": "n3",
+      "fromPort": "Out",
+      "toNode": "n4",
+      "toPort": "In"
+    },
+    {
+      "fromNode": "n4",
+      "fromPort": "Out",
+      "toNode": "n5",
+      "toPort": "In"
+    },
+    {
+      "fromNode": "n5",
+      "fromPort": "Out",
+      "toNode": "n6",
+      "toPort": "In"
+    },
+    {
+      "fromNode": "n6",
+      "fromPort": "Out",
+      "toNode": "n7",
+      "toPort": "In"
+    },
+    {
+      "fromNode": "n7",
+      "fromPort": "Out",
+      "toNode": "n8",
+      "toPort": "In"
+    },
+    {
+      "fromNode": "n8",
+      "fromPort": "Out",
+      "toNode": "n9",
+      "toPort": "In"
+    },
+    {
+      "fromNode": "n9",
+      "fromPort": "Out",
+      "toNode": "n10",
+      "toPort": "In"
+    },
+    {
+      "fromNode": "n10",
+      "fromPort": "Out",
+      "toNode": "n11",
+      "toPort": "Alpha"
+    }
+  ]
+}

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using Terraria.ModLoader;
 using tShader.Common;
+using tShader.Core.Compile;
 using tShader.Core.Graph;
 
 namespace tShader.Core.Codegen
@@ -67,7 +68,9 @@ namespace tShader.Core.Codegen
 				+ (emitted.Slots.Count == 0 ? "none" : string.Join(", ", emitted.Slots)) + ". Estimate " + emitted.Estimate.Describe() + ".";
 			mod.Logger.Info("tShader graph gen: " + summary);
 			string warnings = emitted.Warnings.Count == 0 ? "" : " " + emitted.Warnings.Count + " warning(s): " + string.Join(" | ", emitted.Warnings.Take(3)) + (emitted.Warnings.Count > 3 ? " | ... (rest in client.log)" : "");
-			return "Generated " + summary + warnings;
+			// P2d: show the result. The watcher compiles the file (even when unchanged) and hot-swaps it into the on-screen quad.
+			string watch = ModContent.GetInstance<ShaderWatcher>().Start(Path.Combine("Assets", "Generated", fileName));
+			return "Generated " + summary + warnings + (watch.StartsWith("Watching") ? " Compiling it now." : " " + watch);
 		}
 	}
 }

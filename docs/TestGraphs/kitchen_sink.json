@@ -1,0 +1,304 @@
+{
+  "version": 1,
+  "name": "KitchenSink",
+  "profile": "ps_3_0",
+  "nodes": [
+    {
+      "id": "n1",
+      "type": "UV",
+      "x": 0,
+      "y": 0,
+      "values": []
+    },
+    {
+      "id": "n2",
+      "type": "Time",
+      "x": 0,
+      "y": 160,
+      "values": []
+    },
+    {
+      "id": "n3",
+      "type": "Float",
+      "x": 0,
+      "y": 320,
+      "values": [
+        {
+          "key": "name",
+          "text": "Speed"
+        },
+        {
+          "key": "value",
+          "numbers": [
+            0.5
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n4",
+      "type": "Multiply",
+      "x": 240,
+      "y": 240,
+      "values": []
+    },
+    {
+      "id": "n5",
+      "type": "RotateUV",
+      "x": 480,
+      "y": 0,
+      "values": []
+    },
+    {
+      "id": "n6",
+      "type": "TilingOffset",
+      "x": 720,
+      "y": 0,
+      "values": []
+    },
+    {
+      "id": "n7",
+      "type": "TextureSample",
+      "x": 960,
+      "y": 0,
+      "values": [
+        {
+          "key": "slot",
+          "numbers": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n8",
+      "type": "Color",
+      "x": 960,
+      "y": 200,
+      "values": [
+        {
+          "key": "name",
+          "text": "Tint"
+        },
+        {
+          "key": "value",
+          "numbers": [
+            1,
+            0.6,
+            0.3,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n9",
+      "type": "Multiply",
+      "x": 1200,
+      "y": 80,
+      "values": []
+    },
+    {
+      "id": "n10",
+      "type": "Sine",
+      "x": 480,
+      "y": 300,
+      "values": []
+    },
+    {
+      "id": "n11",
+      "type": "Saturate",
+      "x": 720,
+      "y": 300,
+      "values": []
+    },
+    {
+      "id": "n13",
+      "type": "Float",
+      "x": 720,
+      "y": 460,
+      "values": [
+        {
+          "key": "name",
+          "text": "Sharpness"
+        },
+        {
+          "key": "value",
+          "numbers": [
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n12",
+      "type": "Power",
+      "x": 960,
+      "y": 360,
+      "values": []
+    },
+    {
+      "id": "n14",
+      "type": "Smoothstep",
+      "x": 1200,
+      "y": 360,
+      "values": []
+    },
+    {
+      "id": "n15",
+      "type": "Lerp",
+      "x": 1440,
+      "y": 160,
+      "values": []
+    },
+    {
+      "id": "n16",
+      "type": "Add",
+      "x": 1440,
+      "y": 360,
+      "values": []
+    },
+    {
+      "id": "n17",
+      "type": "Saturate",
+      "x": 1680,
+      "y": 360,
+      "values": []
+    },
+    {
+      "id": "n18",
+      "type": "Output",
+      "x": 1920,
+      "y": 200,
+      "values": []
+    }
+  ],
+  "edges": [
+    {
+      "fromNode": "n2",
+      "fromPort": "Time",
+      "toNode": "n4",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n3",
+      "fromPort": "Out",
+      "toNode": "n4",
+      "toPort": "B"
+    },
+    {
+      "fromNode": "n1",
+      "fromPort": "Out",
+      "toNode": "n5",
+      "toPort": "UV"
+    },
+    {
+      "fromNode": "n4",
+      "fromPort": "Out",
+      "toNode": "n5",
+      "toPort": "Rotation"
+    },
+    {
+      "fromNode": "n5",
+      "fromPort": "Out",
+      "toNode": "n6",
+      "toPort": "UV"
+    },
+    {
+      "fromNode": "n6",
+      "fromPort": "Out",
+      "toNode": "n7",
+      "toPort": "UV"
+    },
+    {
+      "fromNode": "n7",
+      "fromPort": "RGBA",
+      "toNode": "n9",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n8",
+      "fromPort": "Out",
+      "toNode": "n9",
+      "toPort": "B"
+    },
+    {
+      "fromNode": "n4",
+      "fromPort": "Out",
+      "toNode": "n10",
+      "toPort": "In"
+    },
+    {
+      "fromNode": "n10",
+      "fromPort": "Out",
+      "toNode": "n11",
+      "toPort": "In"
+    },
+    {
+      "fromNode": "n11",
+      "fromPort": "Out",
+      "toNode": "n12",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n13",
+      "fromPort": "Out",
+      "toNode": "n12",
+      "toPort": "B"
+    },
+    {
+      "fromNode": "n12",
+      "fromPort": "Out",
+      "toNode": "n14",
+      "toPort": "In"
+    },
+    {
+      "fromNode": "n9",
+      "fromPort": "Out",
+      "toNode": "n15",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n8",
+      "fromPort": "Out",
+      "toNode": "n15",
+      "toPort": "B"
+    },
+    {
+      "fromNode": "n14",
+      "fromPort": "Out",
+      "toNode": "n15",
+      "toPort": "T"
+    },
+    {
+      "fromNode": "n14",
+      "fromPort": "Out",
+      "toNode": "n16",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n7",
+      "fromPort": "A",
+      "toNode": "n16",
+      "toPort": "B"
+    },
+    {
+      "fromNode": "n16",
+      "fromPort": "Out",
+      "toNode": "n17",
+      "toPort": "In"
+    },
+    {
+      "fromNode": "n15",
+      "fromPort": "Out",
+      "toNode": "n18",
+      "toPort": "Color"
+    },
+    {
+      "fromNode": "n17",
+      "fromPort": "Out",
+      "toNode": "n18",
+      "toPort": "Alpha"
+    }
+  ]
+}

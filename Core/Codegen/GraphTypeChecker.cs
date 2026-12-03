@@ -131,6 +131,13 @@ namespace tShader.Core.Codegen
 				PortType sourceType = SourceType(edge);
 				if (!PortRules.CanConnect(sourceType, inPort.Type))
 					result.Errors.Add("Edge #" + (i + 1) + " " + edge.FromNode + "." + edge.FromPort + " (" + sourceType + ") cannot feed " + edge.ToNode + "." + edge.ToPort + " (" + inPort.Type + "): a vector cannot be widened (no Combine node yet).");
+				else if (inPort.Type == PortType.Dynamic) {
+					// Every Dynamic port of a node works at the widest connected width, so a narrower vector (not a scalar) would need widening.
+					PortType nodeWidth = NodeWidth(nodes[edge.ToNode], toDef);
+					int have = PortRules.Components(sourceType);
+					if (have > 1 && have < PortRules.Components(nodeWidth))
+						result.Errors.Add("Edge #" + (i + 1) + " " + edge.FromNode + "." + edge.FromPort + " (" + sourceType + ") feeds " + edge.ToNode + "." + edge.ToPort + ", but node '" + edge.ToNode + "' works at " + nodeWidth + " (its widest input): a vector cannot be widened (no Combine node yet). Feed that node vectors of one width, or scalars.");
+				}
 			}
 		}
 

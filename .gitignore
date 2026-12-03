@@ -12,3 +12,4 @@ PROJECT_CONTEXT.md
 # Compiled shader cache and local fxc
 *.fxc
 Assets/Fxc/
+Assets/Generated/

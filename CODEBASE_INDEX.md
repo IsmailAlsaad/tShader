@@ -29,7 +29,7 @@ tModLoader/other bases -> project types:
     +IsIdentifier(string,bool)[s]
 
 ### Core/Codegen/
-**GraphGen.cs** uses: DevToolGuard, EmitResult, GraphLoadResult, GraphLoader, HlslEmitter, NodeTable, NodeTableSystem
+**GraphGen.cs** uses: DevToolGuard, EmitResult, GraphLoadResult, GraphLoader, HlslEmitter, NodeTable, NodeTableSystem, ShaderWatcher
   class GraphGen
     +Run(Mod,string)
 **GraphSorter.cs** uses: GraphEdge, GraphModel, GraphNode, NodeDef, NodeTable, PortDef
@@ -125,9 +125,10 @@ tModLoader/other bases -> project types:
 ## Non-code files (png omitted; sprites follow <Name>_On/_Off/_On_FirstLiquid naming)
 - (root)/: .gitattributes, .gitignore, LICENSE; tShader.csproj; README.md; build.txt, description.txt, description_workshop.txt
 - Assets/Effects/: TestSpike.fx; TestSpike.fxc
+- Assets/Generated/: dissolve.fx, kitchen_sink.fx, missing_input.fx, over_budget.fx, types_ok.fx; dissolve.fxc, kitchen_sink.fxc, missing_input.fxc, over_budget.fxc, types_ok.fxc; kitchen_sink.lst, over_budget.lst
 - Assets/Templates/: SpriteQuad.fx
 - Localization/: en-US_Mods.tShader.hjson
 - Properties/: launchSettings.json
 - docs/: ROADMAP.md, SHADER_CONTRACT.md
-- docs/TestGraphs/: bad_structure.json, bad_types.json, cycle.json, mixed_width.json, roundtrip.json, two_outputs.json, types_ok.json, unsupported_node.json
+- docs/TestGraphs/: bad_structure.json, bad_types.json, cycle.json, dissolve.json, kitchen_sink.json, missing_input.json, mixed_width.json, over_budget.json, roundtrip.json, two_outputs.json, types_ok.json, unsupported_node.json
 - tools/: patch_engine.ps1
