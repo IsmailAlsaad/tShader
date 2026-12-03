@@ -27,7 +27,7 @@ tModLoader/other bases -> project types:
     +Command:string[ov] +Type:CommandType[ov] +Usage:string[ov] +Description:string[ov] +Action(CommandCaller,string,string)[ov]
 
 ## Non-code files (png omitted; sprites follow <Name>_On/_Off/_On_FirstLiquid naming)
-- (root)/: .gitattributes, .gitignore, LICENSE; tShader.csproj; build.txt, description.txt, description_workshop.txt
+- (root)/: .gitattributes, .gitignore, LICENSE; tShader.csproj; README.md; build.txt, description.txt, description_workshop.txt
 - Assets/Effects/: TestSpike.fx; TestSpike.fxc
 - Assets/Templates/: SpriteQuad.fx
 - Localization/: en-US_Mods.tShader.hjson

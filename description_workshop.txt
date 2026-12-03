@@ -1,1 +1,4 @@
-This description will show up on the steam page, check out https://steamcommunity.com/comment/Guide/formattinghelp.
+[h2]Requirements[/h2]
+tShader compiles shaders with Microsoft's fxc, which comes with the free Windows SDK (Windows only). tShader does not include it, so install it once. Open PowerShell, paste this, and press Enter:
+[code]winget install Microsoft.WindowsSDK.10.0.22621[/code]
+It is a large download and may ask for administrator approval. If winget is not available, download the Windows 11 SDK (10.0.22621) from Microsoft's SDK archive instead.

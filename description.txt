@@ -1,1 +1,1 @@
-Modify this file with a description of your mod.
+Shader Graph-style node editor for Terraria .fx shaders. Needs the Windows SDK installed once (Workshop page has the one-line install command).
