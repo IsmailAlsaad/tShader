@@ -1,0 +1,14 @@
+# Build output / IDE
+bin/
+obj/
+.vs/
+*.user
+*.suo
+
+# Local-only project files
+index_codebase.py
+PROJECT_CONTEXT.md
+
+# Compiled shader cache and local fxc
+*.fxc
+Assets/Fxc/

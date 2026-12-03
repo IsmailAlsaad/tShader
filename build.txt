@@ -1,0 +1,5 @@
+displayName = tShader
+author = Ismail
+version = 0.1
+side = Client
+buildIgnore = tools\*, docs\*, CODEBASE_INDEX.md, PROJECT_CONTEXT.md, README.md, patch_*.ps1, index_codebase.py, .gitignore, .gitattributes, .git\*
