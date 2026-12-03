@@ -1,17 +1,18 @@
 # CODEBASE INDEX - tShader
-generated 2026-12-03 | 2 .cs files | regenerate: `python index_codebase.py` (project root)
+generated 2026-12-03 | 5 .cs files | regenerate: `python index_codebase.py` (project root)
 
 Legend: `+` public `#` protected `~` internal | s=static ab=abstract v=virtual ov=override c=const | `Name(Types)` method, `Name:Type` field/prop | `uses:` other project types used in file | `ns!=X` namespace differs from folder path (matters for `using`) | no line numbers: grep the name | private members and SetDefaults/SetStaticDefaults omitted
 
 ## Most-referenced types (files referencing them)
-
+DevToolGuard(2) TShaderConfig(1) FxcRunner(1) FxcResult(1)
 
 ## Inheritance
 Project bases -> derived:
 tModLoader/other bases -> project types:
+- ModSystem (2): FxcRunner, ShaderSpikeSystem
 - Mod (1): tShader
 - ModCommand (1): ShaderSpikeCommand
-- ModSystem (1): ShaderSpikeSystem
+- ModConfig (1): TShaderConfig
 
 ## Files
 
@@ -19,15 +20,28 @@ tModLoader/other bases -> project types:
 **tShader.cs**
   class tShader : Mod
 
+### Common/
+**DevToolGuard.cs**
+  static class DevToolGuard
+    +Allowed:bool[s]
+
 ### Core/Compile/
-**ShaderSpike.cs**
+**FxcRunner.cs** uses: DevToolGuard, TShaderConfig
+  class FxcResult
+    +Ok:bool +MissingFxc:bool +FxPath:string +FxcPath:string +Bytes:byte +Milliseconds:long +Errors:List<string> +Warnings:List<string>
+  class FxcRunner : ModSystem
+    +InstallCommand:string +FindFxc(out string) +Compile(string) +Report(FxcResult,string)
+**ShaderSpike.cs** uses: DevToolGuard, FxcResult, FxcRunner
   class ShaderSpikeSystem : ModSystem
     +DevToolAllowed:bool +FindSourceFolder() +Run(string) +Unload()[ov] +ModifyInterfaceLayers(List<GameInterfaceLayer>)[ov]
   class ShaderSpikeCommand : ModCommand
     +Command:string[ov] +Type:CommandType[ov] +Usage:string[ov] +Description:string[ov] +Action(CommandCaller,string,string)[ov]
+**TShaderConfig.cs**
+  class TShaderConfig : ModConfig
+    +Mode:ConfigScope[ov] +FxcPath:string
 
 ## Non-code files (png omitted; sprites follow <Name>_On/_Off/_On_FirstLiquid naming)
-- (root)/: .gitattributes, .gitignore, LICENSE; tShader.csproj; README.md; build.txt, description.txt, description_workshop.txt
+- (root)/: .gitattributes, .gitignore, LICENSE; tShader.csproj; README.md; patch_p1a.ps1; build.txt, description.txt, description_workshop.txt
 - Assets/Effects/: TestSpike.fx; TestSpike.fxc
 - Assets/Templates/: SpriteQuad.fx
 - Localization/: en-US_Mods.tShader.hjson

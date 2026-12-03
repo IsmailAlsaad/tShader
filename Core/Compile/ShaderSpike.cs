@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading.Tasks;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
@@ -9,6 +10,7 @@ using Terraria.GameContent;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.UI;
+using tShader.Common;
 
 namespace tShader.Core.Compile
 {
@@ -21,7 +23,7 @@ namespace tShader.Core.Compile
 		private bool effectFromDisk;
 		private string activeLabel = "";
 
-		public bool DevToolAllowed => Main.netMode == NetmodeID.SinglePlayer && !Main.dedServ;
+		public bool DevToolAllowed => DevToolGuard.Allowed;
 
 		// Tries Main.SavePath\ModSources first, then the sibling tModLoader folder. The spike logs which one hit.
 		public string FindSourceFolder()
@@ -37,6 +39,19 @@ namespace tShader.Core.Compile
 		{
 			if (!DevToolAllowed)
 				return "tShader spike only runs in singleplayer.";
+
+			if (mode == "compile") {
+				string sourceFolder = FindSourceFolder();
+				if (sourceFolder == null)
+					return "Mod source folder not found. Main.SavePath = " + Main.SavePath;
+				string fxPath = Path.Combine(sourceFolder, "Assets", "Effects", "TestSpike.fx");
+				FxcRunner runner = ModContent.GetInstance<FxcRunner>();
+				Task.Run(() => {
+					FxcResult compiled = runner.Compile(fxPath);
+					Main.QueueMainThreadAction(() => runner.Report(compiled, "TestSpike.fx"));
+				});
+				return "Spike: compiling TestSpike.fx...";
+			}
 
 			if (mode == "off") {
 				SetEffect(null, false, "");
@@ -70,7 +85,7 @@ namespace tShader.Core.Compile
 				return "Load failed: " + e.GetType().Name + ": " + e.Message;
 			}
 
-			return "Usage: /tshaderspike asset | disk | off";
+			return "Usage: /tshaderspike asset | disk | compile | off";
 		}
 
 		private void SetEffect(Effect next, bool fromDisk, string label)
@@ -129,14 +144,14 @@ namespace tShader.Core.Compile
 	{
 		public override string Command => "tshaderspike";
 		public override CommandType Type => CommandType.Chat;
-		public override string Usage => "/tshaderspike asset | disk | off";
+		public override string Usage => "/tshaderspike asset | disk | compile | off";
 		public override string Description => "tShader P0b spike: draw a quad with TestSpike.fxc.";
 
 		public override void Action(CommandCaller caller, string input, string[] args)
 		{
 			string mode = args.Length > 0 ? args[0].ToLowerInvariant() : "";
 			string reply = ModContent.GetInstance<ShaderSpikeSystem>().Run(mode);
-			caller.Reply(reply, reply.StartsWith("Spike on") ? Color.LightGreen : Color.OrangeRed);
+			caller.Reply(reply, reply.StartsWith("Spike on") || reply.StartsWith("Spike: compiling") ? Color.LightGreen : Color.OrangeRed);
 		}
 	}
 }
