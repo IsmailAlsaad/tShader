@@ -4,7 +4,7 @@ Legend: `[ ]` not started, `[~]` applied untested, `[x]` tested done. One chat =
 
 ## Progress
 - [x] P0 Foundation (P0a, P0b, P0c tested)
-- [~] P1 Compile loop (template, fxc hot-recompile, ShaderHelper): P1a and P1b tested, P1c applied untested
+- [x] P1 Compile loop (P1a, P1b, P1c tested)
 - [ ] P2 Codegen (graph JSON to HLSL, 15 nodes)
 - [ ] P3 Preview (quad panel, parameter-only value edits)
 - [ ] P4a Editor UI: canvas, nodes, wires
@@ -50,11 +50,11 @@ fxc source: `fxc.exe` is Microsoft's binary (the copy in the Luminance repo is t
 **Patches:**
 1. P1a [x]: `Core/Compile/FxcRunner.cs` (locator, `Compile`, `Report`; the missing-fxc message goes to chat, `client.log` and the clipboard, once per session), `TShaderConfig` (client config `FxcPath`; a path to a missing file simulates a missing fxc), `Common/DevToolGuard.cs`, and a temporary `/tshaderspike compile` test mode.
 2. P1b [x]: `Core/Compile/ShaderHelper.cs` (load from bytes or packed asset, `TrySetParameter` overloads that remember values and replay them after a reload, `SetTexture` sets `uImageN` + `textureSizeN`, `Apply()` sets `globalTime` and applies the pass; main thread only), `Core/Compile/ModSourceFinder.cs` (needs `build.txt`, logs which candidate matched), spike rewired: `/tshaderspike compile` now hot-loads the compiled result through `ShaderHelper`.
-3. P1c [~]: `Core/Compile/ShaderWatcher.cs`: `FileSystemWatcher` on `<mod source>\Assets` (`*.fx`, subfolders), 300 ms debounce, compiles one at a time off the main thread, results reported on the main thread, and the compiled bytes hot-swapped into the displayed effect through `ShaderHelper` (a failed compile keeps the old shader). `/tshader watch [file under Assets]` starts it (default `Assets/Effects/TestSpike.fx`), `/tshader watch off` stops it; the on-screen quad is a stand-in until the P3 preview. The P0b spike file `Core/Compile/ShaderSpike.cs` is deleted by hand (the engine has no delete).
+3. P1c [x]: `Core/Compile/ShaderWatcher.cs`: `FileSystemWatcher` on `<mod source>\Assets` (`*.fx`, subfolders), 300 ms debounce, compiles one at a time off the main thread, results reported on the main thread, and the compiled bytes hot-swapped into the displayed effect through `ShaderHelper` (a failed compile keeps the old shader). `/tshader watch [file under Assets]` starts it (default `Assets/Effects/TestSpike.fx`), `/tshader watch off` stops it; the on-screen quad is a stand-in until the P3 preview. The P0b spike file `Core/Compile/ShaderSpike.cs` is deleted by hand (the engine has no delete).
 **Test checklist:**
-- [ ] Editing a test `.fx` updates the on-screen effect within about a second.
-- [ ] A syntax error shows a readable message and keeps the old shader running.
-- [ ] Loading a world on a server or in multiplayer does nothing and logs nothing scary.
+- [x] Editing a test `.fx` updates the on-screen effect within about a second.
+- [x] A syntax error shows a readable message and keeps the old shader running.
+- [x] Loading a world on a server or in multiplayer does nothing and logs nothing scary.
 - [x] With fxc not found (P1a: set `FxcPath` to a bogus path), the in-game message shows the install command and the clipboard holds it.
 
 ## P2 Codegen
