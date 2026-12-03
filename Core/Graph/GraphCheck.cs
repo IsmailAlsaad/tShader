@@ -21,32 +21,13 @@ namespace tShader.Core.Graph
 			name = (name ?? "").Trim();
 			if (name.Length == 0)
 				return "Usage: /tshader graph check <name>  (loads docs\\TestGraphs\\<name>.json)";
-			string folder = ModSourceFinder.Find(mod);
-			if (folder == null)
-				return "Mod source folder not found (see client.log).";
-
-			string root = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-			string relative = Path.HasExtension(name) ? name : Path.Combine("docs", "TestGraphs", name + ".json");
-			string full = Path.GetFullPath(Path.Combine(root, relative));
-			if (!full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || !full.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
-				return "Pick a .json file inside the mod source folder.";
-			if (!File.Exists(full))
-				return "File not found: " + full;
-
-			string raw;
-			try {
-				raw = File.ReadAllText(full);
-			}
-			catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
-				return "Could not read " + Path.GetFileName(full) + ": " + ex.Message;
-			}
-
+			GraphLoadResult loaded = new GraphLoader().Load(mod, name, "graph check");
+			if (loaded.Error != null)
+				return loaded.Error;
+			GraphModel graph = loaded.Graph;
+			string full = loaded.FullPath;
+			string raw = loaded.Raw;
 			GraphJson json = new GraphJson();
-			GraphModel graph = json.FromJson(raw, out string error);
-			if (graph == null) {
-				mod.Logger.Warn("tShader graph check: " + full + ": " + error);
-				return "Graph unreadable: " + error;
-			}
 
 			List<string> problems = new GraphValidator().Validate(graph);
 			if (problems.Count > 0) {

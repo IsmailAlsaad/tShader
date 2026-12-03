@@ -49,7 +49,7 @@ namespace tShader.Core.Codegen
 					continue;
 				NodeDef def = table.Get(node.Type);
 				if (def == null) {
-					result.Warnings.Add("Node '" + node.Id + "' has type '" + node.Type + "', which is not in the node table; the generator will warn and zero its outputs.");
+					result.Warnings.Add("Node '" + node.Id + "' has type '" + node.Type + "', which is not in the node table; its outputs become 0 in generated code.");
 					continue;
 				}
 				CheckValues(node, def, result);

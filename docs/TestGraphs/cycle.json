@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "name": "Cycle",
+  "profile": "ps_3_0",
+  "nodes": [
+    {
+      "id": "n1",
+      "type": "UV",
+      "x": 0,
+      "y": 0,
+      "values": []
+    },
+    {
+      "id": "n2",
+      "type": "Add",
+      "x": 240,
+      "y": 0,
+      "values": []
+    },
+    {
+      "id": "n3",
+      "type": "Multiply",
+      "x": 480,
+      "y": 0,
+      "values": []
+    },
+    {
+      "id": "n4",
+      "type": "Output",
+      "x": 720,
+      "y": 0,
+      "values": []
+    }
+  ],
+  "edges": [
+    {
+      "fromNode": "n3",
+      "fromPort": "Out",
+      "toNode": "n2",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n2",
+      "fromPort": "Out",
+      "toNode": "n3",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n3",
+      "fromPort": "Out",
+      "toNode": "n4",
+      "toPort": "Color"
+    }
+  ]
+}

@@ -1,0 +1,131 @@
+{
+  "version": 1,
+  "name": "UnsupportedNode",
+  "profile": "ps_3_0",
+  "nodes": [
+    {
+      "id": "n1",
+      "type": "UV",
+      "x": 0,
+      "y": 0,
+      "values": []
+    },
+    {
+      "id": "n2",
+      "type": "Noise",
+      "x": 0,
+      "y": 160,
+      "values": []
+    },
+    {
+      "id": "n3",
+      "type": "TextureSample",
+      "x": 240,
+      "y": 0,
+      "values": [
+        {
+          "key": "slot",
+          "numbers": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n4",
+      "type": "Float",
+      "x": 240,
+      "y": 160,
+      "values": [
+        {
+          "key": "name",
+          "text": "Scale"
+        },
+        {
+          "key": "value",
+          "numbers": [
+            2
+          ]
+        },
+        {
+          "key": "exposed",
+          "numbers": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n5",
+      "type": "Multiply",
+      "x": 480,
+      "y": 60,
+      "values": []
+    },
+    {
+      "id": "n6",
+      "type": "Add",
+      "x": 720,
+      "y": 60,
+      "values": []
+    },
+    {
+      "id": "n7",
+      "type": "Output",
+      "x": 960,
+      "y": 60,
+      "values": []
+    },
+    {
+      "id": "n8",
+      "type": "Saturate",
+      "x": 480,
+      "y": 260,
+      "values": []
+    }
+  ],
+  "edges": [
+    {
+      "fromNode": "n1",
+      "fromPort": "Out",
+      "toNode": "n3",
+      "toPort": "UV"
+    },
+    {
+      "fromNode": "n3",
+      "fromPort": "RGBA",
+      "toNode": "n5",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n4",
+      "fromPort": "Out",
+      "toNode": "n5",
+      "toPort": "B"
+    },
+    {
+      "fromNode": "n5",
+      "fromPort": "Out",
+      "toNode": "n6",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n2",
+      "fromPort": "Out",
+      "toNode": "n6",
+      "toPort": "B"
+    },
+    {
+      "fromNode": "n6",
+      "fromPort": "Out",
+      "toNode": "n7",
+      "toPort": "Color"
+    },
+    {
+      "fromNode": "n3",
+      "fromPort": "A",
+      "toNode": "n7",
+      "toPort": "Alpha"
+    }
+  ]
+}

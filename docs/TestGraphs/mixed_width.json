@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "name": "MixedWidth",
+  "profile": "ps_3_0",
+  "nodes": [
+    {
+      "id": "n1",
+      "type": "UV",
+      "x": 0,
+      "y": 0,
+      "values": []
+    },
+    {
+      "id": "n2",
+      "type": "TextureSample",
+      "x": 0,
+      "y": 160,
+      "values": []
+    },
+    {
+      "id": "n3",
+      "type": "Multiply",
+      "x": 240,
+      "y": 80,
+      "values": []
+    },
+    {
+      "id": "n4",
+      "type": "Output",
+      "x": 480,
+      "y": 80,
+      "values": []
+    }
+  ],
+  "edges": [
+    {
+      "fromNode": "n1",
+      "fromPort": "Out",
+      "toNode": "n3",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n2",
+      "fromPort": "RGBA",
+      "toNode": "n3",
+      "toPort": "B"
+    },
+    {
+      "fromNode": "n3",
+      "fromPort": "Out",
+      "toNode": "n4",
+      "toPort": "Color"
+    }
+  ]
+}

@@ -181,7 +181,7 @@ namespace tShader.Core.Compile
 	{
 		public override string Command => "tshader";
 		public override CommandType Type => CommandType.Chat;
-		public override string Usage => "/tshader watch [file under Assets] | /tshader watch off | /tshader graph check <name> | /tshader nodes";
+		public override string Usage => "/tshader watch [file under Assets] | /tshader watch off | /tshader graph check <name> | /tshader graph gen <name> | /tshader nodes";
 		public override string Description => "tShader dev tool: recompile .fx on save and show the result on screen.";
 
 		public override void Action(CommandCaller caller, string input, string[] args)
@@ -196,11 +196,13 @@ namespace tShader.Core.Compile
 			}
 			else if (args.Length > 1 && args[0].ToLowerInvariant() == "graph" && args[1].ToLowerInvariant() == "check")
 				reply = new GraphCheck().Run(Mod, string.Join(" ", args.Skip(2)));
+			else if (args.Length > 1 && args[0].ToLowerInvariant() == "graph" && args[1].ToLowerInvariant() == "gen")
+				reply = new GraphGen().Run(Mod, string.Join(" ", args.Skip(2)));
 			else if (args.Length > 0 && args[0].ToLowerInvariant() == "nodes")
 				reply = ModContent.GetInstance<NodeTableSystem>().Describe();
 			else
 				reply = "Usage: " + Usage;
-			bool good = reply.StartsWith("Watching") || reply.StartsWith("Stopped") || reply.StartsWith("Not watching") || reply.StartsWith("Graph OK") || reply.StartsWith("Node table OK");
+			bool good = reply.StartsWith("Watching") || reply.StartsWith("Stopped") || reply.StartsWith("Not watching") || reply.StartsWith("Graph OK") || reply.StartsWith("Node table OK") || reply.StartsWith("Generated");
 			caller.Reply(reply, good ? Color.LightGreen : Color.OrangeRed);
 		}
 	}
