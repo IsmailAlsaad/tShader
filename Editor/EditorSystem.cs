@@ -33,6 +33,8 @@ namespace tShader.Editor
 		private int signatureVersion = -1;
 		private string currentSignature;
 		private string compiledSignature;
+		private int costVersion = -1;
+		private GraphCostResult cost;
 
 		public void Show()
 		{
@@ -98,6 +100,16 @@ namespace tShader.Editor
 				signatureVersion = version;
 			}
 			return compiledSignature != currentSignature;
+		}
+
+		// The shader cost / budget readout. Recomputed only after MarkChanged or a graph load (moving a node or editing a value never changes it).
+		public GraphCostResult GetCost(NodeTable table)
+		{
+			if (costVersion != version || cost == null) {
+				cost = new GraphCost().Of(Graph, table);
+				costVersion = version;
+			}
+			return cost;
 		}
 
 		// The Compile button: hands the graph to the preview (which regenerates the HLSL, recompiles with fxc and shows the result).

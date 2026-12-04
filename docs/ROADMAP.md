@@ -9,7 +9,7 @@ Legend: `[ ]` not started, `[~]` applied untested, `[x]` tested done. One chat =
 - [x] P3 Preview (quad panel, parameter-only value edits): P3a to P3c tested in game (P3c = UI-scale mouse fix)
 - [x] P4a Editor UI: canvas, nodes, wires (P4a1 canvas and nodes, P4a2 wires, delete, add node, compile and the middle-click fix: all tested)
 - [ ] P4b Editor UI: usability pass, menus, undo/redo, pickers, save/load (planned as four steps, see the P4b section)
-  - [ ] P4b1 window layout, full screen, Ctrl+S, cost/budget readout, text at low zoom
+  - [~] P4b1 window layout, full screen, Ctrl+S, cost/budget readout, text at low zoom (applied untested)
   - [ ] P4b2 marquee select, right-click menus, copy/paste, wire-drop menu
   - [ ] P4b3 undo/redo
   - [ ] P4b4 value fields, color picker, texture load file, save/load
@@ -193,11 +193,18 @@ fxc source: `fxc.exe` is Microsoft's binary (the copy in the Luminance repo is t
 - P4b3: item 6: undo/redo as a history of whole-graph snapshots (the graph is small; this is simpler and safer than command objects), pushed once per user action (a drag is one action, not one per frame). Ctrl+Z / Ctrl+Y and Ctrl+Shift+Z. History is cleared when another graph is loaded.
 - P4b4: item 9 plus value fields (edit Float values, node names and Texture Sample slot in the node), a color picker, a texture load control, and save/load of the graph JSON (writes `docs\TestGraphs`-style files through the existing `GraphJson`; the target folder to be decided then).
 - Every key, size and color stays an expression-bodied property of `EditorControls` (hot-reload rule).
+**Design details (decided in P4b1):**
+- The Fit button is gone. The title bar has a "Full screen" / "Restore" button next to the X. Full screen sets the window to the whole visible UI area (`UiSpace.VisibleSize()`), remembers the previous rectangle, and turns off title-bar dragging and the resize grip; Restore puts the rectangle back. The state is kept while the editor is hidden and shown again. `F` still frames the graph.
+- + Node and Compile are drawn in the bottom-right of the canvas, after the canvas pass, but hit-tested before it (a click on them never reaches the canvas). The temporary + Node list still opens in the top-left until P4b2 replaces it. Ctrl+S (either Ctrl key) compiles only while the cursor is over the editor window, so it never takes the key anywhere else; the keys are properties of `EditorControls`.
+- Text at low zoom: node titles are drawn at every zoom (given the full node width); port labels, values and ids still hide below `TextHideZoom` (0.35). `ZoomMin` stays 0.25.
+- Cost readout: `Core/Codegen/GraphCost.cs` sorts the graph with `GraphSorter` and adds the node-table costs of every node that feeds the Output plus the template's return multiply, the same rule as `HlslEmitter` (it does not need the template and writes nothing). It is cached in `EditorSystem.GetCost` and recomputed only after `MarkChanged` or a graph load. The status bar shows `Cost ~38/64 ALU, 1/32 TEX (ps_2_0, approximate)` or `Cost ~39/512 slots (ps_3_0, approximate)`, orange from 80% (`BudgetNearFraction`), red above 100%, grey with the reason when it cannot be computed (for example no Output node or a cycle). The only extra text left on that line is a count of wires that cannot be drawn, shown only when it is above 0.
+**Patches:**
+1. P4b1 [~]: `Core/Codegen/GraphCost.cs` (new), `Editor/EditorControls.cs` (keys, sizes, budget colors), `EditorSystem.cs` (`GetCost`), `EditorPanel.cs` (title buttons, full screen, bottom-right buttons, Ctrl+S, status bar, titles at low zoom).
 **Test checklist:**
 - [ ] P4b1: zooming all the way out never shows empty node boxes where text used to be (titles still readable, or the zoom stops early).
 - [ ] P4b1: the full-screen button sits next to the X, fills the screen, and a second press restores the previous window rectangle; the Fit button is gone and F still frames the graph.
 - [ ] P4b1: + Node and Compile are bottom right; Ctrl+S compiles exactly like the Compile button (and does nothing in the game's own save sense).
-- [ ] P4b1: the status bar shows only the cost / max readout (for example `38 / 64 arithmetic, 1 / 32 texture` on ps_2_0); it changes when a node is added or deleted, not when a node is moved; over-budget turns it red and a compile still works.
+- [ ] P4b1: the status bar line shows the cost / max readout (for example `Cost ~38/64 ALU, 1/32 TEX (ps_2_0, approximate)`) and no node, wire, zoom or selection text; it changes when a node is added, deleted or rewired, not when a node is moved; orange near the limit, red over it, and a compile still works; a graph with no Output node shows grey "Cost: not available (...)".
 - [ ] P4b2: left-drag on empty canvas selects the touched nodes; Delete removes them all; dragging one selected node moves the whole selection.
 - [ ] P4b2: right-click on empty canvas opens the search menu, typing filters, Enter or click adds the node under the cursor, Escape closes it.
 - [ ] P4b2: right-click on a node: rename, delete, copy, paste work; Ctrl+C / Ctrl+V on a multi-selection pastes the nodes with their internal wires and fresh ids.

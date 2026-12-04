@@ -14,6 +14,10 @@ namespace tShader.Editor
 		public bool PanWithMiddleMouse => true;
 		public Keys PanModifierKey => Keys.LeftAlt;
 		public Keys FitKey => Keys.F;
+		// Ctrl + S compiles while the cursor is over the editor window
+		public Keys CompileKey => Keys.S;
+		public Keys CompileModifierKey => Keys.LeftControl;
+		public Keys CompileModifierKeyAlt => Keys.RightControl;
 		public Keys DeleteKey => Keys.Delete;
 		public Keys DeleteKeyAlt => Keys.Back;
 		// Mouse bindings the game must not react to while the cursor is over the editor. The Grapple hook is often bound to the middle button
@@ -26,7 +30,7 @@ namespace tShader.Editor
 		public float ZoomMax => 2.5f;
 		// factor per wheel notch
 		public float ZoomStep => 1.1f;
-		// below this zoom node text is not drawn (it would be unreadable)
+		// below this zoom port labels, values and ids are not drawn (unreadable); node titles are always drawn
 		public float TextHideZoom => 0.35f;
 		public float FitPadding => 40f;
 
@@ -42,6 +46,16 @@ namespace tShader.Editor
 		public int TitleHeight => 26;
 		public int StatusHeight => 36;
 		public int GripSize => 14;
+		// title bar full-screen button, and the + Node / Compile buttons in the bottom-right of the canvas
+		public int TitleButtonWidth => 84;
+		public int TitleButtonGap => 4;
+		public int CanvasButtonHeight => 24;
+		public int CanvasButtonMargin => 8;
+		public int CompileButtonWidth => 80;
+		public int NodeButtonWidth => 70;
+		public int CanvasButtonGap => 6;
+		// the cost readout turns orange from this fraction of the budget, red above 1
+		public float BudgetNearFraction => 0.8f;
 		// the temporary "+ Node" list (P4b replaces it with the search menu)
 		public int MenuItemHeight => 20;
 		public int MenuColumnWidth => 150;
@@ -87,6 +101,10 @@ namespace tShader.Editor
 		public Color SnapInvalid => new Color(235, 90, 90);
 		public Color DirtyButton => new Color(190, 110, 40);
 		public Color MenuColor => new Color(24, 28, 42);
+		public Color BudgetOk => new Color(210, 214, 226);
+		public Color BudgetNear => new Color(240, 170, 70);
+		public Color BudgetOver => new Color(240, 90, 90);
+		public Color BudgetUnknown => new Color(150, 156, 176);
 
 		public Color HeaderColor(NodeDef def)
 		{

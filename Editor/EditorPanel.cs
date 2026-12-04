@@ -29,6 +29,9 @@ namespace tShader.Editor
 		private bool placed;
 		private Vector2 position;
 		private Vector2 size;
+		private bool fullScreen;
+		private Vector2 restorePosition;
+		private Vector2 restoreSize;
 		private Vector2 pan;
 		private float zoom = 1f;
 		private GraphModel shownGraph;
@@ -99,8 +102,13 @@ namespace tShader.Editor
 				size = c.PanelStartSize;
 				zoom = c.ZoomStart;
 			}
-			size.X = MathHelper.Clamp(size.X, c.PanelMinSize.X, Math.Max(c.PanelMinSize.X, ui.X - 8f));
-			size.Y = MathHelper.Clamp(size.Y, c.PanelMinSize.Y, Math.Max(c.PanelMinSize.Y, ui.Y - 8f));
+			if (fullScreen) {
+				position = Vector2.Zero;
+				size = ui;
+			}
+			float margin = fullScreen ? 0f : 8f;
+			size.X = MathHelper.Clamp(size.X, c.PanelMinSize.X, Math.Max(c.PanelMinSize.X, ui.X - margin));
+			size.Y = MathHelper.Clamp(size.Y, c.PanelMinSize.Y, Math.Max(c.PanelMinSize.Y, ui.Y - margin));
 			position.X = MathHelper.Clamp(position.X, 0f, Math.Max(0f, ui.X - size.X));
 			position.Y = MathHelper.Clamp(position.Y, 0f, Math.Max(0f, ui.Y - size.Y));
 
@@ -137,34 +145,37 @@ namespace tShader.Editor
 			UiDraw.Fill(spriteBatch, new Rectangle(x, y, 1, h), c.PanelBorder);
 			UiDraw.Fill(spriteBatch, new Rectangle(x + w - 1, y, 1, h), c.PanelBorder);
 			UiDraw.Fill(spriteBatch, new Rectangle(x + 1, y + 1, w - 2, c.TitleHeight), c.TitleColor);
-			UiDraw.Text(spriteBatch, UiDraw.Fit("tShader editor: " + graph.Name, 0.85f, w - 230), new Vector2(x + 8, y + 5), Color.White, 0.85f);
+			UiDraw.Text(spriteBatch, UiDraw.Fit("tShader editor: " + graph.Name, 0.85f, w - 150), new Vector2(x + 8, y + 5), Color.White, 0.85f);
 			bool dirty = editor.IsDirty(table);
 			if (UiDraw.Button(spriteBatch, new Rectangle(x + w - 24, y + 3, 20, 20), "x", mouse, click)) {
 				editor.Hide();
 				click = false;
 			}
-			if (UiDraw.Button(spriteBatch, new Rectangle(x + w - 24 - 46, y + 3, 42, 20), "Fit", mouse, click)) {
-				FitView(graph, table, canvasSize);
-				click = false;
-			}
-			if (UiDraw.Button(spriteBatch, new Rectangle(x + w - 24 - 46 - 66, y + 3, 62, 20), "+ Node", mouse, click)) {
-				addMenuOpen = !addMenuOpen;
-				click = false;
-			}
-			if (UiDraw.Button(spriteBatch, new Rectangle(x + w - 24 - 46 - 66 - 76, y + 3, 72, 20), "Compile", mouse, click, dirty ? c.DirtyButton : (Color?)null)) {
-				editor.Compile();
+			if (UiDraw.Button(spriteBatch, new Rectangle(x + w - 24 - c.TitleButtonGap - c.TitleButtonWidth, y + 3, c.TitleButtonWidth, 20), fullScreen ? "Restore" : "Full screen", mouse, click)) {
+				if (fullScreen) {
+					fullScreen = false;
+					position = restorePosition;
+					size = restoreSize;
+				}
+				else {
+					fullScreen = true;
+					restorePosition = position;
+					restoreSize = size;
+				}
+				movingPanel = false;
+				resizing = false;
 				click = false;
 			}
 
 			// move the window, resize it from the bottom-right corner
-			Rectangle titleDrag = new Rectangle(x, y, w - 216, c.TitleHeight);
+			Rectangle titleDrag = fullScreen ? Rectangle.Empty : new Rectangle(x, y, w - 24 - c.TitleButtonGap - c.TitleButtonWidth - 4, c.TitleHeight);
 			Rectangle grip = new Rectangle(x + w - c.GripSize, y + h - c.GripSize, c.GripSize, c.GripSize);
 			if (click && titleDrag.Contains(mouse.ToPoint())) {
 				movingPanel = true;
 				movingOffset = mouse - position;
 				click = false;
 			}
-			if (click && grip.Contains(mouse.ToPoint())) {
+			if (click && !fullScreen && grip.Contains(mouse.ToPoint())) {
 				resizing = true;
 				resizeOffset = position + size - mouse;
 				click = false;
@@ -182,6 +193,22 @@ namespace tShader.Editor
 					resizing = false;
 			}
 
+			// The + Node and Compile buttons sit in the bottom-right of the canvas. They are hit-tested here, before the canvas reacts,
+			// and drawn after the canvas (the canvas draw would cover them). Ctrl + S compiles while the cursor is over the window.
+			Rectangle compileRect = new Rectangle(canvasRect.Right - c.CanvasButtonMargin - c.CompileButtonWidth, canvasRect.Bottom - c.CanvasButtonMargin - c.CanvasButtonHeight, c.CompileButtonWidth, c.CanvasButtonHeight);
+			Rectangle nodeButtonRect = new Rectangle(compileRect.X - c.CanvasButtonGap - c.NodeButtonWidth, compileRect.Y, c.NodeButtonWidth, c.CanvasButtonHeight);
+			bool overButtons = !movingPanel && !resizing && (compileRect.Contains(mouse.ToPoint()) || nodeButtonRect.Contains(mouse.ToPoint()));
+			if (click && overButtons) {
+				if (compileRect.Contains(mouse.ToPoint()))
+					editor.Compile();
+				else
+					addMenuOpen = !addMenuOpen;
+				click = false;
+			}
+			bool ctrlDown = Main.keyState.IsKeyDown(c.CompileModifierKey) || Main.keyState.IsKeyDown(c.CompileModifierKeyAlt);
+			if (ctrlDown && Pressed(c.CompileKey) && panelRect.Contains(mouse.ToPoint()) && !Main.drawingPlayerChat)
+				editor.Compile();
+
 			// canvas input
 			// the temporary "+ Node" list: any click closes it (picking an item first), and it covers the canvas under it
 			Rectangle menuRect = Rectangle.Empty;
@@ -196,7 +223,7 @@ namespace tShader.Editor
 				addMenuOpen = false;
 				click = false;
 			}
-			bool overCanvas = canvasRect.Contains(mouse.ToPoint()) && !movingPanel && !resizing && !(addMenuOpen && menuRect.Contains(mouse.ToPoint()));
+			bool overCanvas = canvasRect.Contains(mouse.ToPoint()) && !movingPanel && !resizing && !overButtons && !(addMenuOpen && menuRect.Contains(mouse.ToPoint()));
 			if (overCanvas) {
 				PlayerInput.LockVanillaMouseScroll("tShader/Editor");
 				float notches = PlayerInput.ScrollWheelDeltaForUI / 120f;
@@ -307,7 +334,9 @@ namespace tShader.Editor
 				spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, Main.DefaultSamplerState, DepthStencilState.None, Main.Rasterizer, null, Main.UIScaleMatrix);
 			}
 
-			// status bar and resize grip, in plain UI space again
+			// buttons, status bar and resize grip, in plain UI space again
+			UiDraw.Button(spriteBatch, nodeButtonRect, "+ Node", mouse, false);
+			UiDraw.Button(spriteBatch, compileRect, "Compile", mouse, false, dirty ? c.DirtyButton : (Color?)null);
 			if (addMenuOpen && menuItems.Count > 0) {
 				UiDraw.Fill(spriteBatch, new Rectangle(menuRect.X - 1, menuRect.Y - 1, menuRect.Width + 2, menuRect.Height + 2), c.PanelBorder);
 				UiDraw.Fill(spriteBatch, menuRect, c.MenuColor);
@@ -320,16 +349,12 @@ namespace tShader.Editor
 			}
 
 			UiDraw.Fill(spriteBatch, statusRect, c.TitleColor);
-			string status = graph.Nodes.Count + " node(s), " + graph.Edges.Count + " wire(s)";
+			GraphCostResult cost = editor.GetCost(table);
+			Color costColor = !cost.Computed ? c.BudgetUnknown : cost.Fraction > 1f ? c.BudgetOver : cost.Fraction >= c.BudgetNearFraction ? c.BudgetNear : c.BudgetOk;
+			string status = cost.Text;
 			if (skippedWires > 0)
-				status += " (" + skippedWires + " not drawn: unknown node or port)";
-			status += "  |  zoom " + (int)Math.Round(zoom * 100f) + "%";
-			if (selected != null)
-				status += "  |  selected " + selected.Id + " (" + selected.Type + ")";
-			else if (selectedEdge != null)
-				status += "  |  wire selected";
-			status += dirty ? "  |  uncompiled changes" : "  |  up to date";
-			UiDraw.Text(spriteBatch, UiDraw.Fit(status, 0.75f, w - c.GripSize - 12), new Vector2(statusRect.X + 6, statusRect.Y + 2), Color.White, 0.75f);
+				status += "  |  " + skippedWires + " wire(s) not drawn: unknown node or port";
+			UiDraw.Text(spriteBatch, UiDraw.Fit(status, 0.75f, w - c.GripSize - 12), new Vector2(statusRect.X + 6, statusRect.Y + 2), costColor, 0.75f);
 			if (!string.IsNullOrEmpty(editor.LastMessage))
 				UiDraw.Text(spriteBatch, UiDraw.Fit(editor.LastMessage, 0.75f, w - c.GripSize - 12), new Vector2(statusRect.X + 6, statusRect.Y + 18), editor.LastOk ? Color.LightGreen : Color.OrangeRed, 0.75f);
 			for (int i = 0; i < 3; i++)
@@ -566,9 +591,9 @@ namespace tShader.Editor
 			UiDraw.FillF(spriteBatch, pos, nodeSize, c.NodeBody);
 			UiDraw.FillF(spriteBatch, pos, new Vector2(nodeSize.X, c.HeaderHeight), c.HeaderColor(def));
 			bool text = zoom >= c.TextHideZoom;
+			string title = def == null ? "Unknown: " + node.Type : def.DisplayName;
+			UiDraw.Text(spriteBatch, UiDraw.Fit(title, c.HeaderTextScale, (int)(nodeSize.X - (text ? 44f : 12f))), pos + new Vector2(6f, 3f), Color.White, c.HeaderTextScale);
 			if (text) {
-				string title = def == null ? "Unknown: " + node.Type : def.DisplayName;
-				UiDraw.Text(spriteBatch, UiDraw.Fit(title, c.HeaderTextScale, (int)(nodeSize.X - 44f)), pos + new Vector2(6f, 3f), Color.White, c.HeaderTextScale);
 				string id = UiDraw.Fit(node.Id, c.ValueTextScale, 40);
 				UiDraw.Text(spriteBatch, id, pos + new Vector2(nodeSize.X - 6f - UiDraw.TextWidth(id, c.ValueTextScale), 4f), c.ValueText, c.ValueTextScale);
 			}
