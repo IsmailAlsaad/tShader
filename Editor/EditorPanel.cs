@@ -67,6 +67,9 @@ namespace tShader.Editor
 		private readonly GraphEditing editing = new GraphEditing();
 		private readonly EditorMenus menus;
 		private readonly EditorValueEdit valueEdit;
+		// P4b4b: the color picker popup of the Color node's value, and the reader that writes the live numbers into the node
+		private readonly EditorColorPicker colorPicker;
+		private readonly NodeValueReader colorReader = new NodeValueReader();
 		private readonly HashSet<GraphEdge> selectedEdges = new HashSet<GraphEdge>();
 		private bool previousRight;
 		// what the open popup is for: the world point a picked node goes to (searchCentered: the middle of the canvas instead), the wire that opened the
@@ -97,6 +100,7 @@ namespace tShader.Editor
 			layout = new EditorLayout(Controls);
 			menus = new EditorMenus(Controls);
 			valueEdit = new EditorValueEdit(Controls, layout);
+			colorPicker = new EditorColorPicker(Controls);
 		}
 
 		public void Draw(EditorSystem editor, SpriteBatch spriteBatch)
@@ -124,6 +128,7 @@ namespace tShader.Editor
 				wiring = false;
 				menus.Close();
 				valueEdit.Cancel();
+				AbortColorPicker(editor);
 				editor.TextCaptured = false;
 				return;
 			}
@@ -156,9 +161,19 @@ namespace tShader.Editor
 			Vector2 canvasOrigin = new Vector2(canvasRect.X, canvasRect.Y);
 			Vector2 canvasSize = new Vector2(canvasRect.Width, canvasRect.Height);
 			Vector2 mouse = new Vector2(Main.mouseX, Main.mouseY);
+			// The preview panel draws above this window. While the cursor is over it this window sees no cursor and no click (a drag, a wire, a box or a color
+			// slider that already started goes on).
+			bool gestureRunning = movingPanel || resizing || panning || draggedNode != null || boxPending || boxActive || wiring || colorPicker.Dragging;
+			if (!gestureRunning && ModContent.GetInstance<UiOcclusion>().PreviewCovers(mouse)) {
+				mouse = new Vector2(-10000f, -10000f);
+				click = false;
+				rightClick = false;
+				middleClick = false;
+			}
 
 			if (graph != shownGraph) {
 				shownGraph = graph;
+				AbortColorPicker(editor);
 				selection.Clear();
 				selectedEdges.Clear();
 				draggedNode = null;
@@ -173,8 +188,7 @@ namespace tShader.Editor
 			selectedEdges.RemoveWhere(edge => !graph.Edges.Contains(edge));
 
 			bool capture = panelRect.Contains(mouse.ToPoint()) || movingPanel || resizing || panning || draggedNode != null || boxPending || wiring;
-			// the preview panel below this window reads this rectangle to ignore a cursor that is over the editor
-			ModContent.GetInstance<UiOcclusion>().SetEditorRect(panelRect);
+
 			if (capture) {
 				Main.LocalPlayer.mouseInterface = true;
 				ModContent.GetInstance<UiOcclusion>().Mark();
@@ -239,7 +253,7 @@ namespace tShader.Editor
 			// and drawn after the canvas (the canvas draw would cover them). Ctrl + S compiles while the cursor is over the window.
 			Rectangle compileRect = new Rectangle(canvasRect.Right - c.CanvasButtonMargin - c.CompileButtonWidth, canvasRect.Bottom - c.CanvasButtonMargin - c.CanvasButtonHeight, c.CompileButtonWidth, c.CanvasButtonHeight);
 			Rectangle nodeButtonRect = new Rectangle(compileRect.X - c.CanvasButtonGap - c.NodeButtonWidth, compileRect.Y, c.NodeButtonWidth, c.CanvasButtonHeight);
-			bool overButtons = !movingPanel && !resizing && (compileRect.Contains(mouse.ToPoint()) || nodeButtonRect.Contains(mouse.ToPoint()));
+			bool overButtons = !movingPanel && !resizing && !colorPicker.Covers(mouse) && (compileRect.Contains(mouse.ToPoint()) || nodeButtonRect.Contains(mouse.ToPoint()));
 			// P4b4a: the open value field. Enter accepts, Escape cancels, a click anywhere else accepts first, so Compile and every other control see the new value.
 			if (valueEdit.Active) {
 				if (table == null || !graph.Nodes.Contains(valueEdit.Node))
@@ -252,6 +266,32 @@ namespace tShader.Editor
 						valueEdit.Cancel();
 					else if ((click || rightClick) && !valueEdit.ActiveField(table).Contains(ToWorld(mouse, canvasOrigin).ToPoint()))
 						FinishValueEdit(editor, graph, table, true);
+				}
+			}
+			// P4b4b: the open color picker. Sliders and the hex field write the live color into the node and the preview; Enter or a click elsewhere accepts
+			// (one undo step), Escape restores the old color. A click on the node's own color row closes it, and a click inside it never reaches the canvas.
+			if (colorPicker.Active) {
+				NodeDef pickDef = table == null || colorPicker.Node == null ? null : table.Get(colorPicker.Node.Type);
+				int pickRow = pickDef == null ? -1 : pickDef.Values.FindIndex(v => v.Key == colorPicker.Key);
+				if (pickRow < 0 || !graph.Nodes.Contains(colorPicker.Node))
+					colorPicker.Close();
+				else if (click && !colorPicker.Covers(mouse) && valueEdit.Field(colorPicker.Node, pickDef, pickRow).Contains(ToWorld(mouse, canvasOrigin).ToPoint())) {
+					FinishColorPicker(editor, true);
+					click = false;
+				}
+				else {
+					ColorPickResult picked = colorPicker.Update(mouse, left, click, rightClick, canvasRect);
+					if (picked == ColorPickResult.Live)
+						WriteColor(editor, colorPicker.Numbers());
+					else if (picked == ColorPickResult.Accept)
+						FinishColorPicker(editor, true);
+					else if (picked == ColorPickResult.Cancel)
+						FinishColorPicker(editor, false);
+					if (colorPicker.Active && colorPicker.Covers(mouse)) {
+						click = false;
+						rightClick = false;
+						middleClick = false;
+					}
 				}
 			}
 			if (click && overButtons) {
@@ -272,7 +312,7 @@ namespace tShader.Editor
 			}
 			bool ctrlDown = Main.keyState.IsKeyDown(c.CompileModifierKey) || Main.keyState.IsKeyDown(c.CompileModifierKeyAlt);
 			// while a popup text field is open every editor hotkey is off (the typed letters, Backspace and Ctrl + V belong to the field)
-			bool typing = menus.TextActive || valueEdit.Active;
+			bool typing = menus.TextActive || valueEdit.Active || colorPicker.Active;
 			if (ctrlDown && !typing && Pressed(c.CompileKey) && panelRect.Contains(mouse.ToPoint()) && !Main.drawingPlayerChat)
 				editor.Compile();
 			// Ctrl + Z undoes; Ctrl + Y or Ctrl + Shift + Z redoes. Off while a drag, a wire or a box is in progress, so a step is never taken mid-gesture.
@@ -298,8 +338,8 @@ namespace tShader.Editor
 				if (picked.Kind != MenuResultKind.None)
 					RunMenuResult(editor, graph, table, picked, canvasSize);
 			}
-			editor.TextCaptured = menus.TextActive || valueEdit.Active;
-			bool overCanvas = canvasRect.Contains(mouse.ToPoint()) && !movingPanel && !resizing && !overButtons && !menus.Covers(mouse);
+			editor.TextCaptured = menus.TextActive || valueEdit.Active || colorPicker.Active;
+			bool overCanvas = canvasRect.Contains(mouse.ToPoint()) && !movingPanel && !resizing && !overButtons && !menus.Covers(mouse) && !colorPicker.Covers(mouse);
 			if (overCanvas) {
 				PlayerInput.LockVanillaMouseScroll("tShader/Editor");
 				float notches = PlayerInput.ScrollWheelDeltaForUI / 120f;
@@ -343,7 +383,7 @@ namespace tShader.Editor
 			// Click a node: select only it. Shift or Ctrl + click toggles it. A press on empty canvas waits to see whether it becomes a box.
 			bool additive = ctrlDown || Main.keyState.IsKeyDown(c.AddModifierKey) || Main.keyState.IsKeyDown(c.AddModifierKeyAlt);
 			// P4b4a: a click on an editable value row edits it instead of selecting or dragging the node
-			if (click && overCanvas && hoverNode == null && table != null && zoom >= c.TextHideZoom && !altDown && TryValueClick(editor, graph, table, world))
+			if (click && overCanvas && hoverNode == null && table != null && zoom >= c.TextHideZoom && !altDown && TryValueClick(editor, graph, table, world, canvasOrigin, canvasRect))
 				click = false;
 			if (click && overCanvas) {
 				if (hoverNode != null) {
@@ -498,6 +538,7 @@ namespace tShader.Editor
 			UiDraw.Button(spriteBatch, nodeButtonRect, "+ Node", mouse, false);
 			UiDraw.Button(spriteBatch, compileRect, "Compile", mouse, false, dirty ? c.DirtyButton : (Color?)null);
 			menus.Draw(spriteBatch, mouse);
+			colorPicker.Draw(spriteBatch, mouse);
 
 			UiDraw.Fill(spriteBatch, statusRect, c.TitleColor);
 			GraphCostResult cost = editor.GetCost(table);
@@ -594,7 +635,7 @@ namespace tShader.Editor
 		}
 
 		// P4b4a: a click on one of a node's value rows. Returns true when the click was taken (a field opened, a toggle or step changed, or it landed on the open field).
-		private bool TryValueClick(EditorSystem editor, GraphModel graph, NodeTable table, Vector2 world)
+		private bool TryValueClick(EditorSystem editor, GraphModel graph, NodeTable table, Vector2 world, Vector2 canvasOrigin, Rectangle canvasRect)
 		{
 			GraphNode node = HitNode(graph, table, world);
 			NodeDef def = node == null ? null : table.Get(node.Type);
@@ -621,8 +662,49 @@ namespace tShader.Editor
 				editor.SetMessage(valueEdit.Summary, true);
 				return true;
 			}
+			if (kind == ValueEditKind.Color) {
+				List<float> start = colorReader.Numbers(node, def, value.Key);
+				if (start.Count < 4)
+					return false;
+				// the popup opens to the right of the node, level with the clicked row
+				Vector2 anchor = new Vector2(node.X + Controls.NodeWidth + 8f, layout.ValueTop(node, def, row)) * zoom + canvasOrigin + pan;
+				colorPicker.Open(node, value.Key, start, anchor, canvasRect);
+				return true;
+			}
 			valueEdit.Begin(node, def, value, kind);
 			return true;
+		}
+
+		// P4b4b: writes the picker's live color into the node and the preview (no undo step yet).
+		private void WriteColor(EditorSystem editor, List<float> numbers)
+		{
+			colorReader.SetNumbers(colorPicker.Node, colorPicker.Key, numbers);
+			editor.RefreshPreview();
+		}
+
+		// Closes the picker. accept keeps the color (one MarkChanged, only when it really differs from the one the picker opened with);
+		// otherwise the old color comes back and nothing is recorded.
+		private void FinishColorPicker(EditorSystem editor, bool accept)
+		{
+			if (!colorPicker.Active)
+				return;
+			GraphNode node = colorPicker.Node;
+			List<float> old = colorPicker.Original();
+			List<float> current = colorPicker.Numbers();
+			bool changed = accept && colorPicker.Changed && !current.SequenceEqual(old);
+			WriteColor(editor, changed ? current : old);
+			colorPicker.Close();
+			if (changed) {
+				editor.MarkChanged();
+				editor.SetMessage(node.Id + ": value = " + string.Join(", ", current.Select(n => n.ToString("0.##", CultureInfo.InvariantCulture))) + ".", true);
+			}
+		}
+
+		// The picker is dropped without a step (editor hidden, another graph opened): the node gets its old color back.
+		private void AbortColorPicker(EditorSystem editor)
+		{
+			if (colorPicker.Active)
+				FinishColorPicker(editor, false);
 		}
 
 		// Ends the open field: writes the value and records one undo step. A refused value (bad name, not a number) is explained on the status line;
@@ -641,6 +723,26 @@ namespace tShader.Editor
 				editor.MarkChanged();
 				editor.SetMessage(valueEdit.Summary, true);
 			}
+		}
+
+		// The Color node's value row: the label and a swatch (the left half opaque, the right half over a dark backdrop so the alpha shows).
+		private void DrawColorRow(SpriteBatch spriteBatch, GraphNode node, NodeDef def, ValueDef value, int index, Vector2 pos, Vector2 nodeSize)
+		{
+			EditorControls c = Controls;
+			float top = layout.ValueTop(node, def, index);
+			string label = value.Key + ":";
+			UiDraw.Text(spriteBatch, label, new Vector2(pos.X + 8f, top + c.TextTopOffset), c.ValueText, c.ValueTextScale);
+			float swatchX = pos.X + 8f + UiDraw.TextWidth(label, c.ValueTextScale) + 6f;
+			float swatchWidth = pos.X + nodeSize.X - 10f - swatchX;
+			List<float> n = colorReader.Numbers(node, def, value.Key);
+			if (swatchWidth < 4f || n.Count < 4)
+				return;
+			Color rgb = new Color(MathHelper.Clamp(n[0], 0f, 1f), MathHelper.Clamp(n[1], 0f, 1f), MathHelper.Clamp(n[2], 0f, 1f));
+			Vector2 at = new Vector2(swatchX, top + 3f);
+			Vector2 half = new Vector2(swatchWidth / 2f, c.ValueRowHeight - 6f);
+			UiDraw.FillF(spriteBatch, at, half, rgb);
+			UiDraw.FillF(spriteBatch, at + new Vector2(half.X, 0f), half, new Color(40, 40, 48));
+			UiDraw.FillF(spriteBatch, at + new Vector2(half.X, 0f), half, rgb * MathHelper.Clamp(n[3], 0f, 1f));
 		}
 
 		// Undo or redo one step. Selected nodes are kept by id (the nodes themselves are new objects after a restore); selected wires are dropped.
@@ -1041,6 +1143,10 @@ namespace tShader.Editor
 						UiDraw.FillF(spriteBatch, new Vector2(pos.X + 6f, layout.ValueTop(node, def, i)), new Vector2(nodeSize.X - 12f, c.ValueRowHeight), c.FieldColor);
 					if (valueEdit.Active && valueEdit.Node == node && valueEdit.Key == value.Key) {
 						valueEdit.DrawField(spriteBatch, valueEdit.Field(node, def, i), c.ValueTextScale);
+						continue;
+					}
+					if (kind == ValueEditKind.Color) {
+						DrawColorRow(spriteBatch, node, def, value, i, pos, nodeSize);
 						continue;
 					}
 					string shown = valueEdit.Display(node, def, value, kind);

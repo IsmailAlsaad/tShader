@@ -99,6 +99,13 @@ namespace tShader.Editor
 			SyncPreviewValues();
 		}
 
+		// P4b4b: a value that is still being edited (the color picker while a slider is dragged) reaches the live preview without recording an undo step;
+		// MarkChanged is for the finished edit.
+		public void RefreshPreview()
+		{
+			SyncPreviewValues();
+		}
+
 		// P4b4a: an exposed value edited (or restored by undo) in the editor reaches the live preview without a recompile, when the preview shows this very graph.
 		private void SyncPreviewValues()
 		{
@@ -239,10 +246,10 @@ namespace tShader.Editor
 			int index = layers.FindIndex(layer => layer.Name == "Vanilla: Mouse Text");
 			if (index < 0)
 				return;
-			// the editor always draws above the preview panel, whichever of the two systems adds its layer first (the preview ignores a cursor that is over the editor)
+			// the preview panel always draws above the editor, whichever of the two systems adds its layer first (the editor ignores a cursor that is over the preview)
 			int previewIndex = layers.FindIndex(layer => layer.Name == "tShader: Preview");
 			if (previewIndex >= 0)
-				index = previewIndex + 1;
+				index = previewIndex;
 			layers.Insert(index, new LegacyGameInterfaceLayer("tShader: Editor", delegate {
 				panel.Draw(this, Main.spriteBatch);
 				return true;

@@ -85,6 +85,9 @@ namespace tShader.Editor
 		public float HeaderHeight => 24f;
 		public float RowHeight => 20f;
 		public float ValueRowHeight => 18f;
+		// P4b4b: the color picker popup (width, and the height of one slider row)
+		public int ColorPickerWidth => 200;
+		public int ColorPickerRowHeight => 20;
 		public float NodeBottomPad => 6f;
 		public float PortRadius => 5f;
 		public float BorderWidth => 1.5f;

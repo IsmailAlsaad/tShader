@@ -20,12 +20,14 @@ namespace tShader.Editor
 		// a 0 / 1 value flipped by a click (exposed)
 		Toggle,
 		// a small whole number that steps up on each click and wraps (the Texture Sample slot)
-		Step
+		Step,
+		// four numbers (the Color node's value), edited in the color picker popup (EditorColorPicker)
+		Color
 	}
 
 	// P4b4a: editing the values shown inside a node. Pure editing logic and the one text field; EditorPanel decides when a click reaches it.
 	// Nothing is written while typing: Finish writes the value once (Enter, or a click elsewhere) and the panel then calls MarkChanged once,
-	// so one finished edit is one undo step. Multi-number values (the Color node's value) are not editable here until the color picker (P4b4b).
+	// so one finished edit is one undo step. The Color node's value (four numbers) is edited in EditorColorPicker (P4b4b); this class only reports its kind.
 	public class EditorValueEdit
 	{
 		private readonly EditorControls controls;
@@ -51,6 +53,8 @@ namespace tShader.Editor
 		{
 			if (value.IsText)
 				return propertyName && value.Key == "name" ? ValueEditKind.Text : ValueEditKind.None;
+			if (value.NumberDefaults != null && value.NumberDefaults.Count == 4 && value.Key == "value")
+				return ValueEditKind.Color;
 			if (value.NumberDefaults == null || value.NumberDefaults.Count != 1)
 				return ValueEditKind.None;
 			if (value.Key == "exposed")
