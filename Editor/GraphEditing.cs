@@ -67,6 +67,83 @@ namespace tShader.Editor
 			graph.Nodes.Remove(node);
 		}
 
+		// Copies the given nodes (in graph order) and the wires with both ends among them. Output nodes are skipped (a second Output is a compile
+		// error) and counted in skippedOutputs. Returns null when nothing was left to copy.
+		public EditorClipboard Copy(GraphModel graph, NodeTable table, IEnumerable<GraphNode> nodes, out int skippedOutputs)
+		{
+			skippedOutputs = 0;
+			HashSet<GraphNode> wanted = new HashSet<GraphNode>(nodes);
+			List<GraphNode> picked = new List<GraphNode>();
+			foreach (GraphNode node in graph.Nodes) {
+				if (!wanted.Contains(node))
+					continue;
+				NodeDef def = table.Get(node.Type);
+				if (def != null && def.IsOutput) {
+					skippedOutputs++;
+					continue;
+				}
+				picked.Add(node);
+			}
+			if (picked.Count == 0)
+				return null;
+			EditorClipboard clip = new EditorClipboard { Origin = new Vector2(picked.Min(n => n.X), picked.Min(n => n.Y)) };
+			Dictionary<string, int> index = new Dictionary<string, int>();
+			for (int i = 0; i < picked.Count; i++) {
+				if (picked[i].Id != null && !index.ContainsKey(picked[i].Id))
+					index[picked[i].Id] = i;
+				clip.Nodes.Add(new ClipNode { Type = picked[i].Type, Offset = new Vector2(picked[i].X, picked[i].Y) - clip.Origin, Values = CloneValues(picked[i].Values) });
+			}
+			foreach (GraphEdge edge in graph.Edges) {
+				if (edge.FromNode != null && edge.ToNode != null && index.TryGetValue(edge.FromNode, out int fromIndex) && index.TryGetValue(edge.ToNode, out int toIndex))
+					clip.Edges.Add(new ClipEdge { From = fromIndex, FromPort = edge.FromPort, To = toIndex, ToPort = edge.ToPort });
+			}
+			return clip;
+		}
+
+		// Pastes the clipboard with its top-left corner at topLeft and returns the new nodes. Every node gets its own fresh id (each is added to the
+		// graph before the next id is picked) and a property node gets a property name nobody else uses, the way AddNode does (Value, Value2, ...).
+		public List<GraphNode> Paste(GraphModel graph, NodeTable table, EditorClipboard clip, Vector2 topLeft)
+		{
+			List<GraphNode> made = new List<GraphNode>();
+			foreach (ClipNode source in clip.Nodes) {
+				GraphNode node = new GraphNode { Id = NextId(graph), Type = source.Type, X = topLeft.X + source.Offset.X, Y = topLeft.Y + source.Offset.Y, Values = CloneValues(source.Values) };
+				NodeDef def = table.Get(node.Type);
+				if (def != null && def.IsProperty && def.Values.Any(v => v.Key == "name")) {
+					string current = reader.Text(node, def, "name");
+					string unique = PasteName(graph, table, current);
+					NodeValue name = node.Values.FirstOrDefault(v => v.Key == "name");
+					if (name != null)
+						name.Text = unique;
+					else if (unique != current)
+						node.Values.Add(new NodeValue { Key = "name", Text = unique });
+				}
+				graph.Nodes.Add(node);
+				made.Add(node);
+			}
+			foreach (ClipEdge edge in clip.Edges)
+				Connect(graph, made[edge.From], edge.FromPort, made[edge.To], edge.ToPort);
+			return made;
+		}
+
+		private List<NodeValue> CloneValues(List<NodeValue> values)
+		{
+			List<NodeValue> copy = new List<NodeValue>();
+			foreach (NodeValue value in values)
+				copy.Add(new NodeValue { Key = value.Key, Text = value.Text, Numbers = value.Numbers == null ? null : new List<float>(value.Numbers) });
+			return copy;
+		}
+
+		// A pasted name is kept when nobody uses it; otherwise its trailing digits are dropped and the next free number is added (Value2 -> Value3).
+		private string PasteName(GraphModel graph, NodeTable table, string name)
+		{
+			if (UniqueName(graph, table, name) == name)
+				return name;
+			int end = name.Length;
+			while (end > 1 && name[end - 1] >= '0' && name[end - 1] <= '9')
+				end--;
+			return UniqueName(graph, table, name.Substring(0, end));
+		}
+
 		// New nodes get the next free id "n<number>". A property node (Float, Color) also gets a property name nobody else uses,
 		// because two exposed properties with one name are a type-check error.
 		public GraphNode AddNode(GraphModel graph, NodeTable table, NodeDef def, Vector2 position)

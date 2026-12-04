@@ -20,6 +20,12 @@ namespace tShader.Editor
 		public Keys CompileModifierKeyAlt => Keys.RightControl;
 		public Keys DeleteKey => Keys.Delete;
 		public Keys DeleteKeyAlt => Keys.Back;
+		// Shift or Ctrl while clicking a node or dragging a box adds to the selection (clicking a selected node then removes it).
+		// Ctrl + C / Ctrl + V copy and paste (Ctrl is CompileModifierKey / CompileModifierKeyAlt).
+		public Keys AddModifierKey => Keys.LeftShift;
+		public Keys AddModifierKeyAlt => Keys.RightShift;
+		public Keys CopyKey => Keys.C;
+		public Keys PasteKey => Keys.V;
 		// Mouse bindings the game must not react to while the cursor is over the editor. The Grapple hook is often bound to the middle button
 		// ("Mouse3"); mouseInterface only stops left and right. Add "Mouse4" / "Mouse5" here if you bind those too.
 		public string[] BlockedMouseBindings => new[] { "Mouse3" };
@@ -38,6 +44,11 @@ namespace tShader.Editor
 		public float PortHitPixels => 10f;
 		public float SnapPixels => 26f;
 		public float WireHitPixels => 7f;
+		// the cursor must move this far (screen pixels) from the press before a drag on empty canvas becomes a selection box,
+		// or before a click on a node inside a multi-selection counts as a drag
+		public float MarqueeStartPixels => 4f;
+		// pasted nodes land this far from the originals when the cursor is not over the canvas (canvas units)
+		public float PasteOffset => 24f;
 
 		// panel (UI units)
 		public Vector2 PanelStartPosition => new Vector2(480f, 120f);
@@ -101,6 +112,8 @@ namespace tShader.Editor
 		public Color SnapInvalid => new Color(235, 90, 90);
 		public Color DirtyButton => new Color(190, 110, 40);
 		public Color MenuColor => new Color(24, 28, 42);
+		public Color MarqueeFill => new Color(120, 160, 255) * 0.18f;
+		public Color MarqueeBorder => new Color(150, 185, 255) * 0.9f;
 		public Color BudgetOk => new Color(210, 214, 226);
 		public Color BudgetNear => new Color(240, 170, 70);
 		public Color BudgetOver => new Color(240, 90, 90);

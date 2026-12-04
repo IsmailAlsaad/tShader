@@ -35,7 +35,8 @@ namespace tShader.Editor
 		private Vector2 pan;
 		private float zoom = 1f;
 		private GraphModel shownGraph;
-		private GraphNode selected;
+		// every selected node (drawn last, moved and deleted together); selectedEdge stays a single wire
+		private readonly HashSet<GraphNode> selection = new HashSet<GraphNode>();
 
 		private bool previousLeft;
 		private bool previousMiddle;
@@ -47,7 +48,20 @@ namespace tShader.Editor
 		private bool panWithLeft;
 		private Vector2 panLast;
 		private GraphNode draggedNode;
-		private Vector2 draggedOffset;
+		// each dragged node's offset from the cursor at the press, so the whole selection keeps its shape
+		private readonly Dictionary<GraphNode, Vector2> dragOffsets = new Dictionary<GraphNode, Vector2>();
+		private Vector2 dragPress;
+		private bool dragMoved;
+		// a click (no movement) on a node inside a multi-selection narrows the selection to that node on release
+		private GraphNode collapseTo;
+		// marquee: pending from the press on empty canvas until the cursor moves far enough, then a box until release
+		private bool boxPending;
+		private bool boxActive;
+		private bool boxAdditive;
+		private Vector2 boxPress;
+		private Vector2 boxWorldStart;
+		private Vector2 boxWorldEnd;
+		private readonly HashSet<GraphNode> boxBase = new HashSet<GraphNode>();
 
 		private readonly GraphEditing editing = new GraphEditing();
 		private GraphEdge selectedEdge;
@@ -88,6 +102,9 @@ namespace tShader.Editor
 				resizing = false;
 				panning = false;
 				draggedNode = null;
+				boxPending = false;
+				boxActive = false;
+				collapseTo = null;
 				wiring = false;
 				addMenuOpen = false;
 				editor.MouseCaptured = false;
@@ -125,15 +142,18 @@ namespace tShader.Editor
 
 			if (graph != shownGraph) {
 				shownGraph = graph;
-				selected = null;
+				selection.Clear();
 				selectedEdge = null;
 				draggedNode = null;
+				boxPending = false;
+				boxActive = false;
+				collapseTo = null;
 				wiring = false;
 				addMenuOpen = false;
 				FitView(graph, table, canvasSize);
 			}
 
-			bool capture = panelRect.Contains(mouse.ToPoint()) || movingPanel || resizing || panning || draggedNode != null || wiring;
+			bool capture = panelRect.Contains(mouse.ToPoint()) || movingPanel || resizing || panning || draggedNode != null || boxPending || wiring;
 			editor.MouseCaptured = capture;
 			if (capture)
 				Main.LocalPlayer.mouseInterface = true;
@@ -208,6 +228,13 @@ namespace tShader.Editor
 			bool ctrlDown = Main.keyState.IsKeyDown(c.CompileModifierKey) || Main.keyState.IsKeyDown(c.CompileModifierKeyAlt);
 			if (ctrlDown && Pressed(c.CompileKey) && panelRect.Contains(mouse.ToPoint()) && !Main.drawingPlayerChat)
 				editor.Compile();
+			// Ctrl + C / Ctrl + V work while the cursor is over the window; paste drops the group's top-left at the cursor when it is over the canvas
+			if (ctrlDown && table != null && !wiring && !Main.drawingPlayerChat && panelRect.Contains(mouse.ToPoint())) {
+				if (Pressed(c.CopyKey))
+					CopySelection(editor, graph, table);
+				else if (Pressed(c.PasteKey))
+					PasteClipboard(editor, graph, table, canvasRect.Contains(mouse.ToPoint()) && !overButtons ? ToWorld(mouse, canvasOrigin) : (Vector2?)null);
+			}
 
 			// canvas input
 			// the temporary "+ Node" list: any click closes it (picking an item first), and it covers the canvas under it
@@ -232,9 +259,10 @@ namespace tShader.Editor
 				if (Main.keyState.IsKeyDown(c.FitKey) && !Main.oldKeyState.IsKeyDown(c.FitKey))
 					FitView(graph, table, canvasSize);
 				if (!wiring && !Main.drawingPlayerChat && (Pressed(c.DeleteKey) || Pressed(c.DeleteKeyAlt))) {
-					if (selected != null) {
-						editing.RemoveNode(graph, selected);
-						selected = null;
+					if (selection.Count > 0) {
+						foreach (GraphNode node in selection.ToList())
+							editing.RemoveNode(graph, node);
+						selection.Clear();
 						draggedNode = null;
 						editor.MarkChanged();
 					}
@@ -273,21 +301,43 @@ namespace tShader.Editor
 			hoverNode = null;
 			if (overCanvas && !panning && !wiring && draggedNode == null)
 				layout.FindPort(graph, table, world, c.PortHitPixels / zoom, null, null, out hoverNode, out hoverIndex, out hoverIsOutput);
+			// Click a node: select only it. Shift or Ctrl + click toggles it. A press on empty canvas waits to see whether it becomes a box.
+			bool additive = ctrlDown || Main.keyState.IsKeyDown(c.AddModifierKey) || Main.keyState.IsKeyDown(c.AddModifierKeyAlt);
 			if (click && overCanvas) {
 				if (hoverNode != null) {
-					selected = null;
+					selection.Clear();
 					selectedEdge = null;
 					StartWire(graph, table);
 				}
 				else {
-					selected = HitNode(graph, table, world);
-					selectedEdge = null;
-					if (selected != null) {
-						draggedNode = selected;
-						draggedOffset = world - new Vector2(selected.X, selected.Y);
+					GraphNode hit = HitNode(graph, table, world);
+					if (hit != null) {
+						selectedEdge = null;
+						bool wasSelected = selection.Contains(hit);
+						if (additive && wasSelected)
+							selection.Remove(hit);
+						else {
+							if (!additive && !wasSelected)
+								selection.Clear();
+							selection.Add(hit);
+							BeginDrag(hit, world, mouse);
+							if (!additive && wasSelected && selection.Count > 1)
+								collapseTo = hit;
+						}
 					}
-					else
-						selectedEdge = layout.HitEdge(graph, table, world, c.WireHitPixels / zoom);
+					else {
+						boxPending = true;
+						boxActive = false;
+						boxAdditive = additive;
+						boxPress = mouse;
+						boxWorldStart = world;
+						boxWorldEnd = world;
+						boxBase.Clear();
+						if (additive) {
+							foreach (GraphNode node in selection)
+								boxBase.Add(node);
+						}
+					}
 				}
 			}
 			if (wiring) {
@@ -301,11 +351,44 @@ namespace tShader.Editor
 			}
 			if (draggedNode != null) {
 				if (left) {
-					draggedNode.X = world.X - draggedOffset.X;
-					draggedNode.Y = world.Y - draggedOffset.Y;
+					if (Vector2.Distance(mouse, dragPress) > c.MarqueeStartPixels)
+						dragMoved = true;
+					// a click on a node inside a multi-selection waits for real movement, so a plain click can narrow the selection instead
+					if (dragMoved || collapseTo == null) {
+						foreach (KeyValuePair<GraphNode, Vector2> offset in dragOffsets) {
+							offset.Key.X = world.X - offset.Value.X;
+							offset.Key.Y = world.Y - offset.Value.Y;
+						}
+					}
 				}
-				else
+				else {
+					if (!dragMoved && collapseTo != null) {
+						selection.Clear();
+						selection.Add(collapseTo);
+					}
 					draggedNode = null;
+					collapseTo = null;
+					dragOffsets.Clear();
+				}
+			}
+			if (boxPending) {
+				if (left) {
+					boxWorldEnd = world;
+					if (!boxActive && Vector2.Distance(mouse, boxPress) > c.MarqueeStartPixels)
+						boxActive = true;
+					if (boxActive)
+						SelectBox(graph, table);
+				}
+				else {
+					// released without moving: a plain click on empty canvas clears the selection and picks the wire under the cursor, if any
+					if (!boxActive) {
+						if (!boxAdditive)
+							selection.Clear();
+						selectedEdge = boxAdditive ? null : layout.HitEdge(graph, table, boxWorldStart, c.WireHitPixels / zoom);
+					}
+					boxPending = false;
+					boxActive = false;
+				}
 			}
 
 			// the canvas: clipped to its rectangle, drawn through the zoom/pan matrix on top of the UI-scale matrix
@@ -324,11 +407,15 @@ namespace tShader.Editor
 				skippedWires = DrawWires(spriteBatch, graph, table);
 				DrawWireDrag(spriteBatch, table, ToWorld(mouse, canvasOrigin));
 				foreach (GraphNode node in graph.Nodes) {
-					if (node != selected)
+					if (!selection.Contains(node))
 						DrawNode(spriteBatch, node, table, canvasSize);
 				}
-				if (selected != null)
-					DrawNode(spriteBatch, selected, table, canvasSize);
+				foreach (GraphNode node in graph.Nodes) {
+					if (selection.Contains(node))
+						DrawNode(spriteBatch, node, table, canvasSize);
+				}
+				if (boxActive)
+					DrawBox(spriteBatch);
 				spriteBatch.End();
 				device.ScissorRectangle = oldClip;
 				spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, Main.DefaultSamplerState, DepthStencilState.None, Main.Rasterizer, null, Main.UIScaleMatrix);
@@ -359,6 +446,81 @@ namespace tShader.Editor
 				UiDraw.Text(spriteBatch, UiDraw.Fit(editor.LastMessage, 0.75f, w - c.GripSize - 12), new Vector2(statusRect.X + 6, statusRect.Y + 18), editor.LastOk ? Color.LightGreen : Color.OrangeRed, 0.75f);
 			for (int i = 0; i < 3; i++)
 				UiDraw.Fill(spriteBatch, new Rectangle(grip.Right - 4 - i * 4, grip.Bottom - 3, 2, 2), c.PanelBorder);
+		}
+
+		// Starts dragging the selection: every selected node keeps its offset from the cursor.
+		private void BeginDrag(GraphNode hit, Vector2 world, Vector2 mouse)
+		{
+			draggedNode = hit;
+			collapseTo = null;
+			dragMoved = false;
+			dragPress = mouse;
+			dragOffsets.Clear();
+			foreach (GraphNode node in selection)
+				dragOffsets[node] = world - new Vector2(node.X, node.Y);
+		}
+
+		// The box selects every node whose rectangle it touches; with Shift or Ctrl held at the press it adds to what was selected before.
+		private void SelectBox(GraphModel graph, NodeTable table)
+		{
+			Vector2 min = Vector2.Min(boxWorldStart, boxWorldEnd);
+			Vector2 max = Vector2.Max(boxWorldStart, boxWorldEnd);
+			selection.Clear();
+			foreach (GraphNode node in boxBase) {
+				if (graph.Nodes.Contains(node))
+					selection.Add(node);
+			}
+			foreach (GraphNode node in graph.Nodes) {
+				Vector2 nodeSize = layout.Size(table?.Get(node.Type));
+				if (node.X <= max.X && node.X + nodeSize.X >= min.X && node.Y <= max.Y && node.Y + nodeSize.Y >= min.Y)
+					selection.Add(node);
+			}
+			selectedEdge = null;
+		}
+
+		// A translucent fill with a border, in canvas space.
+		private void DrawBox(SpriteBatch spriteBatch)
+		{
+			Vector2 min = Vector2.Min(boxWorldStart, boxWorldEnd);
+			Vector2 span = Vector2.Max(boxWorldStart, boxWorldEnd) - min;
+			float line = Math.Max(1f, 1f / zoom);
+			UiDraw.FillF(spriteBatch, min, span, Controls.MarqueeFill);
+			UiDraw.FillF(spriteBatch, min, new Vector2(span.X, line), Controls.MarqueeBorder);
+			UiDraw.FillF(spriteBatch, new Vector2(min.X, min.Y + span.Y - line), new Vector2(span.X, line), Controls.MarqueeBorder);
+			UiDraw.FillF(spriteBatch, min, new Vector2(line, span.Y), Controls.MarqueeBorder);
+			UiDraw.FillF(spriteBatch, new Vector2(min.X + span.X - line, min.Y), new Vector2(line, span.Y), Controls.MarqueeBorder);
+		}
+
+		// Ctrl + C: copies the selected nodes and the wires between them into the editor's clipboard. Output nodes are skipped.
+		private void CopySelection(EditorSystem editor, GraphModel graph, NodeTable table)
+		{
+			if (selection.Count == 0)
+				return;
+			EditorClipboard clip = editing.Copy(graph, table, selection, out int skipped);
+			if (clip == null) {
+				editor.SetMessage("Nothing copied: an Output node cannot be copied (a graph has only one).", false);
+				return;
+			}
+			editor.Clipboard = clip;
+			editor.SetMessage("Copied " + clip.Nodes.Count + " node(s)" + (skipped > 0 ? "; the Output node was skipped." : "."), true);
+		}
+
+		// Ctrl + V: pastes with fresh ids. The group's top-left goes to the cursor when it is over the canvas (at is not null), otherwise
+		// PasteOffset from where the nodes were copied. The pasted nodes become the selection.
+		private void PasteClipboard(EditorSystem editor, GraphModel graph, NodeTable table, Vector2? at)
+		{
+			EditorClipboard clip = editor.Clipboard;
+			if (clip == null || clip.Nodes.Count == 0)
+				return;
+			Vector2 topLeft = at ?? clip.Origin + new Vector2(Controls.PasteOffset);
+			topLeft = new Vector2((float)Math.Round(topLeft.X), (float)Math.Round(topLeft.Y));
+			List<GraphNode> made = editing.Paste(graph, table, clip, topLeft);
+			selection.Clear();
+			foreach (GraphNode node in made)
+				selection.Add(node);
+			selectedEdge = null;
+			editor.MarkChanged();
+			editor.SetMessage("Pasted " + made.Count + " node(s).", true);
 		}
 
 		private bool Pressed(Keys key)
@@ -486,7 +648,8 @@ namespace tShader.Editor
 			position = new Vector2((float)Math.Round(position.X), (float)Math.Round(position.Y));
 			while (graph.Nodes.Any(n => Math.Abs(n.X - position.X) < 8f && Math.Abs(n.Y - position.Y) < 8f))
 				position += new Vector2(24f, 24f);
-			selected = editing.AddNode(graph, table, def, position);
+			selection.Clear();
+			selection.Add(editing.AddNode(graph, table, def, position));
 			selectedEdge = null;
 			editor.MarkChanged();
 		}
@@ -526,11 +689,14 @@ namespace tShader.Editor
 			pan = canvasSize / 2f - new Vector2((minX + maxX) / 2f, (minY + maxY) / 2f) * zoom;
 		}
 
-		// The selected node is drawn last, so it is tested first; then the rest from the top of the draw order down.
+		// Selected nodes are drawn last, so they are tested first; then the rest from the top of the draw order down.
 		private GraphNode HitNode(GraphModel graph, NodeTable table, Vector2 world)
 		{
-			if (selected != null && layout.Contains(selected, table?.Get(selected.Type), world))
-				return selected;
+			for (int i = graph.Nodes.Count - 1; i >= 0; i--) {
+				GraphNode node = graph.Nodes[i];
+				if (selection.Contains(node) && layout.Contains(node, table?.Get(node.Type), world))
+					return node;
+			}
 			for (int i = graph.Nodes.Count - 1; i >= 0; i--) {
 				GraphNode node = graph.Nodes[i];
 				if (layout.Contains(node, table?.Get(node.Type), world))
@@ -585,7 +751,7 @@ namespace tShader.Editor
 			if (pos.X > max.X || pos.Y > max.Y || pos.X + nodeSize.X < min.X || pos.Y + nodeSize.Y < min.Y)
 				return;
 
-			bool isSelected = node == selected;
+			bool isSelected = selection.Contains(node);
 			Vector2 border = new Vector2(c.BorderWidth);
 			UiDraw.FillF(spriteBatch, pos - border, nodeSize + border * 2f, isSelected ? c.SelectedBorder : c.NodeBorder);
 			UiDraw.FillF(spriteBatch, pos, nodeSize, c.NodeBody);

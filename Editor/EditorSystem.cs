@@ -28,6 +28,8 @@ namespace tShader.Editor
 		public bool LastOk { get; private set; }
 		// Set by the panel on every draw: the cursor is over the window or a drag that started in it is running. Read in PostUpdateInput.
 		public bool MouseCaptured { get; set; }
+		// Internal clipboard for Ctrl + C / Ctrl + V. It survives switching graphs, not the game.
+		public EditorClipboard Clipboard { get; set; }
 
 		private int version;
 		private int signatureVersion = -1;
@@ -88,6 +90,13 @@ namespace tShader.Editor
 		public void MarkChanged()
 		{
 			version++;
+		}
+
+		// A line for the status bar from the editor itself (copy, paste, refused actions), shown like a Compile message.
+		public void SetMessage(string text, bool ok)
+		{
+			LastMessage = text;
+			LastOk = ok;
 		}
 
 		// True when the graph differs from what the last successful Compile sent (or nothing was compiled yet). Uses GraphSignature, so values and positions do not count.
