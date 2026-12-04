@@ -12,6 +12,7 @@ using Terraria.UI;
 using tShader.Common;
 using tShader.Core.Codegen;
 using tShader.Core.Graph;
+using tShader.Editor;
 using tShader.Preview;
 
 namespace tShader.Core.Compile
@@ -171,7 +172,7 @@ namespace tShader.Core.Compile
 	{
 		public override string Command => "tshader";
 		public override CommandType Type => CommandType.Chat;
-		public override string Usage => "/tshader watch [file under Assets] | /tshader watch off | /tshader graph check <name> | /tshader graph gen <name> | /tshader preview [<graph> | off | tex <slot> <name or png path>] | /tshader nodes";
+		public override string Usage => "/tshader watch [file under Assets] | /tshader watch off | /tshader graph check <name> | /tshader graph gen <name> | /tshader preview [<graph> | off | tex <slot> <name or png path>] | /tshader editor [<graph> | new] | /tshader nodes";
 		public override string Description => "tShader dev tool: recompile .fx on save and show the result on screen.";
 
 		public override void Action(CommandCaller caller, string input, string[] args)
@@ -190,11 +191,13 @@ namespace tShader.Core.Compile
 				reply = new GraphGen().Run(Mod, string.Join(" ", args.Skip(2)));
 			else if (args.Length > 0 && args[0].ToLowerInvariant() == "preview")
 				reply = ModContent.GetInstance<PreviewSystem>().RunCommand(args.Skip(1).ToArray());
+			else if (args.Length > 0 && args[0].ToLowerInvariant() == "editor")
+				reply = ModContent.GetInstance<EditorSystem>().RunCommand(args.Skip(1).ToArray());
 			else if (args.Length > 0 && args[0].ToLowerInvariant() == "nodes")
 				reply = ModContent.GetInstance<NodeTableSystem>().Describe();
 			else
 				reply = "Usage: " + Usage;
-			bool good = reply.StartsWith("Watching") || reply.StartsWith("Stopped") || reply.StartsWith("Not watching") || reply.StartsWith("Graph OK") || reply.StartsWith("Node table OK") || reply.StartsWith("Generated") || reply.StartsWith("Preview");
+			bool good = reply.StartsWith("Watching") || reply.StartsWith("Stopped") || reply.StartsWith("Not watching") || reply.StartsWith("Graph OK") || reply.StartsWith("Node table OK") || reply.StartsWith("Generated") || reply.StartsWith("Preview") || reply.StartsWith("Editor");
 			caller.Reply(reply, good ? Color.LightGreen : Color.OrangeRed);
 		}
 	}

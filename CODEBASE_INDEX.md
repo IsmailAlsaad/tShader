@@ -1,15 +1,15 @@
 # CODEBASE INDEX - tShader
-generated 2026-12-03 | 29 .cs files | regenerate: `python index_codebase.py` (project root)
+generated 2026-12-04 | 35 .cs files | regenerate: `python index_codebase.py` (project root)
 
 Legend: `+` public `#` protected `~` internal | s=static ab=abstract v=virtual ov=override c=const | `Name(Types)` method, `Name:Type` field/prop | `uses:` other project types used in file | `ns!=X` namespace differs from folder path (matters for `using`) | no line numbers: grep the name | private members and SetDefaults/SetStaticDefaults omitted
 
 ## Most-referenced types (files referencing them)
-GraphModel(10) NodeTable(9) NodeDef(9) GraphNode(8) NodeValue(6) DevToolGuard(6) ValueDef(5) PortType(5) PortDef(5) GraphEdge(5) NodeTableSystem(4) NameRules(4) ShaderWatcher(3) ShaderHelper(3) PortRules(3) ModSourceFinder(3) GraphLoader(3) GraphLoadResult(3) TypeCheckResult(2) PreviewSystem(2)
+NodeDef(12) GraphModel(12) GraphNode(11) NodeTable(10) DevToolGuard(8) ValueDef(6) PortType(6) NodeValue(6) GraphEdge(6) PortDef(5) NodeTableSystem(5) NameRules(4) GraphLoader(4) GraphLoadResult(4) ShaderWatcher(3) ShaderHelper(3) PortRules(3) NodeValueReader(3) ModSourceFinder(3) UiSpace(2)
 
 ## Inheritance
 Project bases -> derived:
 tModLoader/other bases -> project types:
-- ModSystem (4): FxcRunner, NodeTableSystem, PreviewSystem, ShaderWatcher
+- ModSystem (5): EditorSystem, FxcRunner, NodeTableSystem, PreviewSystem, ShaderWatcher
 - Mod (1): tShader
 - ModCommand (1): TShaderCommand
 - ModConfig (1): TShaderConfig
@@ -27,6 +27,12 @@ tModLoader/other bases -> project types:
 **NameRules.cs**
   static class NameRules
     +IsIdentifier(string,bool)[s]
+**UiDraw.cs**
+  static class UiDraw
+    +Fill(SpriteBatch,Rectangle,Color)[s] +FillF(SpriteBatch,Vector2,Vector2,Color)[s] +Line(SpriteBatch,Vector2,Vector2,float,Color)[s] +Text(SpriteBatch,string,Vector2,Color,float)[s] +TextWidth(string,float)[s] +Fit(string,float,int)[s] +Button(SpriteBatch,Rectangle,string,Vector2,bool)[s]
+**UiSpace.cs**
+  static class UiSpace
+    +VisibleSize()[s]
 
 ### Core/Codegen/
 **GraphGen.cs** uses: DevToolGuard, EmitResult, GraphLoadResult, GraphLoader, GraphModel, HlslEmitter, NodeTable, NodeTableSystem, ShaderWatcher
@@ -91,7 +97,7 @@ tModLoader/other bases -> project types:
 **ShaderHelper.cs**
   class ShaderHelper
     +Effect:Effect +Loaded:bool +LastError:string +LoadFromBytes(byte,out string) +LoadFromAsset(string,out string) +Unload() +ClearValues() +TrySetParameter(string,float) +TrySetParameter(string,bool) +TrySetParameter(string,Vector2) +TrySetParameter(string,Vector3) +TrySetParameter(string,Vector4) +TrySetParameter(string,Color) +TrySetParameter(string,Texture2D) +SetTexture(int,Texture2D) +Apply()
-**ShaderWatcher.cs** uses: DevToolGuard, FxcResult, FxcRunner, GraphCheck, GraphGen, ModSourceFinder, NodeTableSystem, PreviewSystem, ShaderHelper
+**ShaderWatcher.cs** uses: DevToolGuard, EditorSystem, FxcResult, FxcRunner, GraphCheck, GraphGen, ModSourceFinder, NodeTableSystem, PreviewSystem, ShaderHelper
   class ShaderWatcher : ModSystem
     +Helper:ShaderHelper +WatchedFx:string +Label:string +Status:string +Start(string) +Stop() +Unload()[ov]
   class TShaderCommand : ModCommand
@@ -130,8 +136,22 @@ tModLoader/other bases -> project types:
   static class PortRules
     +Components(PortType)[s] +Widest(PortType,PortType)[s] +CanConnect(PortType,PortType)[s]
 
+### Editor/
+**EditorControls.cs** uses: NodeDef, PortType
+  class EditorControls
+    +PanWithMiddleMouse:bool +PanModifierKey:Keys +FitKey:Keys +ZoomStart:float +ZoomMin:float +ZoomMax:float +ZoomStep:float +TextHideZoom:float +FitPadding:float +PanelStartPosition:Vector2 +PanelStartSize:Vector2 +PanelMinSize:Vector2 +TitleHeight:int +StatusHeight:int +GripSize:int +NodeWidth:float +HeaderHeight:float +RowHeight:float +ValueRowHeight:float +NodeBottomPad:float +PortRadius:float +BorderWidth:float +TextScale:float +ValueTextScale:float +HeaderTextScale:float +TextTopOffset:float +GridSize:float +GridMajorEvery:int +GridMinPixels:float +WireThickness:float +WireSegments:int +PanelColor:Color +PanelBorder:Color +TitleColor:Color +CanvasColor:Color +GridColor:Color +GridMajorColor:Color +NodeBody:Color +NodeBorder:Color +SelectedBorder:Color +ValueText:Color +UnknownHeader:Color +HeaderColor(NodeDef) +PortColor(PortType)
+**EditorLayout.cs** uses: EditorControls, GraphNode, NodeDef
+  class EditorLayout
+    +Rows(NodeDef) +Size(NodeDef) +RowTop(GraphNode,int) +InputPort(GraphNode,int) +OutputPort(GraphNode,int) +ValueTop(GraphNode,NodeDef,int) +Contains(GraphNode,NodeDef,Vector2)
+**EditorPanel.cs** uses: DevToolGuard, EditorControls, EditorLayout, EditorSystem, GraphEdge, GraphModel, GraphNode, NodeDef, NodeTable, NodeTableSystem, NodeValueReader, UiDraw, UiSpace, ValueDef
+  class EditorPanel
+    +Controls:EditorControls +Draw(EditorSystem,SpriteBatch)
+**EditorSystem.cs** uses: DevToolGuard, EditorPanel, GraphLoadResult, GraphLoader, GraphModel, GraphNode
+  class EditorSystem : ModSystem
+    +Visible:bool +Graph:GraphModel +Show() +Hide() +RunCommand(string) +ModifyInterfaceLayers(List<GameInterfaceLayer>)[ov]
+
 ### Preview/
-**PreviewPanel.cs** uses: DevToolGuard, PreviewParam, PreviewSystem, ShaderHelper, ShaderWatcher
+**PreviewPanel.cs** uses: DevToolGuard, PreviewParam, PreviewSystem, ShaderHelper, ShaderWatcher, UiDraw, UiSpace
   class PreviewPanel
     +Draw(PreviewSystem,SpriteBatch)
 **PreviewParam.cs**

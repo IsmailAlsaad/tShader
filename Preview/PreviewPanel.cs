@@ -53,9 +53,9 @@ namespace tShader.Preview
 			// Panel space: the panel is shrunk (never enlarged) so the whole of it fits the screen at the current UI scale.
 			// Inside a UI-scale layer Main.mouseX/Y are already in UI space (the space this panel draws in), so the mouse is only divided by fit.
 			// The visible UI size comes from the real viewport (always unscaled pixels), so it is right whether or not Main.screenWidth is already UI-scaled here.
-			Viewport viewport = Main.instance.GraphicsDevice.Viewport;
-			float uiWidth = viewport.Width / Main.UIScale;
-			float uiHeight = viewport.Height / Main.UIScale;
+			Vector2 uiSize = UiSpace.VisibleSize();
+			float uiWidth = uiSize.X;
+			float uiHeight = uiSize.Y;
 			float fit = MathHelper.Clamp(Math.Min((uiWidth - 8f) / width, (uiHeight - 8f) / height), 0.4f, 1f);
 			Matrix panelMatrix = Matrix.CreateScale(fit, fit, 1f) * Main.UIScaleMatrix;
 			Vector2 mouse = new Vector2(Main.mouseX, Main.mouseY) / fit;
@@ -245,43 +245,28 @@ namespace tShader.Preview
 
 		private bool Button(SpriteBatch spriteBatch, Rectangle rect, string label, Vector2 mouse, bool click)
 		{
-			bool hover = rect.Contains(mouse.ToPoint());
-			Fill(spriteBatch, rect, hover ? new Color(70, 90, 140) : new Color(48, 60, 96));
-			string shown = Fit(label, 0.8f, rect.Width - 8);
-			Text(spriteBatch, shown, new Vector2(rect.X + (rect.Width - TextWidth(shown, 0.8f)) / 2f, rect.Y + 3f), Color.White, 0.8f);
-			return hover && click;
+			return UiDraw.Button(spriteBatch, rect, label, mouse, click);
 		}
 
 		private void Fill(SpriteBatch spriteBatch, Rectangle rect, Color color)
 		{
-			spriteBatch.Draw(TextureAssets.MagicPixel.Value, rect, color);
+			UiDraw.Fill(spriteBatch, rect, color);
 		}
 
 		private void Text(SpriteBatch spriteBatch, string text, Vector2 position, Color color, float scale)
 		{
-			Utils.DrawBorderString(spriteBatch, text, position, color, scale);
+			UiDraw.Text(spriteBatch, text, position, color, scale);
 		}
 
 		private float TextWidth(string text, float scale)
 		{
-			return FontAssets.MouseText.Value.MeasureString(text).X * scale;
+			return UiDraw.TextWidth(text, scale);
 		}
 
 		// Keeps text on one line and inside maxWidth: characters the font may not have become '?', long text is cut and ends in "...".
 		private string Fit(string text, float scale, int maxWidth)
 		{
-			StringBuilder clean = new StringBuilder();
-			foreach (char c in text ?? "") {
-				if (clean.Length >= 140)
-					break;
-				clean.Append(c >= ' ' && c <= '~' ? c : '?');
-			}
-			string result = clean.ToString();
-			if (TextWidth(result, scale) <= maxWidth)
-				return result;
-			while (result.Length > 1 && TextWidth(result + "...", scale) > maxWidth)
-				result = result.Substring(0, result.Length - 1);
-			return result + "...";
+			return UiDraw.Fit(text, scale, maxWidth);
 		}
 	}
 }

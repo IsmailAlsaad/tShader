@@ -6,8 +6,8 @@ Legend: `[ ]` not started, `[~]` applied untested, `[x]` tested done. One chat =
 - [x] P0 Foundation (P0a, P0b, P0c tested)
 - [x] P1 Compile loop (P1a, P1b, P1c tested)
 - [x] P2 Codegen (graph JSON to HLSL, 15 nodes): P2a to P2d tested
-- [~] P3 Preview (quad panel, parameter-only value edits): P3a applied (quad invisible, panel ignored UI scale), P3b applied (animation works, panel fits the screen), P3c applied untested (mouse offset at non-100% UI scale)
-- [ ] P4a Editor UI: canvas, nodes, wires
+- [x] P3 Preview (quad panel, parameter-only value edits): P3a to P3c tested in game (P3c = UI-scale mouse fix)
+- [~] P4a Editor UI: canvas, nodes, wires (P4a1 canvas and nodes applied untested; P4a2 wires, delete, add node and compile not started)
 - [ ] P4b Editor UI: search menu, pickers, save/load
 - [ ] P5 Export and polish
 
@@ -123,26 +123,41 @@ fxc source: `fxc.exe` is Microsoft's binary (the copy in the Luminance repo is t
 - Textures: slot 0 is the texture the quad is drawn with (`textureSize0` is set to its size); slots 1 to 3 set `uImageN` + `textureSizeN` through `ShaderHelper.SetTexture`. Built-ins are generated in code: white (default for slot 0), checker, gradient (black to white, left to right), noise (tiling value noise; default for slots 1 to 3). A slot button cycles through them (and a loaded file); `/tshader preview tex <slot> <name or png path>` loads a png from disk (path relative to the mod source folder, or absolute). Files load straight, not premultiplied.
 - Shown on the panel: what is displayed, the last compile result, and the last problem in red. Compile results still go to chat and `client.log` (P1c).
 **Patches:**
-1. P3a [~]: `Core/Codegen/NodeValueReader.cs`, `GraphSignature.cs`, `Preview/PreviewParam.cs`, `PreviewTextures.cs`, `PreviewSystem.cs`, `PreviewPanel.cs`; `GraphGen.Generate` extracted; `ShaderHelper.ClearValues`; `ShaderWatcher` exposes state and loses the stand-in quad; command `/tshader preview [<graph> | off | tex <slot> <name or path>]`; test graph `dissolve_noise.json` (dissolve driven by the noise texture in slot 1).
-2. P3b [~]: fix from the P3a test: `/tshader preview dissolve_noise` showed the backdrop but no animated quad, and the panel ignored the UI scale. Panel now draws in its own matrix (`Matrix.CreateScale(fit) * Main.UIScaleMatrix`, fit = largest scale up to 1 that makes the whole panel fit the screen, minimum 0.4); mouse and clamp use the same space. Slots 1 to 3 are also bound with `GraphicsDevice.Textures[slot]` / `SamplerStates[slot]` right before the quad draw (SpriteBatch only binds slot 0; unproven that this was the cause, see test list). Result: the animation works and the panel fits; mouse clicks were offset at a UI scale other than 100%.
-3. P3c [~]: `Preview/PreviewPanel.cs` only. Cause: inside an `InterfaceScaleType.UI` layer `Main.mouseX/Y` are already in UI space (tModLoader's ExampleMod draggable panel uses them directly), so P3b's `/ (Main.UIScale * fit)` divided by the scale twice. The mouse is now `Main.mouse / fit`. The visible UI size now comes from `GraphicsDevice.Viewport / Main.UIScale` instead of `Main.screenWidth / Main.UIScale`, because `Main.screenWidth` may already be UI-scaled inside the layer (not confirmed in the local source). Shrink-to-fit and the draw matrix are unchanged.
+1. P3a [x]: `Core/Codegen/NodeValueReader.cs`, `GraphSignature.cs`, `Preview/PreviewParam.cs`, `PreviewTextures.cs`, `PreviewSystem.cs`, `PreviewPanel.cs`; `GraphGen.Generate` extracted; `ShaderHelper.ClearValues`; `ShaderWatcher` exposes state and loses the stand-in quad; command `/tshader preview [<graph> | off | tex <slot> <name or path>]`; test graph `dissolve_noise.json` (dissolve driven by the noise texture in slot 1).
+2. P3b [x]: fix from the P3a test: `/tshader preview dissolve_noise` showed the backdrop but no animated quad, and the panel ignored the UI scale. Panel now draws in its own matrix (`Matrix.CreateScale(fit) * Main.UIScaleMatrix`, fit = largest scale up to 1 that makes the whole panel fit the screen, minimum 0.4); mouse and clamp use the same space. Slots 1 to 3 are also bound with `GraphicsDevice.Textures[slot]` / `SamplerStates[slot]` right before the quad draw (SpriteBatch only binds slot 0; unproven that this was the cause, see test list). Result: the animation works and the panel fits; mouse clicks were offset at a UI scale other than 100%.
+3. P3c [x]: `Preview/PreviewPanel.cs` only. Cause: inside an `InterfaceScaleType.UI` layer `Main.mouseX/Y` are already in UI space (tModLoader's ExampleMod draggable panel uses them directly), so P3b's `/ (Main.UIScale * fit)` divided by the scale twice. The mouse is now `Main.mouse / fit`. The visible UI size now comes from `GraphicsDevice.Viewport / Main.UIScale` instead of `Main.screenWidth / Main.UIScale`, because `Main.screenWidth` may already be UI-scaled inside the layer (not confirmed in the local source). Shrink-to-fit and the draw matrix are unchanged.
 **Test checklist:**
-- [ ] P3c: at UI scale 75%, 100%, 150% and the maximum, every click and drag lands exactly where the cursor points (slot buttons, all sliders, title-bar drag, x button); the panel stays on screen at every edge; tooltips still draw; the player does not swing an item while the cursor is over the panel.
-- [ ] `/tshader preview dissolve_noise`: the panel appears with the quad dissolving through a noise pattern, sliders Speed, Softness and Tint (R, G, B, A), slot buttons for slots 0 and 1, status "compiled in N ms".
-- [ ] Slider drag changes the preview with no recompile: dragging Speed or Softness changes the animation at once, and no new "compiled" line appears in chat or `client.log`.
-- [ ] Edit `docs\TestGraphs\dissolve_noise.json`, change the Speed `value` (1 to 3) and save: chat says "values only, no recompile", the slider moves to the new value, no compile.
-- [ ] Adding a node and wiring it recompiles: save the JSON with a changed wire or node (for example Smoothstep In back from `n16.R` to `n1.Out`): chat says "regenerated HLSL, recompiling", then "compiled", and the preview changes to the U-coordinate sweep.
-- [ ] Texture swap updates the preview instantly: clicking the Slot 1 button cycles noise, white, checker, gradient and the dissolve pattern changes each time; `/tshader preview tex 1 <png path>` loads a file.
-- [ ] A JSON syntax error, or a graph with an error (for example two Output nodes), keeps the old shader running and shows a red message on the panel.
-- [ ] Alpha/Additive and Checker/Black toggles change the look; the panel drags by its title; the x button hides it and `/tshader preview` brings it back.
-- [ ] `/tshader preview off` closes the panel and stops watching; saving the JSON afterwards does nothing.
-- [ ] `/tshader graph gen kitchen_sink` and `/tshader watch` still show the quad in the panel (no sliders).
-- [ ] In multiplayer or on a server the panel never appears and nothing is logged.
+- [x] P3c: at UI scale 75%, 100%, 150% and the maximum, every click and drag lands exactly where the cursor points (slot buttons, all sliders, title-bar drag, x button); the panel stays on screen at every edge; tooltips still draw; the player does not swing an item while the cursor is over the panel.
+- [x] `/tshader preview dissolve_noise`: the panel appears with the quad dissolving through a noise pattern, sliders Speed, Softness and Tint (R, G, B, A), slot buttons for slots 0 and 1, status "compiled in N ms".
+- [x] Slider drag changes the preview with no recompile: dragging Speed or Softness changes the animation at once, and no new "compiled" line appears in chat or `client.log`.
+- [x] Edit `docs\TestGraphs\dissolve_noise.json`, change the Speed `value` (1 to 3) and save: chat says "values only, no recompile", the slider moves to the new value, no compile.
+- [x] Adding a node and wiring it recompiles: save the JSON with a changed wire or node (for example Smoothstep In back from `n16.R` to `n1.Out`): chat says "regenerated HLSL, recompiling", then "compiled", and the preview changes to the U-coordinate sweep.
+- [x] Texture swap updates the preview instantly: clicking the Slot 1 button cycles noise, white, checker, gradient and the dissolve pattern changes each time; `/tshader preview tex 1 <png path>` loads a file.
+- [x] A JSON syntax error, or a graph with an error (for example two Output nodes), keeps the old shader running and shows a red message on the panel.
+- [x] Alpha/Additive and Checker/Black toggles change the look; the panel drags by its title; the x button hides it and `/tshader preview` brings it back.
+- [x] `/tshader preview off` closes the panel and stops watching; saving the JSON afterwards does nothing.
+- [x] `/tshader graph gen kitchen_sink` and `/tshader watch` still show the quad in the panel (no sliders).
+- [x] In multiplayer or on a server the panel never appears and nothing is logged.
 
 ## P4a Editor UI: canvas, nodes, wires
 **Goal:** build a graph with the mouse.
-**Design:** pan and zoom canvas, draggable nodes, input/output ports, wire dragging with curves and snapping, delete. Drawn with `MagicPixel` and vanilla fonts.
+**Design (decided in the P4a planning chat):**
+- The editor is a toggleable, draggable, resizable window (`/tshader editor [<graph> | new]`; a button later), not a full-screen overlay. It is client-only and singleplayer-only (`DevToolGuard`), like the preview.
+- Space rules (lesson of P3c): the layer is `InterfaceScaleType.UI`, so `Main.mouseX/Y` are already UI units; do not divide by `UIScale`. The panel is sized and clamped with `UiSpace.VisibleSize()`. The canvas draws through its own matrix (zoom, pan) on top of `Main.UIScaleMatrix`, so everything scales with the UI scale too, clipped with a scissor rectangle.
+- Controls follow Unity Shader Graph: middle mouse drag (or Alt + left drag) pans, wheel zooms at the cursor (0.25 to 2.5), left drag moves nodes, left drag from a port makes a wire, dragging from a connected input picks that wire up again, click selects a node or wire, Delete/Backspace deletes the selection, F or the Fit button frames the graph. Every key, size and color is an expression-bodied property of `Editor/EditorControls.cs` so hot reload can change it (no `const`/`static`).
+- Node size comes from the port count and the ValueDefs (`EditorLayout`); `GraphNode.X/Y` is the top-left corner. Node text scales with the zoom and is hidden below zoom 0.35. Values are shown read-only until P4b.
+- Wires are curves drawn from `MagicPixel` segments. A drop only connects when `PortRules.CanConnect` says yes and it would not create a cycle, a self-connection or input-to-input; anything else does nothing. An input takes one wire (a new one replaces it); an output can feed many. Deleting a node deletes its wires.
+- Feeding the preview: a Compile button calls `PreviewSystem.Submit` with the editor's graph (it already tells a values-only change from a wiring change through `GraphSignature`). The button is highlighted when the signature differs from the last compiled one, so moving nodes never marks it dirty. An autosave toggle is left for later.
+- P4a has no search menu: a temporary "+ Node" list of the node table stands in until P4b. New ids are `n<number>`.
+- Shared helpers extracted in P4a1 (rule 7): `Common/UiSpace.cs` (visible UI size) and `Common/UiDraw.cs` (fill, line, text, fit, button); `PreviewPanel` forwards its private helpers to them.
+**Patches:**
+1. P4a1 [~]: `Common/UiSpace.cs`, `Common/UiDraw.cs`, `Editor/EditorControls.cs`, `EditorLayout.cs`, `EditorSystem.cs`, `EditorPanel.cs`; `/tshader editor`; window, pan, zoom, fit, nodes and existing wires drawn, select and drag nodes.
+2. P4a2 [ ]: ports, wire drag and snap, delete, "+ Node" list, Compile button and dirty indicator; `PreviewSystem.Submit` made public.
 **Test checklist:**
+- [ ] P4a1: `/tshader editor` opens the window (hides it again on a second call); `/tshader editor dissolve_noise` and `/tshader editor kitchen_sink` show every node with ports, labels, values and all wires, framed to fit.
+- [ ] P4a1: the window drags by its title, resizes from the bottom-right corner, never leaves the screen, and stays correct at UI scale 75%, 100%, 150% and the maximum (clicks land where the cursor is).
+- [ ] P4a1: nothing draws outside the canvas rectangle (clipping), and the player does not swing an item or scroll the hotbar while the cursor is over the window.
+- [ ] P4a1: `/tshader editor new` shows one Output node; the Fit button and F frame the graph; the title says the graph name.
 - [ ] Pan/zoom feels stable; nodes stay under the cursor while dragging.
 - [ ] A wire can only connect compatible ports; invalid drops do nothing.
 - [ ] Deleting a node removes its wires.
