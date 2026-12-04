@@ -35,7 +35,7 @@ namespace tShader.Editor
 		private Vector2 pan;
 		private float zoom = 1f;
 		private GraphModel shownGraph;
-		// every selected node (drawn last, moved and deleted together); selectedEdge stays a single wire
+		// every selected node (drawn last, moved and deleted together), and every selected wire (the box and Shift / Ctrl + click add to them)
 		private readonly HashSet<GraphNode> selection = new HashSet<GraphNode>();
 
 		private bool previousLeft;
@@ -62,10 +62,11 @@ namespace tShader.Editor
 		private Vector2 boxWorldStart;
 		private Vector2 boxWorldEnd;
 		private readonly HashSet<GraphNode> boxBase = new HashSet<GraphNode>();
+		private readonly HashSet<GraphEdge> edgeBase = new HashSet<GraphEdge>();
 
 		private readonly GraphEditing editing = new GraphEditing();
 		private readonly EditorMenus menus;
-		private GraphEdge selectedEdge;
+		private readonly HashSet<GraphEdge> selectedEdges = new HashSet<GraphEdge>();
 		private bool previousRight;
 		// what the open popup is for: the world point a picked node goes to (searchCentered: the middle of the canvas instead), the wire that opened the
 		// search menu (searchFromNode is its fixed end: port index and side; null when no wire is involved), and the node the node menu / rename box acts on
@@ -156,7 +157,7 @@ namespace tShader.Editor
 			if (graph != shownGraph) {
 				shownGraph = graph;
 				selection.Clear();
-				selectedEdge = null;
+				selectedEdges.Clear();
 				draggedNode = null;
 				boxPending = false;
 				boxActive = false;
@@ -165,8 +166,12 @@ namespace tShader.Editor
 				menus.Close();
 				FitView(graph, table, canvasSize);
 			}
+			// a wire that left the graph (its node was deleted, an input was rewired) is no longer selected
+			selectedEdges.RemoveWhere(edge => !graph.Edges.Contains(edge));
 
 			bool capture = panelRect.Contains(mouse.ToPoint()) || movingPanel || resizing || panning || draggedNode != null || boxPending || wiring;
+			// the preview panel below this window reads this rectangle to ignore a cursor that is over the editor
+			ModContent.GetInstance<UiOcclusion>().SetEditorRect(panelRect);
 			if (capture) {
 				Main.LocalPlayer.mouseInterface = true;
 				ModContent.GetInstance<UiOcclusion>().Mark();
@@ -278,14 +283,8 @@ namespace tShader.Editor
 				if (!typing && Main.keyState.IsKeyDown(c.FitKey) && !Main.oldKeyState.IsKeyDown(c.FitKey))
 					FitView(graph, table, canvasSize);
 				if (!typing && !wiring && !Main.drawingPlayerChat && (Pressed(c.DeleteKey) || Pressed(c.DeleteKeyAlt))) {
-					if (selection.Count > 0) {
+					if (selection.Count > 0 || selectedEdges.Count > 0)
 						DeleteSelection(editor, graph);
-					}
-					else if (selectedEdge != null) {
-						graph.Edges.Remove(selectedEdge);
-						selectedEdge = null;
-						editor.MarkChanged();
-					}
 				}
 			}
 
@@ -321,13 +320,14 @@ namespace tShader.Editor
 			if (click && overCanvas) {
 				if (hoverNode != null) {
 					selection.Clear();
-					selectedEdge = null;
+					selectedEdges.Clear();
 					StartWire(graph, table);
 				}
 				else {
 					GraphNode hit = HitNode(graph, table, world);
 					if (hit != null) {
-						selectedEdge = null;
+						if (!additive)
+							selectedEdges.Clear();
 						bool wasSelected = selection.Contains(hit);
 						if (additive && wasSelected)
 							selection.Remove(hit);
@@ -348,9 +348,12 @@ namespace tShader.Editor
 						boxWorldStart = world;
 						boxWorldEnd = world;
 						boxBase.Clear();
+						edgeBase.Clear();
 						if (additive) {
 							foreach (GraphNode node in selection)
 								boxBase.Add(node);
+							foreach (GraphEdge edge in selectedEdges)
+								edgeBase.Add(edge);
 						}
 					}
 				}
@@ -363,7 +366,7 @@ namespace tShader.Editor
 						selection.Clear();
 						selection.Add(rightHit);
 					}
-					selectedEdge = null;
+					selectedEdges.Clear();
 					menuNode = rightHit;
 					menus.OpenNode(mouse);
 				}
@@ -412,11 +415,15 @@ namespace tShader.Editor
 						SelectBox(graph, table);
 				}
 				else {
-					// released without moving: a plain click on empty canvas clears the selection and picks the wire under the cursor, if any
+					// released without moving: a plain click on empty canvas clears the selection and picks the wire under the cursor, if any; with Shift or Ctrl the wire is toggled
 					if (!boxActive) {
-						if (!boxAdditive)
+						if (!boxAdditive) {
 							selection.Clear();
-						selectedEdge = boxAdditive ? null : layout.HitEdge(graph, table, boxWorldStart, c.WireHitPixels / zoom);
+							selectedEdges.Clear();
+						}
+						GraphEdge clicked = layout.HitEdge(graph, table, boxWorldStart, c.WireHitPixels / zoom);
+						if (clicked != null && (!boxAdditive || !selectedEdges.Remove(clicked)))
+							selectedEdges.Add(clicked);
 					}
 					boxPending = false;
 					boxActive = false;
@@ -484,7 +491,7 @@ namespace tShader.Editor
 				dragOffsets[node] = world - new Vector2(node.X, node.Y);
 		}
 
-		// The box selects every node whose rectangle it touches; with Shift or Ctrl held at the press it adds to what was selected before.
+		// The box selects every node whose rectangle it touches and every wire whose curve it touches; with Shift or Ctrl held at the press it adds to what was selected before.
 		private void SelectBox(GraphModel graph, NodeTable table)
 		{
 			Vector2 min = Vector2.Min(boxWorldStart, boxWorldEnd);
@@ -499,7 +506,13 @@ namespace tShader.Editor
 				if (node.X <= max.X && node.X + nodeSize.X >= min.X && node.Y <= max.Y && node.Y + nodeSize.Y >= min.Y)
 					selection.Add(node);
 			}
-			selectedEdge = null;
+			selectedEdges.Clear();
+			foreach (GraphEdge edge in edgeBase) {
+				if (graph.Edges.Contains(edge))
+					selectedEdges.Add(edge);
+			}
+			foreach (GraphEdge edge in layout.EdgesInBox(graph, table, min, max))
+				selectedEdges.Add(edge);
 		}
 
 		// A translucent fill with a border, in canvas space.
@@ -542,7 +555,7 @@ namespace tShader.Editor
 			selection.Clear();
 			foreach (GraphNode node in made)
 				selection.Add(node);
-			selectedEdge = null;
+			selectedEdges.Clear();
 			editor.MarkChanged();
 			editor.SetMessage("Pasted " + made.Count + " node(s).", true);
 		}
@@ -736,7 +749,10 @@ namespace tShader.Editor
 		{
 			foreach (GraphNode node in selection.ToList())
 				editing.RemoveNode(graph, node);
+			foreach (GraphEdge edge in selectedEdges.ToList())
+				graph.Edges.Remove(edge);
 			selection.Clear();
+			selectedEdges.Clear();
 			draggedNode = null;
 			editor.MarkChanged();
 		}
@@ -768,7 +784,7 @@ namespace tShader.Editor
 			}
 			selection.Clear();
 			selection.Add(node);
-			selectedEdge = null;
+			selectedEdges.Clear();
 			editor.MarkChanged();
 		}
 
@@ -865,7 +881,7 @@ namespace tShader.Editor
 					skipped++;
 					continue;
 				}
-				bool isSelected = edge == selectedEdge;
+				bool isSelected = selectedEdges.Contains(edge);
 				DrawCurve(spriteBatch, start, end, isSelected ? Controls.SelectedBorder : Controls.PortColor(type), isSelected ? Controls.WireThickness * Controls.SelectedWireScale : Controls.WireThickness);
 			}
 			return skipped;

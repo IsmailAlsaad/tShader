@@ -13,8 +13,8 @@ Legend: `[ ]` not started, `[~]` applied untested, `[x]` tested done. One chat =
   - [~] P4b2 marquee select, right-click menus, copy/paste, wire-drop menu (split in two patches)
 	- [x] P4b2a selection set, marquee, group drag and delete, copy/paste (tested)
 	- [x] P4b2b text input helper, search menu, node context menu (rename, display Label), wire-drop menu (tested)
-	- [~] P4b2c keybinds and hover text blocked under the editor, search menu first-frame position (applied untested)
-	- [ ] P4b2d marquee selects wires, preview panel behind the editor stops taking mouse input
+	- [x] P4b2c keybinds and hover text blocked under the editor, search menu first-frame position (tested)
+	- [~] P4b2d marquee selects wires, preview panel behind the editor stops taking mouse input (applied untested)
   - [ ] P4b3 undo/redo
   - [ ] P4b4 value fields, color picker, texture load file, save/load
 - [ ] P5 Export and polish
@@ -226,12 +226,16 @@ fxc source: `fxc.exe` is Microsoft's binary (the copy in the Luminance repo is t
 - The search menu bug: the popup rectangle was only computed in `HandleInput`, which runs before the right-click opens the menu, so the open frame drew the previous rectangle. `Draw` now lays the popup out itself.
 - Editor only in P4b2c. The preview panel joins `UiOcclusion` in P4b2d together with the occlusion fix (the editor draws above the preview and the preview ignores a cursor that is over the editor).
 - P4b2d plan: the single `selectedEdge` becomes a set so the box can select wires (a wire is selected when the box touches it); Delete removes selected wires; copy keeps only wires whose both ends are copied (already so).
+**Design details (decided in P4b2d):**
+- Wires: `EditorPanel.selectedEdge` is now the set `selectedEdges`. The box selects every node whose rectangle it touches and every wire whose curve crosses or lies in it (`EditorLayout.EdgesInBox`: each segment of the same polyline that drawing and click-testing use, clipped against the box with Liang-Barsky). Shift or Ctrl at the press adds to the nodes and wires already selected (`edgeBase` next to `boxBase`). A plain click on a wire selects only it as before; Shift or Ctrl + click on a wire toggles it; a plain click on a node or a port clears the wires, Shift or Ctrl + click on a node keeps them. Delete, Backspace and the node menu's Delete remove the selected nodes and wires in one `MarkChanged`. Copy ignores selected wires (only wires between copied nodes travel, as before). Selected wires that left the graph are dropped every frame.
+- Preview behind the editor: the editor calls `UiOcclusion.SetEditorRect(panelRect)` on every draw; `PreviewPanel` asks `EditorCovers(uiMouse)`. While the cursor is over the editor the preview gets no click and a far-away cursor (no hover highlight, no `mouseInterface`), except for a title drag or slider drag that already started. The preview also calls `UiOcclusion.Mark()` while it holds the mouse, so keybinds and vanilla hover text are off over it as well.
+- Layer order: both layers are still inserted before `Vanilla: Mouse Text`, but whichever system runs second now places itself relative to the other (the editor right after `tShader: Preview`, the preview right before `tShader: Editor`), so the editor is above the preview whatever the mod system order is. The occlusion rule assumes exactly that.
 **Patches:**
 1. P4b1 [~]: `Core/Codegen/GraphCost.cs` (new), `Editor/EditorControls.cs` (keys, sizes, budget colors), `EditorSystem.cs` (`GetCost`), `EditorPanel.cs` (title buttons, full screen, bottom-right buttons, Ctrl+S, status bar, titles at low zoom).
 2. P4b2a [x]: `Editor/EditorClipboard.cs` (new), `GraphEditing.cs` (`Copy`, `Paste`), `EditorSystem.cs` (`Clipboard`, `SetMessage`), `EditorControls.cs` (modifier and copy/paste keys, marquee distance, paste offset, marquee colors), `EditorPanel.cs` (selection set, marquee, group drag and delete, Ctrl+C / Ctrl+V).
 3. P4b2b [x]: `Common/UiTextInput.cs` and `Editor/EditorMenus.cs` (new), `GraphModel.cs` (`GraphNode.Label`), `GraphEditing.cs` (`Rename`, `HasPropertyName`, label in copy/paste), `EditorClipboard.cs`, `EditorControls.cs` (popup sizes and colors; the temporary list's `MenuColumnWidth` is gone), `EditorSystem.cs` (`TextCaptured`, chat guard), `EditorPanel.cs` (popups wired in, right-click, wire-drop, `DeleteSelection`; the temporary + Node list is gone).
-4. P4b2c [~]: `Common/UiOcclusion.cs` (new), `EditorSystem.cs` (`PostUpdateInput` keeps only the chat guard, `MouseCaptured` removed), `EditorControls.cs` (`BlockedMouseBindings` removed), `EditorPanel.cs` (marks `UiOcclusion`), `EditorMenus.cs` (layout in `Draw`).
-5. P4b2d [ ]: planned, see the playtest notes.
+4. P4b2c [x]: `Common/UiOcclusion.cs` (new), `EditorSystem.cs` (`PostUpdateInput` keeps only the chat guard, `MouseCaptured` removed), `EditorControls.cs` (`BlockedMouseBindings` removed), `EditorPanel.cs` (marks `UiOcclusion`), `EditorMenus.cs` (layout in `Draw`).
+5. P4b2d [~]: `Common/UiOcclusion.cs` (`SetEditorRect`, `EditorCovers`), `Editor/EditorLayout.cs` (`EdgesInBox`), `Editor/EditorPanel.cs` (`selectedEdges` set, box selects wires, wire toggle, Delete removes wires, publishes its rectangle), `Editor/EditorSystem.cs` and `Preview/PreviewSystem.cs` (layer order), `Preview/PreviewPanel.cs` (ignores the cursor under the editor, marks `UiOcclusion`).
 **Test checklist:**
 - [ ] P4b1: zooming all the way out never shows empty node boxes where text used to be (titles still readable, or the zoom stops early).
 - [ ] P4b1: the full-screen button sits next to the X, fills the screen, and a second press restores the previous window rectangle; the Fit button is gone and F still frames the graph.
@@ -245,10 +249,15 @@ fxc source: `fxc.exe` is Microsoft's binary (the copy in the Luminance repo is t
 - [x] P4b2b: typing in the search field or rename box does not trigger game hotkeys, Ctrl+S, F or Delete in the editor (Backspace in the field deletes a letter, never a selected node; Ctrl+V pastes text, not nodes).
 - [x] P4b2b: Enter in the search field or rename box does not open the chat box, and Escape closes the popup without opening the game's settings window.
 - [x] P4b2b: a renamed node (Label) keeps its title through Ctrl+C / Ctrl+V; a graph with no Label saves JSON identical to before (`/tshader graph check` still passes on every file in docs\TestGraphs).
-- [ ] P4b2c: with the cursor over the editor window, R (mount), Ctrl+C (the C bind), hotbar numbers, jump, inventory and every other keybind do nothing; moving the cursor off the window makes them work again at once.
-- [ ] P4b2c: over the editor, no inventory item tooltip, no tile or NPC hover text or icon at the cursor, even with an inventory slot or an NPC behind the window; off the window they show as usual.
-- [ ] P4b2c: right-click on empty canvas opens the search menu at the cursor on its very first frame (no flash at the old place); same for right-click on a node and for Rename.
-- [ ] P4b2c: Ctrl+S, Ctrl+C, Ctrl+V, F, Delete, Escape and the popups still work (they read the keyboard directly); the middle-click grapple fix still holds.
+- [x] P4b2c: with the cursor over the editor window, R (mount), Ctrl+C (the C bind), hotbar numbers, jump, inventory and every other keybind do nothing; moving the cursor off the window makes them work again at once.
+- [x] P4b2c: over the editor, no inventory item tooltip, no tile or NPC hover text or icon at the cursor, even with an inventory slot or an NPC behind the window; off the window they show as usual.
+- [x] P4b2c: right-click on empty canvas opens the search menu at the cursor on its very first frame (no flash at the old place); same for right-click on a node and for Rename.
+- [x] P4b2c: Ctrl+S, Ctrl+C, Ctrl+V, F, Delete, Escape and the popups still work (they read the keyboard directly); the middle-click grapple fix still holds.
+- [ ] P4b2d: a left-drag box selects the wires it touches (even a wire it only crosses) together with the touched nodes; a box over only a wire selects just that wire; dragging again replaces the selection; Shift or Ctrl at the press adds to the nodes and wires already selected.
+- [ ] P4b2d: a plain click on a wire still selects only that wire; Shift or Ctrl + click on a wire toggles it; a plain click on a node clears the wires, Shift or Ctrl + click on a node keeps them.
+- [ ] P4b2d: Delete and Backspace remove every selected wire and node in one go (the status cost readout updates, Compile still works); selected wires whose node was deleted just disappear from the selection; Ctrl+C / Ctrl+V with wires selected still copies only nodes and the wires between them.
+- [ ] P4b2d: with the preview panel sitting behind the editor, its buttons (Blend, Back, texture slots, x), title drag and sliders do nothing and show no hover highlight while the cursor is over the editor; off the editor they work again at once; a slider or title drag that started on the preview keeps going when the cursor crosses the editor.
+- [ ] P4b2d: over the preview panel (editor closed or elsewhere) game keybinds and vanilla hover text are off, like over the editor; the editor is drawn above the preview whichever you open first.
 - [ ] P4b2: everything above works in full screen and at UI scale 75%, 100%, 150%, maximum; the middle-click grapple fix still holds.
 - [ ] P4b3: Ctrl+Z / Ctrl+Y undo and redo add, delete, connect, rename, paste and a whole node drag as one step each; a new action after an undo drops the redo history.
 - [ ] P4b4: a saved graph reloads identically.

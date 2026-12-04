@@ -17,6 +17,9 @@ namespace tShader.Common
 	{
 		private uint markedAt;
 		private bool marked;
+		private Rectangle editorRect;
+		private uint editorRectAt;
+		private bool editorRectSet;
 
 		public void Mark()
 		{
@@ -25,6 +28,20 @@ namespace tShader.Common
 		}
 
 		public bool Captured => marked && Main.GameUpdateCount - markedAt <= 1;
+
+		// The editor reports its window rectangle (UI space) on every draw. Another window that sits below the editor asks EditorCovers, so it can ignore
+		// a cursor that is over the editor. Like Captured, the answer is valid for the frame of the report and the next one, so a hidden editor covers nothing.
+		public void SetEditorRect(Rectangle rect)
+		{
+			editorRect = rect;
+			editorRectAt = Main.GameUpdateCount;
+			editorRectSet = true;
+		}
+
+		public bool EditorCovers(Vector2 uiPoint)
+		{
+			return editorRectSet && Main.GameUpdateCount - editorRectAt <= 1 && editorRect.Contains(uiPoint.ToPoint());
+		}
 
 		// Runs after the input is read and before the player uses it: every trigger (keyboard and mouse bindings, held, just pressed, just released) is off.
 		public override void PostUpdateInput()

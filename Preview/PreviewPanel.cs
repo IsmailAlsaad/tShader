@@ -58,7 +58,14 @@ namespace tShader.Preview
 			float uiHeight = uiSize.Y;
 			float fit = MathHelper.Clamp(Math.Min((uiWidth - 8f) / width, (uiHeight - 8f) / height), 0.4f, 1f);
 			Matrix panelMatrix = Matrix.CreateScale(fit, fit, 1f) * Main.UIScaleMatrix;
-			Vector2 mouse = new Vector2(Main.mouseX, Main.mouseY) / fit;
+			// The editor draws above this panel. While the cursor is over the editor this panel sees no cursor and no click (a title drag or slider drag that
+			// already started goes on). The panel's own hit tests use panel space, the editor's rectangle is in UI space.
+			UiOcclusion occlusion = ModContent.GetInstance<UiOcclusion>();
+			Vector2 uiMouse = new Vector2(Main.mouseX, Main.mouseY);
+			bool blocked = !dragging && activeSlider == null && occlusion.EditorCovers(uiMouse);
+			if (blocked)
+				click = false;
+			Vector2 mouse = blocked ? new Vector2(-10000f, -10000f) : uiMouse / fit;
 			spriteBatch.End();
 			spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, Main.DefaultSamplerState, DepthStencilState.None, Main.Rasterizer, null, panelMatrix);
 			float maxX = Math.Max(0f, uiWidth / fit - width);
@@ -68,8 +75,10 @@ namespace tShader.Preview
 			int x = (int)position.X;
 			int y = (int)position.Y;
 			Rectangle panelRect = new Rectangle(x, y, width, height);
-			if (panelRect.Contains(mouse.ToPoint()) || dragging || activeSlider != null)
+			if (panelRect.Contains(mouse.ToPoint()) || dragging || activeSlider != null) {
 				Main.LocalPlayer.mouseInterface = true;
+				occlusion.Mark();
+			}
 
 			// frame and title bar
 			Fill(spriteBatch, panelRect, new Color(20, 24, 36) * 0.95f);

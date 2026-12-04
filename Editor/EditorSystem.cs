@@ -167,6 +167,10 @@ namespace tShader.Editor
 			int index = layers.FindIndex(layer => layer.Name == "Vanilla: Mouse Text");
 			if (index < 0)
 				return;
+			// the editor always draws above the preview panel, whichever of the two systems adds its layer first (the preview ignores a cursor that is over the editor)
+			int previewIndex = layers.FindIndex(layer => layer.Name == "tShader: Preview");
+			if (previewIndex >= 0)
+				index = previewIndex + 1;
 			layers.Insert(index, new LegacyGameInterfaceLayer("tShader: Editor", delegate {
 				panel.Draw(this, Main.spriteBatch);
 				return true;

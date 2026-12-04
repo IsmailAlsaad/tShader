@@ -162,6 +162,54 @@ namespace tShader.Editor
 			return hit;
 		}
 
+		// Every wire the box (min to max, canvas units) touches: one of the wire's curve segments crosses the box or lies inside it. Unknown nodes or ports are skipped.
+		public List<GraphEdge> EdgesInBox(GraphModel graph, NodeTable table, Vector2 min, Vector2 max)
+		{
+			Dictionary<string, GraphNode> byId = NodesById(graph);
+			List<GraphEdge> hits = new List<GraphEdge>();
+			foreach (GraphEdge edge in graph.Edges) {
+				if (!EdgeEnds(byId, table, edge, out Vector2 start, out Vector2 end, out PortType type))
+					continue;
+				Vector2[] points = WirePoints(start, end);
+				for (int i = 1; i < points.Length; i++) {
+					if (SegmentTouchesBox(points[i - 1], points[i], min, max)) {
+						hits.Add(edge);
+						break;
+					}
+				}
+			}
+			return hits;
+		}
+
+		// Liang-Barsky: clips the segment against the four sides of the box; it touches the box when something of it is left.
+		private bool SegmentTouchesBox(Vector2 a, Vector2 b, Vector2 min, Vector2 max)
+		{
+			Vector2 d = b - a;
+			float t0 = 0f;
+			float t1 = 1f;
+			return ClipSide(-d.X, a.X - min.X, ref t0, ref t1) && ClipSide(d.X, max.X - a.X, ref t0, ref t1) && ClipSide(-d.Y, a.Y - min.Y, ref t0, ref t1) && ClipSide(d.Y, max.Y - a.Y, ref t0, ref t1);
+		}
+
+		private bool ClipSide(float p, float q, ref float t0, ref float t1)
+		{
+			if (Math.Abs(p) < 0.000001f)
+				return q >= 0f;
+			float r = q / p;
+			if (p < 0f) {
+				if (r > t1)
+					return false;
+				if (r > t0)
+					t0 = r;
+			}
+			else {
+				if (r < t0)
+					return false;
+				if (r < t1)
+					t1 = r;
+			}
+			return true;
+		}
+
 		private float DistanceToSegment(Vector2 p, Vector2 a, Vector2 b)
 		{
 			Vector2 ab = b - a;
