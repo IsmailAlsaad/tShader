@@ -30,6 +30,8 @@ namespace tShader.Editor
 		public bool TextCaptured { get; set; }
 		// Internal clipboard for Ctrl + C / Ctrl + V. It survives switching graphs, not the game.
 		public EditorClipboard Clipboard { get; set; }
+		// Undo/redo snapshots of the graph being edited; reset whenever another graph is opened or created.
+		public EditorHistory History { get; } = new EditorHistory();
 
 		private int version;
 		private int signatureVersion = -1;
@@ -37,6 +39,8 @@ namespace tShader.Editor
 		private string compiledSignature;
 		private int costVersion = -1;
 		private GraphCostResult cost;
+		// something that may have changed the graph happened since the last recorded step (set by MarkChanged and NoteMoved, cleared by CommitHistory)
+		private bool historyPending;
 
 		public void Show()
 		{
@@ -74,6 +78,7 @@ namespace tShader.Editor
 			Graph = loaded.Graph;
 			SourceName = Path.GetFileNameWithoutExtension(loaded.FullPath);
 			ResetCompileState();
+			ResetHistory();
 			Show();
 			return "Editor: opened " + Graph.Name + " (" + Graph.Nodes.Count + " node(s), " + Graph.Edges.Count + " wire(s)). Changes are not saved yet (save arrives in P4b).";
 		}
@@ -90,6 +95,62 @@ namespace tShader.Editor
 		public void MarkChanged()
 		{
 			version++;
+			historyPending = true;
+		}
+
+		// A node drag ended: positions changed, which MarkChanged does not cover. Costs nothing when nothing actually moved (CommitHistory compares the snapshots).
+		public void NoteMoved()
+		{
+			historyPending = true;
+		}
+
+		// Records one undo step if the graph changed since the last one. The panel calls it every frame in which no drag, wire or box is in progress,
+		// so a whole drag is one step and a wire that is put back records nothing.
+		public void CommitHistory()
+		{
+			if (!historyPending || Graph == null)
+				return;
+			historyPending = false;
+			History.Commit(Graph, panel.Controls.HistoryLimit);
+		}
+
+		public void Undo()
+		{
+			StepHistory(false);
+		}
+
+		public void Redo()
+		{
+			StepHistory(true);
+		}
+
+		// The graph object stays the same (its lists are refilled) so the panel keeps its view; the panel re-selects nodes by id afterwards.
+		private void StepHistory(bool redo)
+		{
+			if (Graph == null)
+				return;
+			CommitHistory();
+			GraphModel restored;
+			bool done = redo ? History.TryRedo(out restored) : History.TryUndo(out restored);
+			if (!done) {
+				SetMessage(redo ? "Nothing to redo." : "Nothing to undo.", false);
+				return;
+			}
+			Graph.Name = restored.Name;
+			Graph.Profile = restored.Profile;
+			Graph.Nodes.Clear();
+			Graph.Nodes.AddRange(restored.Nodes);
+			Graph.Edges.Clear();
+			Graph.Edges.AddRange(restored.Edges);
+			version++;
+			historyPending = false;
+			SetMessage((redo ? "Redo" : "Undo") + " done (" + (redo ? History.RedoCount : History.UndoCount) + " step(s) left).", true);
+		}
+
+		private void ResetHistory()
+		{
+			historyPending = false;
+			History.Reset(Graph);
 		}
 
 		// A line for the status bar from the editor itself (copy, paste, refused actions), shown like a Compile message.
@@ -160,6 +221,7 @@ namespace tShader.Editor
 			SourceName = "Untitled";
 			ResetCompileState();
 			Graph.Nodes.Add(new GraphNode { Id = "n1", Type = "Output", X = 200f, Y = 0f });
+			ResetHistory();
 		}
 
 		public override void ModifyInterfaceLayers(List<GameInterfaceLayer> layers)

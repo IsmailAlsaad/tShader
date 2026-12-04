@@ -258,6 +258,14 @@ namespace tShader.Editor
 			bool typing = menus.TextActive;
 			if (ctrlDown && !typing && Pressed(c.CompileKey) && panelRect.Contains(mouse.ToPoint()) && !Main.drawingPlayerChat)
 				editor.Compile();
+			// Ctrl + Z undoes; Ctrl + Y or Ctrl + Shift + Z redoes. Off while a drag, a wire or a box is in progress, so a step is never taken mid-gesture.
+			if (ctrlDown && !typing && !wiring && draggedNode == null && !boxPending && !Main.drawingPlayerChat && panelRect.Contains(mouse.ToPoint())) {
+				bool shiftDown = Main.keyState.IsKeyDown(c.AddModifierKey) || Main.keyState.IsKeyDown(c.AddModifierKeyAlt);
+				if (Pressed(c.RedoKey) || (shiftDown && Pressed(c.UndoKey)))
+					RunHistory(editor, graph, true);
+				else if (Pressed(c.UndoKey))
+					RunHistory(editor, graph, false);
+			}
 			// Ctrl + C / Ctrl + V work while the cursor is over the window; paste drops the group's top-left at the cursor when it is over the canvas
 			if (ctrlDown && !typing && table != null && !wiring && !Main.drawingPlayerChat && panelRect.Contains(mouse.ToPoint())) {
 				if (Pressed(c.CopyKey))
@@ -404,6 +412,7 @@ namespace tShader.Editor
 					draggedNode = null;
 					collapseTo = null;
 					dragOffsets.Clear();
+					editor.NoteMoved();
 				}
 			}
 			if (boxPending) {
@@ -429,6 +438,10 @@ namespace tShader.Editor
 					boxActive = false;
 				}
 			}
+
+			// one undo step per finished user action: nothing is recorded while a node, a wire or a box is still being dragged
+			if (draggedNode == null && !wiring && !boxPending)
+				editor.CommitHistory();
 
 			// the canvas: clipped to its rectangle, drawn through the zoom/pan matrix on top of the UI-scale matrix
 			GraphicsDevice device = Main.instance.GraphicsDevice;
@@ -558,6 +571,23 @@ namespace tShader.Editor
 			selectedEdges.Clear();
 			editor.MarkChanged();
 			editor.SetMessage("Pasted " + made.Count + " node(s).", true);
+		}
+
+		// Undo or redo one step. Selected nodes are kept by id (the nodes themselves are new objects after a restore); selected wires are dropped.
+		private void RunHistory(EditorSystem editor, GraphModel graph, bool redo)
+		{
+			menus.Close();
+			List<string> keep = selection.Select(node => node.Id).ToList();
+			if (redo)
+				editor.Redo();
+			else
+				editor.Undo();
+			selection.Clear();
+			selectedEdges.Clear();
+			foreach (GraphNode node in graph.Nodes) {
+				if (keep.Contains(node.Id))
+					selection.Add(node);
+			}
 		}
 
 		private bool Pressed(Keys key)

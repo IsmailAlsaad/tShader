@@ -26,6 +26,11 @@ namespace tShader.Editor
 		public Keys AddModifierKeyAlt => Keys.RightShift;
 		public Keys CopyKey => Keys.C;
 		public Keys PasteKey => Keys.V;
+		// Ctrl + Z undoes, Ctrl + Y or Ctrl + Shift + Z (Shift is AddModifierKey) redoes.
+		public Keys UndoKey => Keys.Z;
+		public Keys RedoKey => Keys.Y;
+		// How many undo steps are kept; the oldest is dropped first.
+		public int HistoryLimit => 100;
 
 		// zoom
 		public float ZoomStart => 1f;
