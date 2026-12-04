@@ -7,8 +7,12 @@ Legend: `[ ]` not started, `[~]` applied untested, `[x]` tested done. One chat =
 - [x] P1 Compile loop (P1a, P1b, P1c tested)
 - [x] P2 Codegen (graph JSON to HLSL, 15 nodes): P2a to P2d tested
 - [x] P3 Preview (quad panel, parameter-only value edits): P3a to P3c tested in game (P3c = UI-scale mouse fix)
-- [~] P4a Editor UI: canvas, nodes, wires (P4a1 canvas and nodes applied untested; P4a2 wires, delete, add node, compile and the middle-click fix applied untested)
-- [ ] P4b Editor UI: search menu, pickers, save/load
+- [x] P4a Editor UI: canvas, nodes, wires (P4a1 canvas and nodes, P4a2 wires, delete, add node, compile and the middle-click fix: all tested)
+- [ ] P4b Editor UI: usability pass, menus, undo/redo, pickers, save/load (planned as four steps, see the P4b section)
+  - [ ] P4b1 window layout, full screen, Ctrl+S, cost/budget readout, text at low zoom
+  - [ ] P4b2 marquee select, right-click menus, copy/paste, wire-drop menu
+  - [ ] P4b3 undo/redo
+  - [ ] P4b4 value fields, color picker, texture load file, save/load
 - [ ] P5 Export and polish
 
 ## Decisions
@@ -151,31 +155,56 @@ fxc source: `fxc.exe` is Microsoft's binary (the copy in the Luminance repo is t
 - P4a has no search menu: a temporary "+ Node" list of the node table stands in until P4b. New ids are `n<number>`.
 - Shared helpers extracted in P4a1 (rule 7): `Common/UiSpace.cs` (visible UI size) and `Common/UiDraw.cs` (fill, line, text, fit, button); `PreviewPanel` forwards its private helpers to them.
 **Patches:**
-1. P4a1 [~]: `Common/UiSpace.cs`, `Common/UiDraw.cs`, `Editor/EditorControls.cs`, `EditorLayout.cs`, `EditorSystem.cs`, `EditorPanel.cs`; `/tshader editor`; window, pan, zoom, fit, nodes and existing wires drawn, select and drag nodes.
-2. P4a2 [~]: ports, wire drag and snap, delete, "+ Node" list, Compile button and dirty indicator; `PreviewSystem.Submit` made public. New: `Editor/GraphEditing.cs` (connect, delete, add; cycle and width rules), wire geometry and hit tests in `EditorLayout`.
+1. P4a1 [x]: `Common/UiSpace.cs`, `Common/UiDraw.cs`, `Editor/EditorControls.cs`, `EditorLayout.cs`, `EditorSystem.cs`, `EditorPanel.cs`; `/tshader editor`; window, pan, zoom, fit, nodes and existing wires drawn, select and drag nodes.
+2. P4a2 [x]: ports, wire drag and snap, delete, "+ Node" list, Compile button and dirty indicator; `PreviewSystem.Submit` made public. New: `Editor/GraphEditing.cs` (connect, delete, add; cycle and width rules), wire geometry and hit tests in `EditorLayout`.
 3. P4a2 also fixes a P4a1 bug: the Grapple hook (bound to middle mouse) fired when middle-clicking in the window, because `mouseInterface` only blocks left and right. `EditorSystem.PostUpdateInput` now switches off every trigger bound to a mouse binding listed in `EditorControls.BlockedMouseBindings` ("Mouse3") while the cursor is over the window (the panel reports that each draw, so it is one frame behind). The preview panel has the same hole and is not changed here.
 **Test checklist:**
-- [ ] P4a1: `/tshader editor` opens the window (hides it again on a second call); `/tshader editor dissolve_noise` and `/tshader editor kitchen_sink` show every node with ports, labels, values and all wires, framed to fit.
-- [ ] P4a1: the window drags by its title, resizes from the bottom-right corner, never leaves the screen, and stays correct at UI scale 75%, 100%, 150% and the maximum (clicks land where the cursor is).
-- [ ] P4a1: nothing draws outside the canvas rectangle (clipping), and the player does not swing an item or scroll the hotbar while the cursor is over the window.
-- [ ] P4a1: `/tshader editor new` shows one Output node; the Fit button and F frame the graph; the title says the graph name.
-- [ ] Pan/zoom feels stable; nodes stay under the cursor while dragging.
-- [ ] P4a2: middle-clicking and middle-dragging inside the window no longer throws the hook (or triggers anything else bound to middle mouse); outside the window the hook works as before.
-- [ ] P4a2: dragging from an output port (or a free input) shows a wire that snaps to the closest port of the other kind (green ring when allowed, red wire and ring when not); releasing on a green ring connects; releasing anywhere else does nothing.
-- [ ] P4a2: dragging from a connected input picks the wire up; dropping it on another valid input moves it, on empty canvas deletes it, on an invalid port or a node puts it back.
-- [ ] P4a2: connecting onto an occupied input replaces the old wire; one output can feed several inputs; a wire that would close a loop (or connect a node to itself) is refused.
-- [ ] P4a2: click a wire to select it (thicker, gold), Delete or Backspace removes it; same for a node, and deleting a node removes its wires.
-- [ ] P4a2: "+ Node" lists the 15 node types; picking one drops a selected node in the middle of the canvas (never exactly on top of another); two Float nodes get different names (Value, Value2).
-- [ ] P4a2: build a graph from `/tshader editor new` with the mouse (UV, TextureSample, Output), press Compile: the preview opens, the status line says "Preview ...", and the button stops being orange; moving a node does not turn it orange, adding or rewiring does.
-- [ ] A wire can only connect compatible ports; invalid drops do nothing.
-- [ ] Deleting a node removes its wires.
+- [x] P4a1: `/tshader editor` opens the window (hides it again on a second call); `/tshader editor dissolve_noise` and `/tshader editor kitchen_sink` show every node with ports, labels, values and all wires, framed to fit.
+- [x] P4a1: the window drags by its title, resizes from the bottom-right corner, never leaves the screen, and stays correct at UI scale 75%, 100%, 150% and the maximum (clicks land where the cursor is).
+- [x] P4a1: nothing draws outside the canvas rectangle (clipping), and the player does not swing an item or scroll the hotbar while the cursor is over the window.
+- [x] P4a1: `/tshader editor new` shows one Output node; the Fit button and F frame the graph; the title says the graph name.
+- [x] Pan/zoom feels stable; nodes stay under the cursor while dragging.
+- [x] P4a2: middle-clicking and middle-dragging inside the window no longer throws the hook (or triggers anything else bound to middle mouse); outside the window the hook works as before.
+- [x] P4a2: dragging from an output port (or a free input) shows a wire that snaps to the closest port of the other kind (green ring when allowed, red wire and ring when not); releasing on a green ring connects; releasing anywhere else does nothing.
+- [x] P4a2: dragging from a connected input picks the wire up; dropping it on another valid input moves it, on empty canvas deletes it, on an invalid port or a node puts it back.
+- [x] P4a2: connecting onto an occupied input replaces the old wire; one output can feed several inputs; a wire that would close a loop (or connect a node to itself) is refused.
+- [x] P4a2: click a wire to select it (thicker, gold), Delete or Backspace removes it; same for a node, and deleting a node removes its wires.
+- [x] P4a2: "+ Node" lists the 15 node types; picking one drops a selected node in the middle of the canvas (never exactly on top of another); two Float nodes get different names (Value, Value2).
+- [x] P4a2: build a graph from `/tshader editor new` with the mouse (UV, TextureSample, Output), press Compile: the preview opens, the status line says "Preview ...", and the button stops being orange; moving a node does not turn it orange, adding or rewiring does.
+- [x] A wire can only connect compatible ports; invalid drops do nothing.
+- [x] Deleting a node removes its wires.
 
-## P4b Editor UI: menus, pickers, save/load
+## P4b Editor UI: usability pass, menus, undo/redo, pickers, save/load
 **Goal:** a usable editor.
-**Design:** node search menu (right-click), value fields, color picker, texture picker (file path), save/load graph JSON.
+**Requirements from the P4a test chat (Ismail's notes, recorded before planning; the exact design of each is decided in the chat that builds it):**
+1. Text disappears when zooming out too far. Found in the code: node text hides below `TextHideZoom` (0.35) while zoom goes down to `ZoomMin` (0.25), so the last stretch of zoom-out shows blank boxes. To decide: keep node titles visible at every zoom and hide only port labels and values, or stop zooming out before text hides.
+2. Window buttons: a full-screen toggle in the title bar at the top right, next to the X, replacing the Fit button (toggles between full screen and the previous window rectangle). The `F` key keeps framing the graph. The + Node and Compile buttons move to the bottom right of the canvas. Ctrl+S is a shortcut for Compile.
+3. Left-click drag on empty canvas draws a selection box that selects every node it touches. (Panning stays on middle mouse / Alt + left drag.)
+4. Right-click on empty canvas opens the node search menu (the node names with a search field), and the picked node is dropped at the click position. The temporary "+ Node" list is replaced by this menu (the bottom-right + Node button opens the same menu).
+5. Right-click on a node opens its context menu: rename (a node's display name, which for Float and Color nodes is the property name), delete, copy, paste. Ctrl+C and Ctrl+V do the same for every left-click selected node (a multi-selection copies its internal wires too).
+6. Ctrl+Z undo and Ctrl+Y redo.
+7. Dragging a wire out of a port and releasing on empty canvas no longer cancels: it opens the same search menu, and the new node is created at the drop point with the wire connected to the first valid port of the other kind (the first input that `PortRules.CanConnect` accepts when dragging from an output; the first output when dragging from an input). Escape in the menu cancels and leaves no node and no wire.
+8. The status bar's node count, wire count, "selected nX" and zoom percentage are dropped (they tell the player nothing useful). Replace them with the current shader cost / max budget. Compile messages stay on the status line.
+9. Texture Sample "load file": today a texture file can only be loaded with the command `/tshader preview tex <slot> <png path>` (P3a) or by cycling the built-ins with the slot button on the preview panel; the editor has no file control. P4b4 adds one to the Texture Sample node. Whether tModLoader offers a native file dialog is unverified: check the API source in that chat; the fallback is a text field for the path.
+10. Question answered in the P4a test chat: how the max budget is calculated. The estimate is `InstructionEstimate`: the per-node costs from the node table added up, plus 1 for the template's return multiply. The maxima are fixed numbers from Shader Model limits, chosen by the graph's `profile`: ps_2_0 = 64 arithmetic and 32 texture instructions, ps_3_0 = 512 instruction slots (the guaranteed minimum, not the real hardware limit, which can be higher). Both the costs and the maxima are approximate: P2d found fxc accepted an estimate of 73 arithmetic for ps_2_0, and nothing here has been checked against how tModLoader's renderer enforces limits. The readout is therefore advisory and labeled approximate. Open: measure real counts by compiling the pixel shader alone (`fxc /T ps_2_0 /E PixelShaderFunction file.fx /Fc out.lst`, see the P2 findings).
+**Design (proposed split, confirm when each step starts; one chat = one step):**
+- P4b1: items 1, 2 and 8: title bar full-screen toggle (Fit button removed), bottom-right + Node and Compile buttons, Ctrl+S, text visibility at low zoom, status bar replaced by `cost / max` for the graph's profile. The readout is computed from the same `InstructionEstimate` the generator uses (extract a small shared "estimate a graph" call into `Core/Codegen` rather than duplicating the sum; it must run on the editor's current graph without writing files), shown for ps_2_0 as arithmetic/64 and texture/32 and for ps_3_0 as slots/512, turning orange near the limit and red over it. Recomputed only when the graph signature changes.
+- P4b2: items 3, 4, 5 and 7: marquee selection (the single `selected` node becomes a set), the search menu, the node context menu, copy/paste with a small internal clipboard (new ids, offset position, wires between copied nodes kept), the wire-drop menu with auto-connect. Reuses `GraphEditing` for every add, connect and delete.
+- P4b3: item 6: undo/redo as a history of whole-graph snapshots (the graph is small; this is simpler and safer than command objects), pushed once per user action (a drag is one action, not one per frame). Ctrl+Z / Ctrl+Y and Ctrl+Shift+Z. History is cleared when another graph is loaded.
+- P4b4: item 9 plus value fields (edit Float values, node names and Texture Sample slot in the node), a color picker, a texture load control, and save/load of the graph JSON (writes `docs\TestGraphs`-style files through the existing `GraphJson`; the target folder to be decided then).
+- Every key, size and color stays an expression-bodied property of `EditorControls` (hot-reload rule).
 **Test checklist:**
-- [ ] A saved graph reloads identically.
-- [ ] Texture picker survives a missing file (placeholder, warning).
+- [ ] P4b1: zooming all the way out never shows empty node boxes where text used to be (titles still readable, or the zoom stops early).
+- [ ] P4b1: the full-screen button sits next to the X, fills the screen, and a second press restores the previous window rectangle; the Fit button is gone and F still frames the graph.
+- [ ] P4b1: + Node and Compile are bottom right; Ctrl+S compiles exactly like the Compile button (and does nothing in the game's own save sense).
+- [ ] P4b1: the status bar shows only the cost / max readout (for example `38 / 64 arithmetic, 1 / 32 texture` on ps_2_0); it changes when a node is added or deleted, not when a node is moved; over-budget turns it red and a compile still works.
+- [ ] P4b2: left-drag on empty canvas selects the touched nodes; Delete removes them all; dragging one selected node moves the whole selection.
+- [ ] P4b2: right-click on empty canvas opens the search menu, typing filters, Enter or click adds the node under the cursor, Escape closes it.
+- [ ] P4b2: right-click on a node: rename, delete, copy, paste work; Ctrl+C / Ctrl+V on a multi-selection pastes the nodes with their internal wires and fresh ids.
+- [ ] P4b2: dropping a wire on empty canvas opens the menu; picking a node connects the wire to its first valid port; Escape leaves the graph unchanged; picking a node with no valid port adds the node and says so on the status line.
+- [ ] P4b3: Ctrl+Z / Ctrl+Y undo and redo add, delete, connect, rename, paste and a whole node drag as one step each; a new action after an undo drops the redo history.
+- [ ] P4b4: a saved graph reloads identically.
+- [ ] P4b4: Texture Sample can load a file from the editor; the picker survives a missing file (placeholder, warning).
 
 ## P5 Export and polish
 **Goal:** ship a shader into another mod.
@@ -185,12 +214,15 @@ fxc source: `fxc.exe` is Microsoft's binary (the copy in the Luminance repo is t
 - [ ] Removing tShader leaves the target mod fully working.
 
 ## Expansion backlog
-1. Undo/redo, copy/paste, multi-select, comments and groups.
+1. Comments and groups. (Undo/redo, copy/paste and multi-select moved into P4b.)
 2. Per-node preview thumbnails.
 3. More nodes: noise via texture lookup, dissolve with edge glow, color ramp, polar coordinates, distortion.
 4. Primitive-trail template (GPU trail strips, fixed vertex layout).
 5. Screen-filter template (render-target effects like shockwaves).
 6. Sub-graphs (flattened at codegen).
 7. Presets library (fire, ice, lava, dissolve).
-8. Budget meter predicting ps_2_0 vs ps_3_0 fit.
+8. Budget meter predicting ps_2_0 vs ps_3_0 fit, using real fxc counts. (The basic cost / max readout is in P4b1.)
 9. Live link: push parameters to a running weapon's effect while testing it.
+10. Import an `.fx` file as a graph (idea from the P4a test chat, not planned, not built). Two very different levels:
+    - Reopening files tShader generated itself: realistic. The emitter is deterministic and writes one commented line per node, so the cheapest exact route is to append the graph JSON as a trailing comment block in every generated `.fx` (a comment, so the shader still depends on nothing) and let the importer read it back. Positions are kept, round trip is exact. Needs a change to the output format, so it goes through a roadmap patch (shader contract rule), best together with P5 export.
+    - Arbitrary hand-written HLSL: a decompiler problem. Only straight-line code made of operations that exist in the node table (the same restricted vocabulary as codegen) could be mapped, by parsing the body expressions into nodes with an automatic layout; anything else (loops, branches, helper functions, other samplers) would become a visible "unsupported" placeholder node plus a warning, never a silent guess. Large effort for a partial result; decide after the node table is bigger.
