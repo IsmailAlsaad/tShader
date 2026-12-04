@@ -65,9 +65,8 @@ namespace tShader.Common
 		}
 
 		// The box: text (its end when it is too long for the box), a blinking caret, or the hint when the text is empty.
-		public void Draw(SpriteBatch spriteBatch, Rectangle field, string hint, Color textColor, Color hintColor)
+		public void Draw(SpriteBatch spriteBatch, Rectangle field, string hint, Color textColor, Color hintColor, float scale = 0.85f, int top = 4)
 		{
-			float scale = 0.85f;
 			int room = field.Width - 12;
 			blink++;
 			string visible = Clean(Text);
@@ -75,13 +74,13 @@ namespace tShader.Common
 				visible = visible.Substring(1);
 			if (Text.Length == 0) {
 				if (!string.IsNullOrEmpty(hint))
-					UiDraw.Text(spriteBatch, UiDraw.Fit(hint, scale, room), new Vector2(field.X + 6, field.Y + 4), hintColor, scale);
+					UiDraw.Text(spriteBatch, UiDraw.Fit(hint, scale, room), new Vector2(field.X + 6, field.Y + top), hintColor, scale);
 			}
 			else
-				UiDraw.Text(spriteBatch, visible, new Vector2(field.X + 6, field.Y + 4), textColor, scale);
+				UiDraw.Text(spriteBatch, visible, new Vector2(field.X + 6, field.Y + top), textColor, scale);
 			if (Active && blink / 20 % 2 == 0) {
 				int caretX = field.X + 6 + (Text.Length == 0 ? 0 : (int)UiDraw.TextWidth(visible, scale)) + 1;
-				UiDraw.Fill(spriteBatch, new Rectangle(caretX, field.Y + 4, 1, field.Height - 8), textColor);
+				UiDraw.Fill(spriteBatch, new Rectangle(caretX, field.Y + top, 1, field.Height - top * 2), textColor);
 			}
 		}
 

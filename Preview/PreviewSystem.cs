@@ -245,6 +245,31 @@ namespace tShader.Preview
 			PushParam(ModContent.GetInstance<ShaderWatcher>().Helper, param);
 		}
 
+		// P4b4a: the editor changed or restored node values. Copies each existing parameter's value from the graph and sets it on the shader: no HLSL,
+		// no fxc, and the parameter list itself is left alone (only Compile changes it). A value outside its slider range widens the range.
+		public void RefreshValues()
+		{
+			NodeTable table = ModContent.GetInstance<NodeTableSystem>().Table;
+			if (Graph == null || table == null)
+				return;
+			ShaderHelper helper = ModContent.GetInstance<ShaderWatcher>().Helper;
+			foreach (PreviewParam param in Params) {
+				GraphNode node = Graph.Nodes.FirstOrDefault(n => n.Id == param.NodeId);
+				NodeDef def = node == null ? null : table.Get(node.Type);
+				if (def == null || !def.IsProperty)
+					continue;
+				List<float> value = reader.Numbers(node, def, "value");
+				if (value.Count < param.Value.Length)
+					continue;
+				for (int i = 0; i < param.Value.Length; i++) {
+					param.Value[i] = value[i];
+					param.Min[i] = Math.Min(param.Min[i], value[i]);
+					param.Max[i] = Math.Max(param.Max[i], value[i]);
+				}
+				PushParam(helper, param);
+			}
+		}
+
 		// ---- textures ----
 
 		public string SlotLabel(int slot)

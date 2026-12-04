@@ -96,6 +96,15 @@ namespace tShader.Editor
 		{
 			version++;
 			historyPending = true;
+			SyncPreviewValues();
+		}
+
+		// P4b4a: an exposed value edited (or restored by undo) in the editor reaches the live preview without a recompile, when the preview shows this very graph.
+		private void SyncPreviewValues()
+		{
+			PreviewSystem preview = ModContent.GetInstance<PreviewSystem>();
+			if (preview.Graph != null && preview.Graph == Graph)
+				preview.RefreshValues();
 		}
 
 		// A node drag ended: positions changed, which MarkChanged does not cover. Costs nothing when nothing actually moved (CommitHistory compares the snapshots).
@@ -144,6 +153,7 @@ namespace tShader.Editor
 			Graph.Edges.AddRange(restored.Edges);
 			version++;
 			historyPending = false;
+			SyncPreviewValues();
 			SetMessage((redo ? "Redo" : "Undo") + " done (" + (redo ? History.RedoCount : History.UndoCount) + " step(s) left).", true);
 		}
 

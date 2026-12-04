@@ -15,8 +15,12 @@ Legend: `[ ]` not started, `[~]` applied untested, `[x]` tested done. One chat =
 	- [x] P4b2b text input helper, search menu, node context menu (rename, display Label), wire-drop menu (tested)
 	- [x] P4b2c keybinds and hover text blocked under the editor, search menu first-frame position (tested)
 	- [~] P4b2d marquee selects wires, preview panel behind the editor stops taking mouse input (applied untested)
-  - [~] P4b3 undo/redo: whole-graph snapshots, Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z (applied untested)
-  - [ ] P4b4 value fields, color picker, texture load file, save/load
+  - [x] P4b3 undo/redo: whole-graph snapshots, Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z (tested)
+  - [~] P4b4 value fields, color picker, texture load file, save/load (split in four, see the P4b section)
+	- [~] P4b4a value fields: type a Float value or a property name in the node, exposed toggle, Texture Sample slot step (applied untested)
+	- [ ] P4b4b color picker for the Color node
+	- [ ] P4b4c Texture Sample load file
+	- [ ] P4b4d save / load of the graph JSON
 - [ ] P5 Export and polish
 
 ## Decisions
@@ -236,13 +240,20 @@ fxc source: `fxc.exe` is Microsoft's binary (the copy in the Luminance repo is t
 - Applying a step: `EditorSystem.Undo` / `Redo` first commit anything pending, then refill the same `GraphModel` object (name, profile, nodes, wires) so the panel keeps its pan and zoom, and bump the version so the cost readout and the orange Compile button recompute (undoing back to the compiled state makes Compile grey again). The panel closes popups, keeps selected nodes by id and drops selected wires. Nodes are new objects after a restore, so nothing may hold a `GraphNode` across frames except the panel's selection.
 - Keys: Ctrl + Z undo, Ctrl + Y or Ctrl + Shift + Z redo, active while the cursor is over the window and no popup text field, drag, wire or box is active. They are properties of `EditorControls`. The status line says "Undo done (N step(s) left)" or "Nothing to undo."
 - Not covered yet: pan, zoom, selection and window layout are not history; P4b4 value edits must call `MarkChanged` when they finish (one step per finished edit, not per frame of a slider drag).
+**Design details (decided in P4b4a):**
+- P4b4 is split in four patches: P4b4a value fields, P4b4b color picker (the Color node's `value`, RGBA), P4b4c Texture Sample load file, P4b4d save/load. Planned for P4b4d: a `Graphs\` folder in the mod source folder (separate from `docs\TestGraphs`, added to `buildIgnore`), Save and Open buttons, Ctrl+Shift+S; Ctrl+S stays Compile. Planned for P4b4c: the texture path is not stored in the graph (the generated shader must not depend on tShader), it stays in the preview slot; whether tModLoader has a native file dialog is checked in that chat, the fallback is a path text field.
+- Value fields (`Editor/EditorValueEdit.cs`): an editable value gets a dark box in the node. Click a Float `value` or a property `name` to type in it: Enter accepts, Escape cancels, a click anywhere else accepts first (so Compile sees the new value). `exposed` flips on click. The Texture Sample `slot` steps 0 to 3 and wraps. Numbers accept `,` or `.`, are clamped to the ValueDef range when Max > Min, and refuse text. `name` goes through `GraphEditing.Rename` (same refusals as the context menu). A refused Enter keeps the field open and says why on the status line. The Color node's `value` (four numbers) stays read-only until P4b4b.
+- One undo step per finished edit: nothing is written while typing; the value is written once, then `MarkChanged()` is called once (only when the value really changed). While the field is open every editor hotkey is off (it counts as `typing`) and `TextCaptured` is set.
+- The Compile button turns orange after a non-exposed value, an `exposed` flip or a `slot` step (they change the generated HLSL; `GraphSignature` already says so) and stays grey after an exposed Float value, which reaches the preview at once: `MarkChanged` and undo / redo call the new `PreviewSystem.RefreshValues()` when the preview shows this very graph. It only copies values into the existing parameters; the parameter list changes only on Compile.
+- `UiTextInput.Draw` got optional `scale` and `top` arguments so the same field fits a node's 18-unit value row.
 **Patches:**
 1. P4b1 [~]: `Core/Codegen/GraphCost.cs` (new), `Editor/EditorControls.cs` (keys, sizes, budget colors), `EditorSystem.cs` (`GetCost`), `EditorPanel.cs` (title buttons, full screen, bottom-right buttons, Ctrl+S, status bar, titles at low zoom).
 2. P4b2a [x]: `Editor/EditorClipboard.cs` (new), `GraphEditing.cs` (`Copy`, `Paste`), `EditorSystem.cs` (`Clipboard`, `SetMessage`), `EditorControls.cs` (modifier and copy/paste keys, marquee distance, paste offset, marquee colors), `EditorPanel.cs` (selection set, marquee, group drag and delete, Ctrl+C / Ctrl+V).
 3. P4b2b [x]: `Common/UiTextInput.cs` and `Editor/EditorMenus.cs` (new), `GraphModel.cs` (`GraphNode.Label`), `GraphEditing.cs` (`Rename`, `HasPropertyName`, label in copy/paste), `EditorClipboard.cs`, `EditorControls.cs` (popup sizes and colors; the temporary list's `MenuColumnWidth` is gone), `EditorSystem.cs` (`TextCaptured`, chat guard), `EditorPanel.cs` (popups wired in, right-click, wire-drop, `DeleteSelection`; the temporary + Node list is gone).
 4. P4b2c [x]: `Common/UiOcclusion.cs` (new), `EditorSystem.cs` (`PostUpdateInput` keeps only the chat guard, `MouseCaptured` removed), `EditorControls.cs` (`BlockedMouseBindings` removed), `EditorPanel.cs` (marks `UiOcclusion`), `EditorMenus.cs` (layout in `Draw`).
 5. P4b2d [~]: `Common/UiOcclusion.cs` (`SetEditorRect`, `EditorCovers`), `Editor/EditorLayout.cs` (`EdgesInBox`), `Editor/EditorPanel.cs` (`selectedEdges` set, box selects wires, wire toggle, Delete removes wires, publishes its rectangle), `Editor/EditorSystem.cs` and `Preview/PreviewSystem.cs` (layer order), `Preview/PreviewPanel.cs` (ignores the cursor under the editor, marks `UiOcclusion`).
-6. P4b3 [~]: `Editor/EditorHistory.cs` (new), `EditorControls.cs` (`UndoKey`, `RedoKey`, `HistoryLimit`), `EditorSystem.cs` (`History`, pending flag, `NoteMoved`, `CommitHistory`, `Undo`, `Redo`, reset on open and new), `EditorPanel.cs` (hotkeys, `RunHistory`, commit once per idle frame, `NoteMoved` at drag end).
+6. P4b3 [x]: `Editor/EditorHistory.cs` (new), `EditorControls.cs` (`UndoKey`, `RedoKey`, `HistoryLimit`), `EditorSystem.cs` (`History`, pending flag, `NoteMoved`, `CommitHistory`, `Undo`, `Redo`, reset on open and new), `EditorPanel.cs` (hotkeys, `RunHistory`, commit once per idle frame, `NoteMoved` at drag end).
+7. P4b4a [~]: `Editor/EditorValueEdit.cs` (new), `EditorPanel.cs` (value click, open field per frame, `TryValueClick`, `FinishValueEdit`, editable rows drawn with a box), `EditorSystem.cs` (`MarkChanged` and undo / redo sync the preview values), `Preview/PreviewSystem.cs` (`RefreshValues`), `Common/UiTextInput.cs` (`Draw` scale and top).
 **Test checklist:**
 - [ ] P4b1: zooming all the way out never shows empty node boxes where text used to be (titles still readable, or the zoom stops early).
 - [ ] P4b1: the full-screen button sits next to the X, fills the screen, and a second press restores the previous window rectangle; the Fit button is gone and F still frames the graph.
@@ -266,14 +277,21 @@ fxc source: `fxc.exe` is Microsoft's binary (the copy in the Luminance repo is t
 - [ ] P4b2d: with the preview panel sitting behind the editor, its buttons (Blend, Back, texture slots, x), title drag and sliders do nothing and show no hover highlight while the cursor is over the editor; off the editor they work again at once; a slider or title drag that started on the preview keeps going when the cursor crosses the editor.
 - [ ] P4b2d: over the preview panel (editor closed or elsewhere) game keybinds and vanilla hover text are off, like over the editor; the editor is drawn above the preview whichever you open first.
 - [ ] P4b2: everything above works in full screen and at UI scale 75%, 100%, 150%, maximum; the middle-click grapple fix still holds.
-- [ ] P4b3: Ctrl+Z / Ctrl+Y undo and redo add, delete, connect, rename and paste as one step each; a whole node drag (single node or a multi-selection) is one step; Ctrl+Shift+Z also redoes; a new action after an undo drops the redo history.
-- [ ] P4b3: undoing a wire pick-up that was dropped back on its own input records no step; deleting a selection of nodes and wires is one step and one Ctrl+Z restores all of it.
-- [ ] P4b3: after undo or redo the pan and zoom do not jump, nodes that were selected and still exist stay selected, the cost readout changes, and the Compile button is orange or grey exactly as the graph differs from the last compile (undo back to the compiled graph makes it grey).
-- [ ] P4b3: at the start of a graph (`/tshader editor new` or opening a file) Ctrl+Z says "Nothing to undo."; the new graph's Output node cannot be undone away; opening another graph clears the history.
-- [ ] P4b3: Ctrl+Z, Ctrl+Y do nothing while typing in the search or rename box (they belong to the field) and nothing mid-drag; with the cursor off the window they do nothing.
-- [ ] P4b3: 120 quick actions keep working and only the last 100 can be undone (`HistoryLimit`).
-- [ ] P4b4: a saved graph reloads identically.
-- [ ] P4b4: Texture Sample can load a file from the editor; the picker survives a missing file (placeholder, warning).
+- [x] P4b3: Ctrl+Z / Ctrl+Y undo and redo add, delete, connect, rename and paste as one step each; a whole node drag (single node or a multi-selection) is one step; Ctrl+Shift+Z also redoes; a new action after an undo drops the redo history.
+- [x] P4b3: undoing a wire pick-up that was dropped back on its own input records no step; deleting a selection of nodes and wires is one step and one Ctrl+Z restores all of it.
+- [x] P4b3: after undo or redo the pan and zoom do not jump, nodes that were selected and still exist stay selected, the cost readout changes, and the Compile button is orange or grey exactly as the graph differs from the last compile (undo back to the compiled graph makes it grey).
+- [x] P4b3: at the start of a graph (`/tshader editor new` or opening a file) Ctrl+Z says "Nothing to undo."; the new graph's Output node cannot be undone away; opening another graph clears the history.
+- [x] P4b3: Ctrl+Z, Ctrl+Y do nothing while typing in the search or rename box (they belong to the field) and nothing mid-drag; with the cursor off the window they do nothing.
+- [x] P4b3: 120 quick actions keep working and only the last 100 can be undone (`HistoryLimit`).
+- [ ] P4b4a: clicking a Float node's `value` opens a field with the current number; typing a number and pressing Enter sets it, Escape leaves it unchanged, a click on empty canvas (or on Compile) accepts it first; `,` works as a decimal point; text such as `abc` is refused with a message on the status line and Enter keeps the field open.
+- [ ] P4b4a: one finished edit is one undo step: edit a value, Ctrl+Z restores the old number, Ctrl+Y brings the new one back; pressing Escape or typing the same number adds no step; nothing happens to the history while you type.
+- [ ] P4b4a: clicking `name` on a Float or Color node edits the property name with the same refusals as right-click Rename (bad characters, a name another node uses); an accepted name shows in the node and the preview's slider label after Compile.
+- [ ] P4b4a: clicking `exposed` flips it on / off and clicking `slot` steps 0, 1, 2, 3 and back to 0; each click is one undo step and each turns the Compile button orange (they change the HLSL). Editing a non-exposed Float value also turns Compile orange.
+- [ ] P4b4a: with the preview showing this graph, editing an exposed Float's value changes the preview at once (the slider moves, the shader updates) with no recompile and Compile staying grey; Ctrl+Z and Ctrl+Y do the same.
+- [ ] P4b4a: while a field is open, letters, Delete, Backspace, F, Ctrl+S and Ctrl+V act on the field only (a selected node is not deleted); deleting the node being edited with undo or a menu closes the field without a crash; the Color node's `value` row is plain text (no dark box) and cannot be edited yet.
+- [ ] P4b4a: clicking a value row never starts a node drag or a box; clicking the rest of the node still selects and drags it; at low zoom (text hidden) value rows cannot be clicked; the field looks right at zoom 0.5, 1 and 2 and in full screen.
+- [ ] P4b4d: a saved graph reloads identically.
+- [ ] P4b4c: Texture Sample can load a file from the editor; the picker survives a missing file (placeholder, warning).
 
 ## P5 Export and polish
 **Goal:** ship a shader into another mod.

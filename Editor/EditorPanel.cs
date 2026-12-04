@@ -66,6 +66,7 @@ namespace tShader.Editor
 
 		private readonly GraphEditing editing = new GraphEditing();
 		private readonly EditorMenus menus;
+		private readonly EditorValueEdit valueEdit;
 		private readonly HashSet<GraphEdge> selectedEdges = new HashSet<GraphEdge>();
 		private bool previousRight;
 		// what the open popup is for: the world point a picked node goes to (searchCentered: the middle of the canvas instead), the wire that opened the
@@ -95,6 +96,7 @@ namespace tShader.Editor
 		{
 			layout = new EditorLayout(Controls);
 			menus = new EditorMenus(Controls);
+			valueEdit = new EditorValueEdit(Controls, layout);
 		}
 
 		public void Draw(EditorSystem editor, SpriteBatch spriteBatch)
@@ -121,6 +123,7 @@ namespace tShader.Editor
 				collapseTo = null;
 				wiring = false;
 				menus.Close();
+				valueEdit.Cancel();
 				editor.TextCaptured = false;
 				return;
 			}
@@ -237,6 +240,20 @@ namespace tShader.Editor
 			Rectangle compileRect = new Rectangle(canvasRect.Right - c.CanvasButtonMargin - c.CompileButtonWidth, canvasRect.Bottom - c.CanvasButtonMargin - c.CanvasButtonHeight, c.CompileButtonWidth, c.CanvasButtonHeight);
 			Rectangle nodeButtonRect = new Rectangle(compileRect.X - c.CanvasButtonGap - c.NodeButtonWidth, compileRect.Y, c.NodeButtonWidth, c.CanvasButtonHeight);
 			bool overButtons = !movingPanel && !resizing && (compileRect.Contains(mouse.ToPoint()) || nodeButtonRect.Contains(mouse.ToPoint()));
+			// P4b4a: the open value field. Enter accepts, Escape cancels, a click anywhere else accepts first, so Compile and every other control see the new value.
+			if (valueEdit.Active) {
+				if (table == null || !graph.Nodes.Contains(valueEdit.Node))
+					valueEdit.Cancel();
+				else {
+					TextInputResult typed = valueEdit.Update();
+					if (typed == TextInputResult.Accepted)
+						FinishValueEdit(editor, graph, table, false);
+					else if (typed == TextInputResult.Cancelled)
+						valueEdit.Cancel();
+					else if ((click || rightClick) && !valueEdit.ActiveField(table).Contains(ToWorld(mouse, canvasOrigin).ToPoint()))
+						FinishValueEdit(editor, graph, table, true);
+				}
+			}
 			if (click && overButtons) {
 				if (compileRect.Contains(mouse.ToPoint())) {
 					menus.Close();
@@ -255,7 +272,7 @@ namespace tShader.Editor
 			}
 			bool ctrlDown = Main.keyState.IsKeyDown(c.CompileModifierKey) || Main.keyState.IsKeyDown(c.CompileModifierKeyAlt);
 			// while a popup text field is open every editor hotkey is off (the typed letters, Backspace and Ctrl + V belong to the field)
-			bool typing = menus.TextActive;
+			bool typing = menus.TextActive || valueEdit.Active;
 			if (ctrlDown && !typing && Pressed(c.CompileKey) && panelRect.Contains(mouse.ToPoint()) && !Main.drawingPlayerChat)
 				editor.Compile();
 			// Ctrl + Z undoes; Ctrl + Y or Ctrl + Shift + Z redoes. Off while a drag, a wire or a box is in progress, so a step is never taken mid-gesture.
@@ -281,7 +298,7 @@ namespace tShader.Editor
 				if (picked.Kind != MenuResultKind.None)
 					RunMenuResult(editor, graph, table, picked, canvasSize);
 			}
-			editor.TextCaptured = menus.TextActive;
+			editor.TextCaptured = menus.TextActive || valueEdit.Active;
 			bool overCanvas = canvasRect.Contains(mouse.ToPoint()) && !movingPanel && !resizing && !overButtons && !menus.Covers(mouse);
 			if (overCanvas) {
 				PlayerInput.LockVanillaMouseScroll("tShader/Editor");
@@ -325,6 +342,9 @@ namespace tShader.Editor
 				layout.FindPort(graph, table, world, c.PortHitPixels / zoom, null, null, out hoverNode, out hoverIndex, out hoverIsOutput);
 			// Click a node: select only it. Shift or Ctrl + click toggles it. A press on empty canvas waits to see whether it becomes a box.
 			bool additive = ctrlDown || Main.keyState.IsKeyDown(c.AddModifierKey) || Main.keyState.IsKeyDown(c.AddModifierKeyAlt);
+			// P4b4a: a click on an editable value row edits it instead of selecting or dragging the node
+			if (click && overCanvas && hoverNode == null && table != null && zoom >= c.TextHideZoom && !altDown && TryValueClick(editor, graph, table, world))
+				click = false;
 			if (click && overCanvas) {
 				if (hoverNode != null) {
 					selection.Clear();
@@ -571,6 +591,56 @@ namespace tShader.Editor
 			selectedEdges.Clear();
 			editor.MarkChanged();
 			editor.SetMessage("Pasted " + made.Count + " node(s).", true);
+		}
+
+		// P4b4a: a click on one of a node's value rows. Returns true when the click was taken (a field opened, a toggle or step changed, or it landed on the open field).
+		private bool TryValueClick(EditorSystem editor, GraphModel graph, NodeTable table, Vector2 world)
+		{
+			GraphNode node = HitNode(graph, table, world);
+			NodeDef def = node == null ? null : table.Get(node.Type);
+			if (def == null)
+				return false;
+			int row = valueEdit.RowAt(node, def, world);
+			if (row < 0)
+				return false;
+			ValueDef value = def.Values[row];
+			ValueEditKind kind = valueEdit.KindOf(def, value, editing.HasPropertyName(def));
+			if (kind == ValueEditKind.None)
+				return false;
+			if (valueEdit.Active && valueEdit.Node == node && valueEdit.Key == value.Key)
+				return true;
+			menus.Close();
+			if (!selection.Contains(node)) {
+				selection.Clear();
+				selection.Add(node);
+			}
+			selectedEdges.Clear();
+			if (kind == ValueEditKind.Toggle || kind == ValueEditKind.Step) {
+				valueEdit.Cycle(node, def, value, kind);
+				editor.MarkChanged();
+				editor.SetMessage(valueEdit.Summary, true);
+				return true;
+			}
+			valueEdit.Begin(node, def, value, kind);
+			return true;
+		}
+
+		// Ends the open field: writes the value and records one undo step. A refused value (bad name, not a number) is explained on the status line;
+		// the field stays open for Enter (closeOnError false) and is dropped when the user clicked elsewhere.
+		private void FinishValueEdit(EditorSystem editor, GraphModel graph, NodeTable table, bool closeOnError)
+		{
+			string problem = valueEdit.Finish(graph, table, editing, out bool changed);
+			if (problem != null) {
+				editor.SetMessage(problem, false);
+				if (closeOnError)
+					valueEdit.Cancel();
+				return;
+			}
+			valueEdit.Cancel();
+			if (changed) {
+				editor.MarkChanged();
+				editor.SetMessage(valueEdit.Summary, true);
+			}
 		}
 
 		// Undo or redo one step. Selected nodes are kept by id (the nodes themselves are new objects after a restore); selected wires are dropped.
@@ -961,14 +1031,19 @@ namespace tShader.Editor
 				}
 			}
 
-			// the node's own values, read-only until P4b adds fields
+			// the node's own values: a dark box marks the ones that can be edited (click to type, toggle or step); the field being typed in replaces its row
 			if (text) {
-				NodeValueReader reader = new NodeValueReader();
+				bool propertyName = editing.HasPropertyName(def);
 				for (int i = 0; i < def.Values.Count; i++) {
 					ValueDef value = def.Values[i];
-					string shown = value.IsText
-						? reader.Text(node, def, value.Key)
-						: string.Join(", ", reader.Numbers(node, def, value.Key).Select(n => n.ToString("0.##", CultureInfo.InvariantCulture)));
+					ValueEditKind kind = valueEdit.KindOf(def, value, propertyName);
+					if (kind != ValueEditKind.None)
+						UiDraw.FillF(spriteBatch, new Vector2(pos.X + 6f, layout.ValueTop(node, def, i)), new Vector2(nodeSize.X - 12f, c.ValueRowHeight), c.FieldColor);
+					if (valueEdit.Active && valueEdit.Node == node && valueEdit.Key == value.Key) {
+						valueEdit.DrawField(spriteBatch, valueEdit.Field(node, def, i), c.ValueTextScale);
+						continue;
+					}
+					string shown = valueEdit.Display(node, def, value, kind);
 					UiDraw.Text(spriteBatch, UiDraw.Fit(value.Key + ": " + shown, c.ValueTextScale, (int)(nodeSize.X - 16f)), new Vector2(pos.X + 8f, layout.ValueTop(node, def, i) + c.TextTopOffset), c.ValueText, c.ValueTextScale);
 				}
 			}
