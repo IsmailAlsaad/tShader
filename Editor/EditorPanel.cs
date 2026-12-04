@@ -121,7 +121,6 @@ namespace tShader.Editor
 				wiring = false;
 				menus.Close();
 				editor.TextCaptured = false;
-				editor.MouseCaptured = false;
 				return;
 			}
 
@@ -168,9 +167,10 @@ namespace tShader.Editor
 			}
 
 			bool capture = panelRect.Contains(mouse.ToPoint()) || movingPanel || resizing || panning || draggedNode != null || boxPending || wiring;
-			editor.MouseCaptured = capture;
-			if (capture)
+			if (capture) {
 				Main.LocalPlayer.mouseInterface = true;
+				ModContent.GetInstance<UiOcclusion>().Mark();
+			}
 
 			// frame, title bar, buttons
 			UiDraw.Fill(spriteBatch, panelRect, c.PanelColor);

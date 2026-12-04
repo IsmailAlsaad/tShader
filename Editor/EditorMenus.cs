@@ -52,6 +52,7 @@ namespace tShader.Editor
 		private Vector2 anchor;
 		private bool anchorAbove;
 		private Rectangle rect;
+		private Rectangle layoutBounds;
 		private int hot;
 		private int scroll;
 		private Vector2 lastMouse;
@@ -128,6 +129,7 @@ namespace tShader.Editor
 		public MenuResult HandleInput(Vector2 mouse, ref bool click, ref bool rightClick, Rectangle bounds)
 		{
 			MenuResult result = new MenuResult();
+			layoutBounds = bounds;
 			if (Kind == MenuKind.None)
 				return result;
 			TextInputResult typed = Kind == MenuKind.Node ? TextInputResult.None : input.Update();
@@ -225,6 +227,8 @@ namespace tShader.Editor
 		{
 			if (Kind == MenuKind.None)
 				return;
+			// the popup can open after HandleInput ran this frame (right-click), so place it again here instead of drawing the previous rectangle
+			Layout(layoutBounds);
 			int pad = controls.MenuPadding;
 			UiDraw.Fill(spriteBatch, new Rectangle(rect.X - 1, rect.Y - 1, rect.Width + 2, rect.Height + 2), controls.PanelBorder);
 			UiDraw.Fill(spriteBatch, rect, controls.MenuColor);

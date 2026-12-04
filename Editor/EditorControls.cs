@@ -26,9 +26,6 @@ namespace tShader.Editor
 		public Keys AddModifierKeyAlt => Keys.RightShift;
 		public Keys CopyKey => Keys.C;
 		public Keys PasteKey => Keys.V;
-		// Mouse bindings the game must not react to while the cursor is over the editor. The Grapple hook is often bound to the middle button
-		// ("Mouse3"); mouseInterface only stops left and right. Add "Mouse4" / "Mouse5" here if you bind those too.
-		public string[] BlockedMouseBindings => new[] { "Mouse3" };
 
 		// zoom
 		public float ZoomStart => 1f;
