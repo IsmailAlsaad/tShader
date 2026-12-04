@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
 using Terraria;
 using Terraria.GameInput;
 using Terraria.ModLoader;
@@ -45,6 +46,24 @@ namespace tShader.Editor
 		private GraphNode draggedNode;
 		private Vector2 draggedOffset;
 
+		private readonly GraphEditing editing = new GraphEditing();
+		private GraphEdge selectedEdge;
+		private bool addMenuOpen;
+		// a wire being dragged: the end that stays put (node, port index, output or input) and, when it was picked up from an input, the wire it came from
+		private bool wiring;
+		private GraphNode wireNode;
+		private int wirePort;
+		private bool wireFromOutput;
+		private GraphEdge pickedEdge;
+		private int pickedIndex;
+		// port under the cursor, and the port a dragged wire would snap to (snapValid: the connection is allowed); refreshed every frame
+		private GraphNode hoverNode;
+		private int hoverIndex;
+		private bool hoverIsOutput;
+		private GraphNode snapNode;
+		private int snapIndex;
+		private bool snapValid;
+
 		public EditorPanel()
 		{
 			layout = new EditorLayout(Controls);
@@ -66,6 +85,9 @@ namespace tShader.Editor
 				resizing = false;
 				panning = false;
 				draggedNode = null;
+				wiring = false;
+				addMenuOpen = false;
+				editor.MouseCaptured = false;
 				return;
 			}
 
@@ -96,11 +118,16 @@ namespace tShader.Editor
 			if (graph != shownGraph) {
 				shownGraph = graph;
 				selected = null;
+				selectedEdge = null;
 				draggedNode = null;
+				wiring = false;
+				addMenuOpen = false;
 				FitView(graph, table, canvasSize);
 			}
 
-			if (panelRect.Contains(mouse.ToPoint()) || movingPanel || resizing || panning || draggedNode != null)
+			bool capture = panelRect.Contains(mouse.ToPoint()) || movingPanel || resizing || panning || draggedNode != null || wiring;
+			editor.MouseCaptured = capture;
+			if (capture)
 				Main.LocalPlayer.mouseInterface = true;
 
 			// frame, title bar, buttons
@@ -110,7 +137,8 @@ namespace tShader.Editor
 			UiDraw.Fill(spriteBatch, new Rectangle(x, y, 1, h), c.PanelBorder);
 			UiDraw.Fill(spriteBatch, new Rectangle(x + w - 1, y, 1, h), c.PanelBorder);
 			UiDraw.Fill(spriteBatch, new Rectangle(x + 1, y + 1, w - 2, c.TitleHeight), c.TitleColor);
-			UiDraw.Text(spriteBatch, UiDraw.Fit("tShader editor: " + graph.Name, 0.85f, w - 100), new Vector2(x + 8, y + 5), Color.White, 0.85f);
+			UiDraw.Text(spriteBatch, UiDraw.Fit("tShader editor: " + graph.Name, 0.85f, w - 230), new Vector2(x + 8, y + 5), Color.White, 0.85f);
+			bool dirty = editor.IsDirty(table);
 			if (UiDraw.Button(spriteBatch, new Rectangle(x + w - 24, y + 3, 20, 20), "x", mouse, click)) {
 				editor.Hide();
 				click = false;
@@ -119,9 +147,17 @@ namespace tShader.Editor
 				FitView(graph, table, canvasSize);
 				click = false;
 			}
+			if (UiDraw.Button(spriteBatch, new Rectangle(x + w - 24 - 46 - 66, y + 3, 62, 20), "+ Node", mouse, click)) {
+				addMenuOpen = !addMenuOpen;
+				click = false;
+			}
+			if (UiDraw.Button(spriteBatch, new Rectangle(x + w - 24 - 46 - 66 - 76, y + 3, 72, 20), "Compile", mouse, click, dirty ? c.DirtyButton : (Color?)null)) {
+				editor.Compile();
+				click = false;
+			}
 
 			// move the window, resize it from the bottom-right corner
-			Rectangle titleDrag = new Rectangle(x, y, w - 76, c.TitleHeight);
+			Rectangle titleDrag = new Rectangle(x, y, w - 216, c.TitleHeight);
 			Rectangle grip = new Rectangle(x + w - c.GripSize, y + h - c.GripSize, c.GripSize, c.GripSize);
 			if (click && titleDrag.Contains(mouse.ToPoint())) {
 				movingPanel = true;
@@ -147,7 +183,20 @@ namespace tShader.Editor
 			}
 
 			// canvas input
-			bool overCanvas = canvasRect.Contains(mouse.ToPoint()) && !movingPanel && !resizing;
+			// the temporary "+ Node" list: any click closes it (picking an item first), and it covers the canvas under it
+			Rectangle menuRect = Rectangle.Empty;
+			List<KeyValuePair<NodeDef, Rectangle>> menuItems = addMenuOpen && table != null ? BuildMenu(table, canvasRect, out menuRect) : new List<KeyValuePair<NodeDef, Rectangle>>();
+			if (addMenuOpen && click) {
+				foreach (KeyValuePair<NodeDef, Rectangle> item in menuItems) {
+					if (item.Value.Contains(mouse.ToPoint())) {
+						AddNodeFromMenu(editor, graph, table, item.Key, canvasSize);
+						break;
+					}
+				}
+				addMenuOpen = false;
+				click = false;
+			}
+			bool overCanvas = canvasRect.Contains(mouse.ToPoint()) && !movingPanel && !resizing && !(addMenuOpen && menuRect.Contains(mouse.ToPoint()));
 			if (overCanvas) {
 				PlayerInput.LockVanillaMouseScroll("tShader/Editor");
 				float notches = PlayerInput.ScrollWheelDeltaForUI / 120f;
@@ -155,6 +204,19 @@ namespace tShader.Editor
 					ZoomAt(mouse - canvasOrigin, (float)Math.Pow(c.ZoomStep, notches));
 				if (Main.keyState.IsKeyDown(c.FitKey) && !Main.oldKeyState.IsKeyDown(c.FitKey))
 					FitView(graph, table, canvasSize);
+				if (!wiring && !Main.drawingPlayerChat && (Pressed(c.DeleteKey) || Pressed(c.DeleteKeyAlt))) {
+					if (selected != null) {
+						editing.RemoveNode(graph, selected);
+						selected = null;
+						draggedNode = null;
+						editor.MarkChanged();
+					}
+					else if (selectedEdge != null) {
+						graph.Edges.Remove(selectedEdge);
+						selectedEdge = null;
+						editor.MarkChanged();
+					}
+				}
 			}
 
 			bool altDown = Main.keyState.IsKeyDown(c.PanModifierKey);
@@ -181,11 +243,33 @@ namespace tShader.Editor
 			}
 
 			Vector2 world = ToWorld(mouse, canvasOrigin);
+			hoverNode = null;
+			if (overCanvas && !panning && !wiring && draggedNode == null)
+				layout.FindPort(graph, table, world, c.PortHitPixels / zoom, null, null, out hoverNode, out hoverIndex, out hoverIsOutput);
 			if (click && overCanvas) {
-				selected = HitNode(graph, table, world);
-				if (selected != null) {
-					draggedNode = selected;
-					draggedOffset = world - new Vector2(selected.X, selected.Y);
+				if (hoverNode != null) {
+					selected = null;
+					selectedEdge = null;
+					StartWire(graph, table);
+				}
+				else {
+					selected = HitNode(graph, table, world);
+					selectedEdge = null;
+					if (selected != null) {
+						draggedNode = selected;
+						draggedOffset = world - new Vector2(selected.X, selected.Y);
+					}
+					else
+						selectedEdge = layout.HitEdge(graph, table, world, c.WireHitPixels / zoom);
+				}
+			}
+			if (wiring) {
+				// the port the wire would land on: the closest port of the other kind (never the fixed end's own node)
+				layout.FindPort(graph, table, world, c.SnapPixels / zoom, !wireFromOutput, wireNode, out snapNode, out snapIndex, out _);
+				snapValid = snapNode != null && (wireFromOutput ? editing.CanConnect(graph, table, wireNode, wirePort, snapNode, snapIndex) : editing.CanConnect(graph, table, snapNode, snapIndex, wireNode, wirePort));
+				if (!left) {
+					FinishWire(editor, graph, table, world);
+					wiring = false;
 				}
 			}
 			if (draggedNode != null) {
@@ -211,6 +295,7 @@ namespace tShader.Editor
 				spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, Main.DefaultSamplerState, DepthStencilState.None, scissor, null, canvasMatrix);
 				DrawGrid(spriteBatch, canvasSize);
 				skippedWires = DrawWires(spriteBatch, graph, table);
+				DrawWireDrag(spriteBatch, table, ToWorld(mouse, canvasOrigin));
 				foreach (GraphNode node in graph.Nodes) {
 					if (node != selected)
 						DrawNode(spriteBatch, node, table, canvasSize);
@@ -223,6 +308,17 @@ namespace tShader.Editor
 			}
 
 			// status bar and resize grip, in plain UI space again
+			if (addMenuOpen && menuItems.Count > 0) {
+				UiDraw.Fill(spriteBatch, new Rectangle(menuRect.X - 1, menuRect.Y - 1, menuRect.Width + 2, menuRect.Height + 2), c.PanelBorder);
+				UiDraw.Fill(spriteBatch, menuRect, c.MenuColor);
+				foreach (KeyValuePair<NodeDef, Rectangle> item in menuItems) {
+					if (item.Value.Contains(mouse.ToPoint()))
+						UiDraw.Fill(spriteBatch, item.Value, new Color(70, 90, 140));
+					UiDraw.Fill(spriteBatch, new Rectangle(item.Value.X, item.Value.Y, 4, item.Value.Height), c.HeaderColor(item.Key));
+					UiDraw.Text(spriteBatch, UiDraw.Fit(item.Key.DisplayName, 0.8f, item.Value.Width - 14), new Vector2(item.Value.X + 9, item.Value.Y + 2), Color.White, 0.8f);
+				}
+			}
+
 			UiDraw.Fill(spriteBatch, statusRect, c.TitleColor);
 			string status = graph.Nodes.Count + " node(s), " + graph.Edges.Count + " wire(s)";
 			if (skippedWires > 0)
@@ -230,9 +326,144 @@ namespace tShader.Editor
 			status += "  |  zoom " + (int)Math.Round(zoom * 100f) + "%";
 			if (selected != null)
 				status += "  |  selected " + selected.Id + " (" + selected.Type + ")";
+			else if (selectedEdge != null)
+				status += "  |  wire selected";
+			status += dirty ? "  |  uncompiled changes" : "  |  up to date";
 			UiDraw.Text(spriteBatch, UiDraw.Fit(status, 0.75f, w - c.GripSize - 12), new Vector2(statusRect.X + 6, statusRect.Y + 2), Color.White, 0.75f);
+			if (!string.IsNullOrEmpty(editor.LastMessage))
+				UiDraw.Text(spriteBatch, UiDraw.Fit(editor.LastMessage, 0.75f, w - c.GripSize - 12), new Vector2(statusRect.X + 6, statusRect.Y + 18), editor.LastOk ? Color.LightGreen : Color.OrangeRed, 0.75f);
 			for (int i = 0; i < 3; i++)
 				UiDraw.Fill(spriteBatch, new Rectangle(grip.Right - 4 - i * 4, grip.Bottom - 3, 2, 2), c.PanelBorder);
+		}
+
+		private bool Pressed(Keys key)
+		{
+			return Main.keyState.IsKeyDown(key) && !Main.oldKeyState.IsKeyDown(key);
+		}
+
+		// A click on a port (hoverNode): from an output or a free input it starts a new wire; from an input that already has a wire it picks that wire up,
+		// so the wire follows the cursor from its output end. The picked wire is out of the graph until the drop (FinishWire puts it back or leaves it removed).
+		private void StartWire(GraphModel graph, NodeTable table)
+		{
+			pickedEdge = null;
+			NodeDef hoverDef = table.Get(hoverNode.Type);
+			GraphEdge existing = hoverIsOutput ? null : editing.EdgeInto(graph, hoverNode.Id, hoverDef.Inputs[hoverIndex].Name);
+			if (existing != null) {
+				GraphNode source = layout.NodesById(graph).TryGetValue(existing.FromNode ?? "", out GraphNode found) ? found : null;
+				NodeDef sourceDef = source == null ? null : table.Get(source.Type);
+				int sourceIndex = sourceDef == null ? -1 : sourceDef.Outputs.FindIndex(p => p.Name == existing.FromPort);
+				if (sourceIndex >= 0) {
+					pickedIndex = graph.Edges.IndexOf(existing);
+					pickedEdge = existing;
+					graph.Edges.RemoveAt(pickedIndex);
+					wireNode = source;
+					wirePort = sourceIndex;
+					wireFromOutput = true;
+					wiring = true;
+					return;
+				}
+			}
+			wireNode = hoverNode;
+			wirePort = hoverIndex;
+			wireFromOutput = hoverIsOutput;
+			wiring = true;
+		}
+
+		// The drop. A valid snap connects (replacing whatever was on that input). Otherwise a new wire is simply discarded; a picked-up wire goes back
+		// where it was if it was dropped on a port or a node that does not accept it, and stays removed if it was dropped on empty canvas.
+		private void FinishWire(EditorSystem editor, GraphModel graph, NodeTable table, Vector2 world)
+		{
+			if (snapNode != null && snapValid) {
+				GraphNode outNode = wireFromOutput ? wireNode : snapNode;
+				int outIndex = wireFromOutput ? wirePort : snapIndex;
+				GraphNode inNode = wireFromOutput ? snapNode : wireNode;
+				int inIndex = wireFromOutput ? snapIndex : wirePort;
+				editing.Connect(graph, outNode, table.Get(outNode.Type).Outputs[outIndex].Name, inNode, table.Get(inNode.Type).Inputs[inIndex].Name);
+				editor.MarkChanged();
+			}
+			else if (pickedEdge != null) {
+				if (snapNode != null || HitNode(graph, table, world) != null)
+					graph.Edges.Insert(Math.Min(pickedIndex, graph.Edges.Count), pickedEdge);
+				else
+					editor.MarkChanged();
+			}
+			pickedEdge = null;
+		}
+
+		private void DrawCurve(SpriteBatch spriteBatch, Vector2 a, Vector2 d, Color color, float thickness)
+		{
+			Vector2[] points = layout.WirePoints(a, d);
+			for (int i = 1; i < points.Length; i++)
+				UiDraw.Line(spriteBatch, points[i - 1], points[i], thickness, color);
+		}
+
+		// The wire being dragged: from the fixed end to the cursor, or to the port it would snap to (red when that connection is not allowed).
+		private void DrawWireDrag(SpriteBatch spriteBatch, NodeTable table, Vector2 world)
+		{
+			NodeDef def = wiring ? table?.Get(wireNode.Type) : null;
+			if (def == null)
+				return;
+			PortDef port = wireFromOutput ? def.Outputs[wirePort] : def.Inputs[wirePort];
+			Vector2 anchor = wireFromOutput ? layout.OutputPort(wireNode, wirePort) : layout.InputPort(wireNode, wirePort);
+			Vector2 free = world;
+			Color color = Controls.PortColor(port.Type);
+			if (snapNode != null) {
+				free = wireFromOutput ? layout.InputPort(snapNode, snapIndex) : layout.OutputPort(snapNode, snapIndex);
+				if (!snapValid)
+					color = Controls.SnapInvalid;
+			}
+			if (wireFromOutput)
+				DrawCurve(spriteBatch, anchor, free, color, Controls.WireThickness);
+			else
+				DrawCurve(spriteBatch, free, anchor, color, Controls.WireThickness);
+		}
+
+		private void DrawPort(SpriteBatch spriteBatch, GraphNode node, int index, bool isOutput, Vector2 port, Color color)
+		{
+			EditorControls c = Controls;
+			bool hover = node == hoverNode && index == hoverIndex && isOutput == hoverIsOutput;
+			bool anchor = wiring && node == wireNode && index == wirePort && isOutput == wireFromOutput;
+			bool snap = wiring && node == snapNode && index == snapIndex && isOutput != wireFromOutput;
+			Color ring = c.NodeBorder;
+			float grow = 1f;
+			if (snap) {
+				ring = snapValid ? c.SnapValid : c.SnapInvalid;
+				grow = 1.5f;
+			}
+			else if (hover || anchor) {
+				ring = Color.White;
+				grow = 1.35f;
+			}
+			Vector2 dot = new Vector2(c.PortRadius * 2f * grow);
+			Vector2 border = new Vector2(c.BorderWidth);
+			UiDraw.FillF(spriteBatch, port - dot / 2f - border, dot + border * 2f, ring);
+			UiDraw.FillF(spriteBatch, port - dot / 2f, dot, color);
+		}
+
+		// The temporary "+ Node" list: every node-table entry, in columns that fit the canvas height, in the canvas corner.
+		private List<KeyValuePair<NodeDef, Rectangle>> BuildMenu(NodeTable table, Rectangle canvasRect, out Rectangle menuRect)
+		{
+			EditorControls c = Controls;
+			List<NodeDef> defs = table.All.ToList();
+			int perColumn = Math.Max(1, (canvasRect.Height - 8) / c.MenuItemHeight);
+			int columns = (defs.Count + perColumn - 1) / perColumn;
+			menuRect = new Rectangle(canvasRect.X + 4, canvasRect.Y + 4, columns * c.MenuColumnWidth, Math.Min(defs.Count, perColumn) * c.MenuItemHeight);
+			List<KeyValuePair<NodeDef, Rectangle>> items = new List<KeyValuePair<NodeDef, Rectangle>>();
+			for (int i = 0; i < defs.Count; i++)
+				items.Add(new KeyValuePair<NodeDef, Rectangle>(defs[i], new Rectangle(menuRect.X + i / perColumn * c.MenuColumnWidth, menuRect.Y + i % perColumn * c.MenuItemHeight, c.MenuColumnWidth, c.MenuItemHeight)));
+			return items;
+		}
+
+		// A new node goes in the middle of the visible canvas, nudged so it never lands exactly on another one, and is selected.
+		private void AddNodeFromMenu(EditorSystem editor, GraphModel graph, NodeTable table, NodeDef def, Vector2 canvasSize)
+		{
+			Vector2 position = (canvasSize / 2f - pan) / zoom - layout.Size(def) / 2f;
+			position = new Vector2((float)Math.Round(position.X), (float)Math.Round(position.Y));
+			while (graph.Nodes.Any(n => Math.Abs(n.X - position.X) < 8f && Math.Abs(n.Y - position.Y) < 8f))
+				position += new Vector2(24f, 24f);
+			selected = editing.AddNode(graph, table, def, position);
+			selectedEdge = null;
+			editor.MarkChanged();
 		}
 
 		private Vector2 ToWorld(Vector2 uiPoint, Vector2 canvasOrigin)
@@ -303,40 +534,15 @@ namespace tShader.Editor
 		// Returns how many wires could not be drawn (unknown node, node type or port name); the status bar shows that count.
 		private int DrawWires(SpriteBatch spriteBatch, GraphModel graph, NodeTable table)
 		{
-			Dictionary<string, GraphNode> byId = new Dictionary<string, GraphNode>();
-			foreach (GraphNode node in graph.Nodes) {
-				if (node.Id != null && !byId.ContainsKey(node.Id))
-					byId.Add(node.Id, node);
-			}
+			Dictionary<string, GraphNode> byId = layout.NodesById(graph);
 			int skipped = 0;
 			foreach (GraphEdge edge in graph.Edges) {
-				if (edge.FromNode == null || edge.ToNode == null || !byId.TryGetValue(edge.FromNode, out GraphNode source) || !byId.TryGetValue(edge.ToNode, out GraphNode target)) {
+				if (!layout.EdgeEnds(byId, table, edge, out Vector2 start, out Vector2 end, out PortType type)) {
 					skipped++;
 					continue;
 				}
-				NodeDef fromDef = table?.Get(source.Type);
-				NodeDef toDef = table?.Get(target.Type);
-				int outIndex = fromDef == null ? -1 : fromDef.Outputs.FindIndex(p => p.Name == edge.FromPort);
-				int inIndex = toDef == null ? -1 : toDef.Inputs.FindIndex(p => p.Name == edge.ToPort);
-				if (outIndex < 0 || inIndex < 0) {
-					skipped++;
-					continue;
-				}
-				Vector2 a = layout.OutputPort(source, outIndex);
-				Vector2 d = layout.InputPort(target, inIndex);
-				float reach = Math.Max(40f, Math.Abs(d.X - a.X) * 0.5f);
-				Vector2 b = a + new Vector2(reach, 0f);
-				Vector2 cc = d - new Vector2(reach, 0f);
-				Color color = Controls.PortColor(fromDef.Outputs[outIndex].Type);
-				Vector2 last = a;
-				int segments = Math.Max(2, Controls.WireSegments);
-				for (int i = 1; i <= segments; i++) {
-					float t = i / (float)segments;
-					float u = 1f - t;
-					Vector2 point = u * u * u * a + 3f * u * u * t * b + 3f * u * t * t * cc + t * t * t * d;
-					UiDraw.Line(spriteBatch, last, point, Controls.WireThickness, color);
-					last = point;
-				}
+				bool isSelected = edge == selectedEdge;
+				DrawCurve(spriteBatch, start, end, isSelected ? Controls.SelectedBorder : Controls.PortColor(type), isSelected ? Controls.WireThickness * Controls.SelectedWireScale : Controls.WireThickness);
 			}
 			return skipped;
 		}
@@ -372,15 +578,13 @@ namespace tShader.Editor
 			Vector2 dot = new Vector2(c.PortRadius * 2f);
 			for (int i = 0; i < def.Inputs.Count; i++) {
 				Vector2 port = layout.InputPort(node, i);
-				UiDraw.FillF(spriteBatch, port - dot / 2f - border, dot + border * 2f, c.NodeBorder);
-				UiDraw.FillF(spriteBatch, port - dot / 2f, dot, c.PortColor(def.Inputs[i].Type));
+				DrawPort(spriteBatch, node, i, false, port, c.PortColor(def.Inputs[i].Type));
 				if (text)
 					UiDraw.Text(spriteBatch, UiDraw.Fit(def.Inputs[i].Name, c.TextScale, (int)(nodeSize.X / 2f - 12f)), new Vector2(port.X + c.PortRadius + 4f, layout.RowTop(node, i) + c.TextTopOffset), Color.White, c.TextScale);
 			}
 			for (int i = 0; i < def.Outputs.Count; i++) {
 				Vector2 port = layout.OutputPort(node, i);
-				UiDraw.FillF(spriteBatch, port - dot / 2f - border, dot + border * 2f, c.NodeBorder);
-				UiDraw.FillF(spriteBatch, port - dot / 2f, dot, c.PortColor(def.Outputs[i].Type));
+				DrawPort(spriteBatch, node, i, true, port, c.PortColor(def.Outputs[i].Type));
 				if (text) {
 					string label = UiDraw.Fit(def.Outputs[i].Name, c.TextScale, (int)(nodeSize.X / 2f - 12f));
 					UiDraw.Text(spriteBatch, label, new Vector2(port.X - c.PortRadius - 4f - UiDraw.TextWidth(label, c.TextScale), layout.RowTop(node, i) + c.TextTopOffset), Color.White, c.TextScale);

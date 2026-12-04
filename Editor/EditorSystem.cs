@@ -1,10 +1,15 @@
 ﻿using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Terraria;
+using Terraria.GameInput;
 using Terraria.ModLoader;
 using Terraria.UI;
 using tShader.Common;
+using tShader.Core.Codegen;
+using tShader.Core.Compile;
 using tShader.Core.Graph;
+using tShader.Preview;
 
 namespace tShader.Editor
 {
@@ -16,6 +21,18 @@ namespace tShader.Editor
 
 		public bool Visible { get; private set; }
 		public GraphModel Graph { get; private set; }
+		// File name (no extension) the generated shader gets under Assets\Generated: the graph file's name, or "Untitled" for a new graph.
+		public string SourceName { get; private set; } = "Untitled";
+		// What the Compile button last reported (a reply starting with "Preview" is a success), shown in the status bar.
+		public string LastMessage { get; private set; } = "";
+		public bool LastOk { get; private set; }
+		// Set by the panel on every draw: the cursor is over the window or a drag that started in it is running. Read in PostUpdateInput.
+		public bool MouseCaptured { get; set; }
+
+		private int version;
+		private int signatureVersion = -1;
+		private string currentSignature;
+		private string compiledSignature;
 
 		public void Show()
 		{
@@ -51,13 +68,86 @@ namespace tShader.Editor
 			if (loaded.Error != null)
 				return loaded.Error;
 			Graph = loaded.Graph;
+			SourceName = Path.GetFileNameWithoutExtension(loaded.FullPath);
+			ResetCompileState();
 			Show();
 			return "Editor: opened " + Graph.Name + " (" + Graph.Nodes.Count + " node(s), " + Graph.Edges.Count + " wire(s)). Changes are not saved yet (save arrives in P4b).";
+		}
+
+		private void ResetCompileState()
+		{
+			compiledSignature = null;
+			LastMessage = "";
+			LastOk = false;
+			version++;
+		}
+
+		// Call after any change that can alter the generated shader (wires, nodes). Moving a node is not one.
+		public void MarkChanged()
+		{
+			version++;
+		}
+
+		// True when the graph differs from what the last successful Compile sent (or nothing was compiled yet). Uses GraphSignature, so values and positions do not count.
+		public bool IsDirty(NodeTable table)
+		{
+			if (Graph == null || table == null)
+				return false;
+			if (signatureVersion != version) {
+				currentSignature = new GraphSignature().Of(Graph, table);
+				signatureVersion = version;
+			}
+			return compiledSignature != currentSignature;
+		}
+
+		// The Compile button: hands the graph to the preview (which regenerates the HLSL, recompiles with fxc and shows the result).
+		public string Compile()
+		{
+			if (!DevToolGuard.Allowed || Graph == null)
+				return "tShader editor only runs in singleplayer.";
+			NodeTable table = ModContent.GetInstance<NodeTableSystem>().Table;
+			string folder = ModSourceFinder.Find(Mod);
+			string reply;
+			if (table == null)
+				reply = "Node table not loaded.";
+			else if (folder == null)
+				reply = "Mod source folder not found (see client.log).";
+			else {
+				string root = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+				reply = ModContent.GetInstance<PreviewSystem>().Submit(Graph, root, SourceName, true);
+				if (reply.StartsWith("Preview")) {
+					IsDirty(table);
+					compiledSignature = currentSignature;
+				}
+			}
+			LastOk = reply.StartsWith("Preview");
+			LastMessage = reply;
+			return reply;
+		}
+
+		// Middle mouse is not covered by Player.mouseInterface, so a hook (or anything else) bound to it would still fire while the player clicks in the editor.
+		// This runs after the input is read and before the player uses it: any trigger bound to a blocked mouse button is switched off while the cursor is
+		// over the window. MouseCaptured comes from the last draw, so it is one frame behind, which does not matter for a cursor that is already there.
+		public override void PostUpdateInput()
+		{
+			if (!MouseCaptured || !Visible || !DevToolGuard.Allowed || Main.gameMenu)
+				return;
+			string[] blocked = panel.Controls.BlockedMouseBindings;
+			if (!PlayerInput.CurrentProfile.InputModes.TryGetValue(InputMode.Keyboard, out KeyConfiguration config))
+				return;
+			foreach (string name in PlayerInput.Triggers.Current.KeyStatus.Keys.ToList()) {
+				if (!config.KeyStatus.TryGetValue(name, out List<string> bindings) || !bindings.Any(binding => blocked.Contains(binding)))
+					continue;
+				PlayerInput.Triggers.Current.KeyStatus[name] = false;
+				PlayerInput.Triggers.JustPressed.KeyStatus[name] = false;
+			}
 		}
 
 		private void NewGraph()
 		{
 			Graph = new GraphModel { Name = "Untitled" };
+			SourceName = "Untitled";
+			ResetCompileState();
 			Graph.Nodes.Add(new GraphNode { Id = "n1", Type = "Output", X = 200f, Y = 0f });
 		}
 

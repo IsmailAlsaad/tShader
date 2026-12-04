@@ -7,7 +7,7 @@ Legend: `[ ]` not started, `[~]` applied untested, `[x]` tested done. One chat =
 - [x] P1 Compile loop (P1a, P1b, P1c tested)
 - [x] P2 Codegen (graph JSON to HLSL, 15 nodes): P2a to P2d tested
 - [x] P3 Preview (quad panel, parameter-only value edits): P3a to P3c tested in game (P3c = UI-scale mouse fix)
-- [~] P4a Editor UI: canvas, nodes, wires (P4a1 canvas and nodes applied untested; P4a2 wires, delete, add node and compile not started)
+- [~] P4a Editor UI: canvas, nodes, wires (P4a1 canvas and nodes applied untested; P4a2 wires, delete, add node, compile and the middle-click fix applied untested)
 - [ ] P4b Editor UI: search menu, pickers, save/load
 - [ ] P5 Export and polish
 
@@ -152,13 +152,21 @@ fxc source: `fxc.exe` is Microsoft's binary (the copy in the Luminance repo is t
 - Shared helpers extracted in P4a1 (rule 7): `Common/UiSpace.cs` (visible UI size) and `Common/UiDraw.cs` (fill, line, text, fit, button); `PreviewPanel` forwards its private helpers to them.
 **Patches:**
 1. P4a1 [~]: `Common/UiSpace.cs`, `Common/UiDraw.cs`, `Editor/EditorControls.cs`, `EditorLayout.cs`, `EditorSystem.cs`, `EditorPanel.cs`; `/tshader editor`; window, pan, zoom, fit, nodes and existing wires drawn, select and drag nodes.
-2. P4a2 [ ]: ports, wire drag and snap, delete, "+ Node" list, Compile button and dirty indicator; `PreviewSystem.Submit` made public.
+2. P4a2 [~]: ports, wire drag and snap, delete, "+ Node" list, Compile button and dirty indicator; `PreviewSystem.Submit` made public. New: `Editor/GraphEditing.cs` (connect, delete, add; cycle and width rules), wire geometry and hit tests in `EditorLayout`.
+3. P4a2 also fixes a P4a1 bug: the Grapple hook (bound to middle mouse) fired when middle-clicking in the window, because `mouseInterface` only blocks left and right. `EditorSystem.PostUpdateInput` now switches off every trigger bound to a mouse binding listed in `EditorControls.BlockedMouseBindings` ("Mouse3") while the cursor is over the window (the panel reports that each draw, so it is one frame behind). The preview panel has the same hole and is not changed here.
 **Test checklist:**
 - [ ] P4a1: `/tshader editor` opens the window (hides it again on a second call); `/tshader editor dissolve_noise` and `/tshader editor kitchen_sink` show every node with ports, labels, values and all wires, framed to fit.
 - [ ] P4a1: the window drags by its title, resizes from the bottom-right corner, never leaves the screen, and stays correct at UI scale 75%, 100%, 150% and the maximum (clicks land where the cursor is).
 - [ ] P4a1: nothing draws outside the canvas rectangle (clipping), and the player does not swing an item or scroll the hotbar while the cursor is over the window.
 - [ ] P4a1: `/tshader editor new` shows one Output node; the Fit button and F frame the graph; the title says the graph name.
 - [ ] Pan/zoom feels stable; nodes stay under the cursor while dragging.
+- [ ] P4a2: middle-clicking and middle-dragging inside the window no longer throws the hook (or triggers anything else bound to middle mouse); outside the window the hook works as before.
+- [ ] P4a2: dragging from an output port (or a free input) shows a wire that snaps to the closest port of the other kind (green ring when allowed, red wire and ring when not); releasing on a green ring connects; releasing anywhere else does nothing.
+- [ ] P4a2: dragging from a connected input picks the wire up; dropping it on another valid input moves it, on empty canvas deletes it, on an invalid port or a node puts it back.
+- [ ] P4a2: connecting onto an occupied input replaces the old wire; one output can feed several inputs; a wire that would close a loop (or connect a node to itself) is refused.
+- [ ] P4a2: click a wire to select it (thicker, gold), Delete or Backspace removes it; same for a node, and deleting a node removes its wires.
+- [ ] P4a2: "+ Node" lists the 15 node types; picking one drops a selected node in the middle of the canvas (never exactly on top of another); two Float nodes get different names (Value, Value2).
+- [ ] P4a2: build a graph from `/tshader editor new` with the mouse (UV, TextureSample, Output), press Compile: the preview opens, the status line says "Preview ...", and the button stops being orange; moving a node does not turn it orange, adding or rewiring does.
 - [ ] A wire can only connect compatible ports; invalid drops do nothing.
 - [ ] Deleting a node removes its wires.
 

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using tShader.Core.Codegen;
 using tShader.Core.Graph;
@@ -54,6 +55,119 @@ namespace tShader.Editor
 		{
 			Vector2 size = Size(def);
 			return point.X >= node.X && point.X <= node.X + size.X && point.Y >= node.Y && point.Y <= node.Y + size.Y;
+		}
+
+		public Dictionary<string, GraphNode> NodesById(GraphModel graph)
+		{
+			Dictionary<string, GraphNode> byId = new Dictionary<string, GraphNode>();
+			foreach (GraphNode node in graph.Nodes) {
+				if (node.Id != null && !byId.ContainsKey(node.Id))
+					byId.Add(node.Id, node);
+			}
+			return byId;
+		}
+
+		// Where a wire starts (output port) and ends (input port) and what it carries. False when it names an unknown node, node type or port.
+		public bool EdgeEnds(Dictionary<string, GraphNode> byId, NodeTable table, GraphEdge edge, out Vector2 start, out Vector2 end, out PortType type)
+		{
+			start = Vector2.Zero;
+			end = Vector2.Zero;
+			type = PortType.Float;
+			if (edge.FromNode == null || edge.ToNode == null || !byId.TryGetValue(edge.FromNode, out GraphNode source) || !byId.TryGetValue(edge.ToNode, out GraphNode target))
+				return false;
+			NodeDef sourceDef = table?.Get(source.Type);
+			NodeDef targetDef = table?.Get(target.Type);
+			int outIndex = sourceDef == null ? -1 : sourceDef.Outputs.FindIndex(p => p.Name == edge.FromPort);
+			int inIndex = targetDef == null ? -1 : targetDef.Inputs.FindIndex(p => p.Name == edge.ToPort);
+			if (outIndex < 0 || inIndex < 0)
+				return false;
+			start = OutputPort(source, outIndex);
+			end = InputPort(target, inIndex);
+			type = sourceDef.Outputs[outIndex].Type;
+			return true;
+		}
+
+		// The curve of a wire: it leaves a to the right and enters d from the left. Drawing and hit-testing use the same points.
+		public Vector2[] WirePoints(Vector2 a, Vector2 d)
+		{
+			int segments = Math.Max(2, controls.WireSegments);
+			float reach = Math.Max(40f, Math.Abs(d.X - a.X) * 0.5f);
+			Vector2 b = a + new Vector2(reach, 0f);
+			Vector2 c = d - new Vector2(reach, 0f);
+			Vector2[] points = new Vector2[segments + 1];
+			points[0] = a;
+			for (int i = 1; i <= segments; i++) {
+				float t = i / (float)segments;
+				float u = 1f - t;
+				points[i] = u * u * u * a + 3f * u * u * t * b + 3f * u * t * t * c + t * t * t * d;
+			}
+			return points;
+		}
+
+		// The closest port within radius of a point. outputs: true = only outputs, false = only inputs, null = both. exclude skips one node's ports.
+		public bool FindPort(GraphModel graph, NodeTable table, Vector2 point, float radius, bool? outputs, GraphNode exclude, out GraphNode node, out int index, out bool isOutput)
+		{
+			node = null;
+			index = -1;
+			isOutput = false;
+			float best = radius;
+			foreach (GraphNode candidate in graph.Nodes) {
+				NodeDef def = table?.Get(candidate.Type);
+				if (candidate == exclude || def == null)
+					continue;
+				if (!outputs.HasValue || outputs.Value) {
+					for (int i = 0; i < def.Outputs.Count; i++) {
+						float distance = Vector2.Distance(OutputPort(candidate, i), point);
+						if (distance <= best) {
+							best = distance;
+							node = candidate;
+							index = i;
+							isOutput = true;
+						}
+					}
+				}
+				if (!outputs.HasValue || !outputs.Value) {
+					for (int i = 0; i < def.Inputs.Count; i++) {
+						float distance = Vector2.Distance(InputPort(candidate, i), point);
+						if (distance <= best) {
+							best = distance;
+							node = candidate;
+							index = i;
+							isOutput = false;
+						}
+					}
+				}
+			}
+			return node != null;
+		}
+
+		// The wire closest to a point, within radius, or null.
+		public GraphEdge HitEdge(GraphModel graph, NodeTable table, Vector2 point, float radius)
+		{
+			Dictionary<string, GraphNode> byId = NodesById(graph);
+			GraphEdge hit = null;
+			float best = radius;
+			foreach (GraphEdge edge in graph.Edges) {
+				if (!EdgeEnds(byId, table, edge, out Vector2 start, out Vector2 end, out PortType type))
+					continue;
+				Vector2[] points = WirePoints(start, end);
+				for (int i = 1; i < points.Length; i++) {
+					float distance = DistanceToSegment(point, points[i - 1], points[i]);
+					if (distance <= best) {
+						best = distance;
+						hit = edge;
+					}
+				}
+			}
+			return hit;
+		}
+
+		private float DistanceToSegment(Vector2 p, Vector2 a, Vector2 b)
+		{
+			Vector2 ab = b - a;
+			float lengthSquared = ab.LengthSquared();
+			float t = lengthSquared < 0.0001f ? 0f : MathHelper.Clamp(Vector2.Dot(p - a, ab) / lengthSquared, 0f, 1f);
+			return Vector2.Distance(p, a + ab * t);
 		}
 	}
 }

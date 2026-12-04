@@ -1,0 +1,112 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.Xna.Framework;
+using tShader.Core.Codegen;
+using tShader.Core.Graph;
+
+namespace tShader.Editor
+{
+	// P4a2: what the editor does to the graph, with no drawing and no input: connect, delete, add. The rules that decide whether a wire is
+	// allowed live here and in PortRules (shared with the generator), so the panel only asks.
+	public class GraphEditing
+	{
+		private readonly NodeValueReader reader = new NodeValueReader();
+
+		public GraphEdge EdgeInto(GraphModel graph, string nodeId, string portName)
+		{
+			return graph.Edges.FirstOrDefault(e => e.ToNode == nodeId && e.ToPort == portName);
+		}
+
+		// A wire from an output to an input is allowed when: different nodes, PortRules says the widths fit, and it would not close a loop.
+		// A Dynamic output counts as a scalar here (its real width depends on its inputs), so a few widening mistakes are only caught by the
+		// type checker when you press Compile; the message then names the node.
+		public bool CanConnect(GraphModel graph, NodeTable table, GraphNode outNode, int outIndex, GraphNode inNode, int inIndex)
+		{
+			if (outNode == inNode)
+				return false;
+			NodeDef outDef = table.Get(outNode.Type);
+			NodeDef inDef = table.Get(inNode.Type);
+			if (outDef == null || inDef == null || outIndex < 0 || outIndex >= outDef.Outputs.Count || inIndex < 0 || inIndex >= inDef.Inputs.Count)
+				return false;
+			if (!PortRules.CanConnect(outDef.Outputs[outIndex].Type, inDef.Inputs[inIndex].Type))
+				return false;
+			return !Reaches(graph, inNode.Id, outNode.Id);
+		}
+
+		// True when following wires downstream from startId arrives at targetId (connecting target -> start would then make a loop).
+		private bool Reaches(GraphModel graph, string startId, string targetId)
+		{
+			HashSet<string> seen = new HashSet<string>();
+			Stack<string> stack = new Stack<string>();
+			stack.Push(startId);
+			while (stack.Count > 0) {
+				string id = stack.Pop();
+				if (id == targetId)
+					return true;
+				if (!seen.Add(id))
+					continue;
+				foreach (GraphEdge edge in graph.Edges) {
+					if (edge.FromNode == id)
+						stack.Push(edge.ToNode);
+				}
+			}
+			return false;
+		}
+
+		// An input takes one wire: connecting onto an occupied input replaces the old wire.
+		public void Connect(GraphModel graph, GraphNode outNode, string outPort, GraphNode inNode, string inPort)
+		{
+			graph.Edges.RemoveAll(e => e.ToNode == inNode.Id && e.ToPort == inPort);
+			graph.Edges.Add(new GraphEdge { FromNode = outNode.Id, FromPort = outPort, ToNode = inNode.Id, ToPort = inPort });
+		}
+
+		public void RemoveNode(GraphModel graph, GraphNode node)
+		{
+			graph.Edges.RemoveAll(e => e.FromNode == node.Id || e.ToNode == node.Id);
+			graph.Nodes.Remove(node);
+		}
+
+		// New nodes get the next free id "n<number>". A property node (Float, Color) also gets a property name nobody else uses,
+		// because two exposed properties with one name are a type-check error.
+		public GraphNode AddNode(GraphModel graph, NodeTable table, NodeDef def, Vector2 position)
+		{
+			GraphNode node = new GraphNode { Id = NextId(graph), Type = def.Type, X = position.X, Y = position.Y };
+			if (def.IsProperty) {
+				ValueDef nameDef = def.Values.FirstOrDefault(v => v.Key == "name");
+				if (nameDef != null)
+					node.Values.Add(new NodeValue { Key = "name", Text = UniqueName(graph, table, nameDef.TextDefault ?? def.Type) });
+			}
+			graph.Nodes.Add(node);
+			return node;
+		}
+
+		private string NextId(GraphModel graph)
+		{
+			HashSet<string> ids = new HashSet<string>(graph.Nodes.Where(n => n.Id != null).Select(n => n.Id));
+			int next = 1;
+			foreach (string id in ids) {
+				if (id.Length > 1 && id[0] == 'n' && int.TryParse(id.Substring(1), out int number) && number >= next)
+					next = number + 1;
+			}
+			while (ids.Contains("n" + next))
+				next++;
+			return "n" + next;
+		}
+
+		private string UniqueName(GraphModel graph, NodeTable table, string baseName)
+		{
+			HashSet<string> used = new HashSet<string>();
+			foreach (GraphNode node in graph.Nodes) {
+				NodeDef def = table.Get(node.Type);
+				if (def != null && def.IsProperty)
+					used.Add(reader.Text(node, def, "name"));
+			}
+			string name = baseName;
+			int counter = 2;
+			while (used.Contains(name))
+				name = baseName + counter++;
+			return name;
+		}
+	}
+}

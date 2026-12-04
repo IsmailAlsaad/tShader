@@ -14,6 +14,11 @@ namespace tShader.Editor
 		public bool PanWithMiddleMouse => true;
 		public Keys PanModifierKey => Keys.LeftAlt;
 		public Keys FitKey => Keys.F;
+		public Keys DeleteKey => Keys.Delete;
+		public Keys DeleteKeyAlt => Keys.Back;
+		// Mouse bindings the game must not react to while the cursor is over the editor. The Grapple hook is often bound to the middle button
+		// ("Mouse3"); mouseInterface only stops left and right. Add "Mouse4" / "Mouse5" here if you bind those too.
+		public string[] BlockedMouseBindings => new[] { "Mouse3" };
 
 		// zoom
 		public float ZoomStart => 1f;
@@ -25,13 +30,21 @@ namespace tShader.Editor
 		public float TextHideZoom => 0.35f;
 		public float FitPadding => 40f;
 
+		// wiring, in screen pixels (divided by the zoom to get canvas units, so they feel the same at any zoom)
+		public float PortHitPixels => 10f;
+		public float SnapPixels => 26f;
+		public float WireHitPixels => 7f;
+
 		// panel (UI units)
 		public Vector2 PanelStartPosition => new Vector2(480f, 120f);
 		public Vector2 PanelStartSize => new Vector2(640f, 420f);
-		public Vector2 PanelMinSize => new Vector2(360f, 240f);
+		public Vector2 PanelMinSize => new Vector2(420f, 240f);
 		public int TitleHeight => 26;
-		public int StatusHeight => 20;
+		public int StatusHeight => 36;
 		public int GripSize => 14;
+		// the temporary "+ Node" list (P4b replaces it with the search menu)
+		public int MenuItemHeight => 20;
+		public int MenuColumnWidth => 150;
 
 		// node layout (canvas units, so they scale with zoom)
 		public float NodeWidth => 170f;
@@ -56,6 +69,7 @@ namespace tShader.Editor
 		// wires
 		public float WireThickness => 2.5f;
 		public int WireSegments => 24;
+		public float SelectedWireScale => 1.7f;
 
 		// colors
 		public Color PanelColor => new Color(20, 24, 36) * 0.95f;
@@ -69,6 +83,10 @@ namespace tShader.Editor
 		public Color SelectedBorder => new Color(255, 214, 90);
 		public Color ValueText => new Color(170, 176, 196);
 		public Color UnknownHeader => new Color(130, 40, 40);
+		public Color SnapValid => new Color(120, 235, 140);
+		public Color SnapInvalid => new Color(235, 90, 90);
+		public Color DirtyButton => new Color(190, 110, 40);
+		public Color MenuColor => new Color(24, 28, 42);
 
 		public Color HeaderColor(NodeDef def)
 		{

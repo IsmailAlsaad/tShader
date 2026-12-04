@@ -98,7 +98,7 @@ namespace tShader.Preview
 
 		// Takes a graph (from the file now, from the P4 editor later) and shows it. Returns a reply starting with "Preview" on success.
 		// On a problem the previous graph and shader stay as they were and Message says what went wrong.
-		private string Submit(GraphModel graph, string root, string baseName, bool show)
+		public string Submit(GraphModel graph, string root, string baseName, bool show)
 		{
 			NodeTable table = ModContent.GetInstance<NodeTableSystem>().Table;
 			if (table == null)

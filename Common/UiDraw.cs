@@ -60,10 +60,10 @@ namespace tShader.Common
 		}
 
 		// A flat button. Returns true on the frame it is clicked (hover and click).
-		public static bool Button(SpriteBatch spriteBatch, Rectangle rect, string label, Vector2 mouse, bool click)
+		public static bool Button(SpriteBatch spriteBatch, Rectangle rect, string label, Vector2 mouse, bool click, Color? normal = null)
 		{
 			bool hover = rect.Contains(mouse.ToPoint());
-			Fill(spriteBatch, rect, hover ? new Color(70, 90, 140) : new Color(48, 60, 96));
+			Fill(spriteBatch, rect, hover ? (normal.HasValue ? Color.Lerp(normal.Value, Color.White, 0.25f) : new Color(70, 90, 140)) : (normal ?? new Color(48, 60, 96)));
 			string shown = Fit(label, 0.8f, rect.Width - 8);
 			Text(spriteBatch, shown, new Vector2(rect.X + (rect.Width - TextWidth(shown, 0.8f)) / 2f, rect.Y + 3f), Color.White, 0.8f);
 			return hover && click;

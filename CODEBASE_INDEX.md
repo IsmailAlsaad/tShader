@@ -1,10 +1,10 @@
 # CODEBASE INDEX - tShader
-generated 2026-12-04 | 35 .cs files | regenerate: `python index_codebase.py` (project root)
+generated 2026-12-04 | 36 .cs files | regenerate: `python index_codebase.py` (project root)
 
 Legend: `+` public `#` protected `~` internal | s=static ab=abstract v=virtual ov=override c=const | `Name(Types)` method, `Name:Type` field/prop | `uses:` other project types used in file | `ns!=X` namespace differs from folder path (matters for `using`) | no line numbers: grep the name | private members and SetDefaults/SetStaticDefaults omitted
 
 ## Most-referenced types (files referencing them)
-NodeDef(12) GraphModel(12) GraphNode(11) NodeTable(10) DevToolGuard(8) ValueDef(6) PortType(6) NodeValue(6) GraphEdge(6) PortDef(5) NodeTableSystem(5) NameRules(4) GraphLoader(4) GraphLoadResult(4) ShaderWatcher(3) ShaderHelper(3) PortRules(3) NodeValueReader(3) ModSourceFinder(3) UiSpace(2)
+GraphModel(14) NodeTable(13) NodeDef(13) GraphNode(12) PortType(8) GraphEdge(8) DevToolGuard(8) ValueDef(7) NodeValue(7) PortDef(6) NodeTableSystem(6) PortRules(4) NodeValueReader(4) NameRules(4) ModSourceFinder(4) GraphLoader(4) GraphLoadResult(4) ShaderWatcher(3) ShaderHelper(3) PreviewSystem(3)
 
 ## Inheritance
 Project bases -> derived:
@@ -29,7 +29,7 @@ tModLoader/other bases -> project types:
     +IsIdentifier(string,bool)[s]
 **UiDraw.cs**
   static class UiDraw
-    +Fill(SpriteBatch,Rectangle,Color)[s] +FillF(SpriteBatch,Vector2,Vector2,Color)[s] +Line(SpriteBatch,Vector2,Vector2,float,Color)[s] +Text(SpriteBatch,string,Vector2,Color,float)[s] +TextWidth(string,float)[s] +Fit(string,float,int)[s] +Button(SpriteBatch,Rectangle,string,Vector2,bool)[s]
+    +Fill(SpriteBatch,Rectangle,Color)[s] +FillF(SpriteBatch,Vector2,Vector2,Color)[s] +Line(SpriteBatch,Vector2,Vector2,float,Color)[s] +Text(SpriteBatch,string,Vector2,Color,float)[s] +TextWidth(string,float)[s] +Fit(string,float,int)[s] +Button(SpriteBatch,Rectangle,string,Vector2,bool,Color?)[s]
 **UiSpace.cs**
   static class UiSpace
     +VisibleSize()[s]
@@ -139,16 +139,19 @@ tModLoader/other bases -> project types:
 ### Editor/
 **EditorControls.cs** uses: NodeDef, PortType
   class EditorControls
-    +PanWithMiddleMouse:bool +PanModifierKey:Keys +FitKey:Keys +ZoomStart:float +ZoomMin:float +ZoomMax:float +ZoomStep:float +TextHideZoom:float +FitPadding:float +PanelStartPosition:Vector2 +PanelStartSize:Vector2 +PanelMinSize:Vector2 +TitleHeight:int +StatusHeight:int +GripSize:int +NodeWidth:float +HeaderHeight:float +RowHeight:float +ValueRowHeight:float +NodeBottomPad:float +PortRadius:float +BorderWidth:float +TextScale:float +ValueTextScale:float +HeaderTextScale:float +TextTopOffset:float +GridSize:float +GridMajorEvery:int +GridMinPixels:float +WireThickness:float +WireSegments:int +PanelColor:Color +PanelBorder:Color +TitleColor:Color +CanvasColor:Color +GridColor:Color +GridMajorColor:Color +NodeBody:Color +NodeBorder:Color +SelectedBorder:Color +ValueText:Color +UnknownHeader:Color +HeaderColor(NodeDef) +PortColor(PortType)
-**EditorLayout.cs** uses: EditorControls, GraphNode, NodeDef
+    +PanWithMiddleMouse:bool +PanModifierKey:Keys +FitKey:Keys +DeleteKey:Keys +DeleteKeyAlt:Keys +BlockedMouseBindings:string +ZoomStart:float +ZoomMin:float +ZoomMax:float +ZoomStep:float +TextHideZoom:float +FitPadding:float +PortHitPixels:float +SnapPixels:float +WireHitPixels:float +PanelStartPosition:Vector2 +PanelStartSize:Vector2 +PanelMinSize:Vector2 +TitleHeight:int +StatusHeight:int +GripSize:int +MenuItemHeight:int +MenuColumnWidth:int +NodeWidth:float +HeaderHeight:float +RowHeight:float +ValueRowHeight:float +NodeBottomPad:float +PortRadius:float +BorderWidth:float +TextScale:float +ValueTextScale:float +HeaderTextScale:float +TextTopOffset:float +GridSize:float +GridMajorEvery:int +GridMinPixels:float +WireThickness:float +WireSegments:int +SelectedWireScale:float +PanelColor:Color +PanelBorder:Color +TitleColor:Color +CanvasColor:Color +GridColor:Color +GridMajorColor:Color +NodeBody:Color +NodeBorder:Color +SelectedBorder:Color +ValueText:Color +UnknownHeader:Color +SnapValid:Color +SnapInvalid:Color +DirtyButton:Color +MenuColor:Color +HeaderColor(NodeDef) +PortColor(PortType)
+**EditorLayout.cs** uses: EditorControls, GraphEdge, GraphModel, GraphNode, NodeDef, NodeTable, PortType
   class EditorLayout
-    +Rows(NodeDef) +Size(NodeDef) +RowTop(GraphNode,int) +InputPort(GraphNode,int) +OutputPort(GraphNode,int) +ValueTop(GraphNode,NodeDef,int) +Contains(GraphNode,NodeDef,Vector2)
-**EditorPanel.cs** uses: DevToolGuard, EditorControls, EditorLayout, EditorSystem, GraphEdge, GraphModel, GraphNode, NodeDef, NodeTable, NodeTableSystem, NodeValueReader, UiDraw, UiSpace, ValueDef
+    +Rows(NodeDef) +Size(NodeDef) +RowTop(GraphNode,int) +InputPort(GraphNode,int) +OutputPort(GraphNode,int) +ValueTop(GraphNode,NodeDef,int) +Contains(GraphNode,NodeDef,Vector2) +NodesById(GraphModel) +EdgeEnds(Dictionary<string, GraphNode>,NodeTable,GraphEdge,out Vector2,out Vector2,out PortType) +WirePoints(Vector2,Vector2) +FindPort(GraphModel,NodeTable,Vector2,float,bool?,GraphNode,out GraphNode,out int,out bool) +HitEdge(GraphModel,NodeTable,Vector2,float)
+**EditorPanel.cs** uses: DevToolGuard, EditorControls, EditorLayout, EditorSystem, GraphEdge, GraphEditing, GraphModel, GraphNode, NodeDef, NodeTable, NodeTableSystem, NodeValueReader, PortDef, PortType, UiDraw, UiSpace, ValueDef
   class EditorPanel
     +Controls:EditorControls +Draw(EditorSystem,SpriteBatch)
-**EditorSystem.cs** uses: DevToolGuard, EditorPanel, GraphLoadResult, GraphLoader, GraphModel, GraphNode
+**EditorSystem.cs** uses: DevToolGuard, EditorPanel, GraphLoadResult, GraphLoader, GraphModel, GraphNode, GraphSignature, ModSourceFinder, NodeTable, NodeTableSystem, PreviewSystem
   class EditorSystem : ModSystem
-    +Visible:bool +Graph:GraphModel +Show() +Hide() +RunCommand(string) +ModifyInterfaceLayers(List<GameInterfaceLayer>)[ov]
+    +Visible:bool +Graph:GraphModel +SourceName:string +LastMessage:string +LastOk:bool +MouseCaptured:bool +Show() +Hide() +RunCommand(string) +MarkChanged() +IsDirty(NodeTable) +Compile() +PostUpdateInput()[ov] +ModifyInterfaceLayers(List<GameInterfaceLayer>)[ov]
+**GraphEditing.cs** uses: GraphEdge, GraphModel, GraphNode, NodeDef, NodeTable, NodeValue, NodeValueReader, PortRules, ValueDef
+  class GraphEditing
+    +EdgeInto(GraphModel,string,string) +CanConnect(GraphModel,NodeTable,GraphNode,int,GraphNode,int) +Connect(GraphModel,GraphNode,string,GraphNode,string) +RemoveNode(GraphModel,GraphNode) +AddNode(GraphModel,NodeTable,NodeDef,Vector2)
 
 ### Preview/
 **PreviewPanel.cs** uses: DevToolGuard, PreviewParam, PreviewSystem, ShaderHelper, ShaderWatcher, UiDraw, UiSpace
@@ -159,7 +162,7 @@ tModLoader/other bases -> project types:
     +NodeId:string +Label:string +Parameter:string +IsColor:bool +Value:float +Min:float +Max:float
 **PreviewSystem.cs** uses: DevToolGuard, GenOutcome, GraphGen, GraphLoadResult, GraphLoader, GraphModel, GraphNode, GraphSignature, ModSourceFinder, NodeDef, NodeTable, NodeTableSystem, NodeValueReader, PortRules, PreviewPanel, PreviewParam, PreviewTextures, ShaderHelper, ShaderWatcher
   class PreviewSystem : ModSystem
-    +Visible:bool +Graph:GraphModel +Params:List<PreviewParam> +Slots:List<int> +Additive:bool +BlackBackdrop:bool +Message:string +Show() +Hide() +RunCommand(string) +Detach() +CheckAttached(ShaderWatcher) +SetValue(PreviewParam,int,float) +SlotLabel(int) +TextureFor(int) +CycleTexture(int) +ApplyTextures(ShaderHelper) +ModifyInterfaceLayers(List<GameInterfaceLayer>)[ov] +Unload()[ov]
+    +Visible:bool +Graph:GraphModel +Params:List<PreviewParam> +Slots:List<int> +Additive:bool +BlackBackdrop:bool +Message:string +Show() +Hide() +RunCommand(string) +Submit(GraphModel,string,string,bool) +Detach() +CheckAttached(ShaderWatcher) +SetValue(PreviewParam,int,float) +SlotLabel(int) +TextureFor(int) +CycleTexture(int) +ApplyTextures(ShaderHelper) +ModifyInterfaceLayers(List<GameInterfaceLayer>)[ov] +Unload()[ov]
 **PreviewTextures.cs**
   class PreviewTextures
     +Names:string +Has(string) +Get(string) +LoadFile(string,out string) +Dispose()
