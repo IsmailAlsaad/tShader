@@ -67,9 +67,16 @@ namespace tShader.Editor
 		public int CanvasButtonGap => 6;
 		// the cost readout turns orange from this fraction of the budget, red above 1
 		public float BudgetNearFraction => 0.8f;
-		// the temporary "+ Node" list (P4b replaces it with the search menu)
+		// popups: the node search menu, the node context menu and the rename box (UI units)
 		public int MenuItemHeight => 20;
-		public int MenuColumnWidth => 150;
+		public int MenuPadding => 4;
+		public int SearchWidth => 230;
+		public int SearchFieldHeight => 24;
+		public int SearchMaxRows => 10;
+		public int SearchMaxLength => 24;
+		public int NodeMenuWidth => 120;
+		public int RenameWidth => 240;
+		public int NameMaxLength => 32;
 
 		// node layout (canvas units, so they scale with zoom)
 		public float NodeWidth => 170f;
@@ -112,6 +119,10 @@ namespace tShader.Editor
 		public Color SnapInvalid => new Color(235, 90, 90);
 		public Color DirtyButton => new Color(190, 110, 40);
 		public Color MenuColor => new Color(24, 28, 42);
+		public Color MenuHover => new Color(70, 90, 140);
+		public Color FieldColor => new Color(12, 14, 22);
+		public Color MenuDim => new Color(140, 148, 172);
+		public Color ErrorText => new Color(240, 110, 110);
 		public Color MarqueeFill => new Color(120, 160, 255) * 0.18f;
 		public Color MarqueeBorder => new Color(150, 185, 255) * 0.9f;
 		public Color BudgetOk => new Color(210, 214, 226);

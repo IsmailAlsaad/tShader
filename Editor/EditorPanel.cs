@@ -64,8 +64,17 @@ namespace tShader.Editor
 		private readonly HashSet<GraphNode> boxBase = new HashSet<GraphNode>();
 
 		private readonly GraphEditing editing = new GraphEditing();
+		private readonly EditorMenus menus;
 		private GraphEdge selectedEdge;
-		private bool addMenuOpen;
+		private bool previousRight;
+		// what the open popup is for: the world point a picked node goes to (searchCentered: the middle of the canvas instead), the wire that opened the
+		// search menu (searchFromNode is its fixed end: port index and side; null when no wire is involved), and the node the node menu / rename box acts on
+		private Vector2 searchWorld;
+		private bool searchCentered;
+		private GraphNode searchFromNode;
+		private int searchFromPort;
+		private bool searchFromOutput;
+		private GraphNode menuNode;
 		// a wire being dragged: the end that stays put (node, port index, output or input) and, when it was picked up from an input, the wire it came from
 		private bool wiring;
 		private GraphNode wireNode;
@@ -84,6 +93,7 @@ namespace tShader.Editor
 		public EditorPanel()
 		{
 			layout = new EditorLayout(Controls);
+			menus = new EditorMenus(Controls);
 		}
 
 		public void Draw(EditorSystem editor, SpriteBatch spriteBatch)
@@ -94,6 +104,9 @@ namespace tShader.Editor
 			bool middle = Main.mouseMiddle;
 			bool middleClick = middle && !previousMiddle;
 			previousMiddle = middle;
+			bool right = Main.mouseRight;
+			bool rightClick = right && !previousRight;
+			previousRight = right;
 
 			GraphModel graph = editor.Graph;
 			NodeTable table = ModContent.GetInstance<NodeTableSystem>().Table;
@@ -106,7 +119,8 @@ namespace tShader.Editor
 				boxActive = false;
 				collapseTo = null;
 				wiring = false;
-				addMenuOpen = false;
+				menus.Close();
+				editor.TextCaptured = false;
 				editor.MouseCaptured = false;
 				return;
 			}
@@ -149,7 +163,7 @@ namespace tShader.Editor
 				boxActive = false;
 				collapseTo = null;
 				wiring = false;
-				addMenuOpen = false;
+				menus.Close();
 				FitView(graph, table, canvasSize);
 			}
 
@@ -219,17 +233,28 @@ namespace tShader.Editor
 			Rectangle nodeButtonRect = new Rectangle(compileRect.X - c.CanvasButtonGap - c.NodeButtonWidth, compileRect.Y, c.NodeButtonWidth, c.CanvasButtonHeight);
 			bool overButtons = !movingPanel && !resizing && (compileRect.Contains(mouse.ToPoint()) || nodeButtonRect.Contains(mouse.ToPoint()));
 			if (click && overButtons) {
-				if (compileRect.Contains(mouse.ToPoint()))
+				if (compileRect.Contains(mouse.ToPoint())) {
+					menus.Close();
 					editor.Compile();
-				else
-					addMenuOpen = !addMenuOpen;
+				}
+				else if (table != null) {
+					// + Node toggles the search menu; it opens upward from the button and the node goes to the middle of the canvas
+					bool wasOpen = menus.Kind == MenuKind.Search;
+					menus.Close();
+					if (!wasOpen) {
+						searchFromNode = null;
+						BeginSearch(graph, table, new Vector2(nodeButtonRect.X, nodeButtonRect.Y - 4), true, Vector2.Zero, true);
+					}
+				}
 				click = false;
 			}
 			bool ctrlDown = Main.keyState.IsKeyDown(c.CompileModifierKey) || Main.keyState.IsKeyDown(c.CompileModifierKeyAlt);
-			if (ctrlDown && Pressed(c.CompileKey) && panelRect.Contains(mouse.ToPoint()) && !Main.drawingPlayerChat)
+			// while a popup text field is open every editor hotkey is off (the typed letters, Backspace and Ctrl + V belong to the field)
+			bool typing = menus.TextActive;
+			if (ctrlDown && !typing && Pressed(c.CompileKey) && panelRect.Contains(mouse.ToPoint()) && !Main.drawingPlayerChat)
 				editor.Compile();
 			// Ctrl + C / Ctrl + V work while the cursor is over the window; paste drops the group's top-left at the cursor when it is over the canvas
-			if (ctrlDown && table != null && !wiring && !Main.drawingPlayerChat && panelRect.Contains(mouse.ToPoint())) {
+			if (ctrlDown && !typing && table != null && !wiring && !Main.drawingPlayerChat && panelRect.Contains(mouse.ToPoint())) {
 				if (Pressed(c.CopyKey))
 					CopySelection(editor, graph, table);
 				else if (Pressed(c.PasteKey))
@@ -237,34 +262,24 @@ namespace tShader.Editor
 			}
 
 			// canvas input
-			// the temporary "+ Node" list: any click closes it (picking an item first), and it covers the canvas under it
-			Rectangle menuRect = Rectangle.Empty;
-			List<KeyValuePair<NodeDef, Rectangle>> menuItems = addMenuOpen && table != null ? BuildMenu(table, canvasRect, out menuRect) : new List<KeyValuePair<NodeDef, Rectangle>>();
-			if (addMenuOpen && click) {
-				foreach (KeyValuePair<NodeDef, Rectangle> item in menuItems) {
-					if (item.Value.Contains(mouse.ToPoint())) {
-						AddNodeFromMenu(editor, graph, table, item.Key, canvasSize);
-						break;
-					}
-				}
-				addMenuOpen = false;
-				click = false;
+			// the popups (search menu, node menu, rename box) take every click while one is open and cover the canvas under them
+			if (table != null) {
+				MenuResult picked = menus.HandleInput(mouse, ref click, ref rightClick, canvasRect);
+				if (picked.Kind != MenuResultKind.None)
+					RunMenuResult(editor, graph, table, picked, canvasSize);
 			}
-			bool overCanvas = canvasRect.Contains(mouse.ToPoint()) && !movingPanel && !resizing && !overButtons && !(addMenuOpen && menuRect.Contains(mouse.ToPoint()));
+			editor.TextCaptured = menus.TextActive;
+			bool overCanvas = canvasRect.Contains(mouse.ToPoint()) && !movingPanel && !resizing && !overButtons && !menus.Covers(mouse);
 			if (overCanvas) {
 				PlayerInput.LockVanillaMouseScroll("tShader/Editor");
 				float notches = PlayerInput.ScrollWheelDeltaForUI / 120f;
 				if (notches != 0f)
 					ZoomAt(mouse - canvasOrigin, (float)Math.Pow(c.ZoomStep, notches));
-				if (Main.keyState.IsKeyDown(c.FitKey) && !Main.oldKeyState.IsKeyDown(c.FitKey))
+				if (!typing && Main.keyState.IsKeyDown(c.FitKey) && !Main.oldKeyState.IsKeyDown(c.FitKey))
 					FitView(graph, table, canvasSize);
-				if (!wiring && !Main.drawingPlayerChat && (Pressed(c.DeleteKey) || Pressed(c.DeleteKeyAlt))) {
+				if (!typing && !wiring && !Main.drawingPlayerChat && (Pressed(c.DeleteKey) || Pressed(c.DeleteKeyAlt))) {
 					if (selection.Count > 0) {
-						foreach (GraphNode node in selection.ToList())
-							editing.RemoveNode(graph, node);
-						selection.Clear();
-						draggedNode = null;
-						editor.MarkChanged();
+						DeleteSelection(editor, graph);
 					}
 					else if (selectedEdge != null) {
 						graph.Edges.Remove(selectedEdge);
@@ -340,12 +355,29 @@ namespace tShader.Editor
 					}
 				}
 			}
+			// right-click: on a node its menu (the clicked node joins the selection unless it is already in it), on empty canvas the search menu at the cursor
+			if (rightClick && overCanvas && table != null && !panning && !wiring && draggedNode == null && !boxPending) {
+				GraphNode rightHit = HitNode(graph, table, world);
+				if (rightHit != null) {
+					if (!selection.Contains(rightHit)) {
+						selection.Clear();
+						selection.Add(rightHit);
+					}
+					selectedEdge = null;
+					menuNode = rightHit;
+					menus.OpenNode(mouse);
+				}
+				else {
+					searchFromNode = null;
+					BeginSearch(graph, table, mouse, false, world, false);
+				}
+			}
 			if (wiring) {
 				// the port the wire would land on: the closest port of the other kind (never the fixed end's own node)
 				layout.FindPort(graph, table, world, c.SnapPixels / zoom, !wireFromOutput, wireNode, out snapNode, out snapIndex, out _);
 				snapValid = snapNode != null && (wireFromOutput ? editing.CanConnect(graph, table, wireNode, wirePort, snapNode, snapIndex) : editing.CanConnect(graph, table, snapNode, snapIndex, wireNode, wirePort));
 				if (!left) {
-					FinishWire(editor, graph, table, world);
+					FinishWire(editor, graph, table, world, mouse, overCanvas);
 					wiring = false;
 				}
 			}
@@ -406,6 +438,7 @@ namespace tShader.Editor
 				DrawGrid(spriteBatch, canvasSize);
 				skippedWires = DrawWires(spriteBatch, graph, table);
 				DrawWireDrag(spriteBatch, table, ToWorld(mouse, canvasOrigin));
+				DrawPendingWire(spriteBatch, table);
 				foreach (GraphNode node in graph.Nodes) {
 					if (!selection.Contains(node))
 						DrawNode(spriteBatch, node, table, canvasSize);
@@ -424,16 +457,7 @@ namespace tShader.Editor
 			// buttons, status bar and resize grip, in plain UI space again
 			UiDraw.Button(spriteBatch, nodeButtonRect, "+ Node", mouse, false);
 			UiDraw.Button(spriteBatch, compileRect, "Compile", mouse, false, dirty ? c.DirtyButton : (Color?)null);
-			if (addMenuOpen && menuItems.Count > 0) {
-				UiDraw.Fill(spriteBatch, new Rectangle(menuRect.X - 1, menuRect.Y - 1, menuRect.Width + 2, menuRect.Height + 2), c.PanelBorder);
-				UiDraw.Fill(spriteBatch, menuRect, c.MenuColor);
-				foreach (KeyValuePair<NodeDef, Rectangle> item in menuItems) {
-					if (item.Value.Contains(mouse.ToPoint()))
-						UiDraw.Fill(spriteBatch, item.Value, new Color(70, 90, 140));
-					UiDraw.Fill(spriteBatch, new Rectangle(item.Value.X, item.Value.Y, 4, item.Value.Height), c.HeaderColor(item.Key));
-					UiDraw.Text(spriteBatch, UiDraw.Fit(item.Key.DisplayName, 0.8f, item.Value.Width - 14), new Vector2(item.Value.X + 9, item.Value.Y + 2), Color.White, 0.8f);
-				}
-			}
+			menus.Draw(spriteBatch, mouse);
 
 			UiDraw.Fill(spriteBatch, statusRect, c.TitleColor);
 			GraphCostResult cost = editor.GetCost(table);
@@ -558,7 +582,7 @@ namespace tShader.Editor
 
 		// The drop. A valid snap connects (replacing whatever was on that input). Otherwise a new wire is simply discarded; a picked-up wire goes back
 		// where it was if it was dropped on a port or a node that does not accept it, and stays removed if it was dropped on empty canvas.
-		private void FinishWire(EditorSystem editor, GraphModel graph, NodeTable table, Vector2 world)
+		private void FinishWire(EditorSystem editor, GraphModel graph, NodeTable table, Vector2 world, Vector2 mouse, bool overCanvas)
 		{
 			if (snapNode != null && snapValid) {
 				GraphNode outNode = wireFromOutput ? wireNode : snapNode;
@@ -573,6 +597,14 @@ namespace tShader.Editor
 					graph.Edges.Insert(Math.Min(pickedIndex, graph.Edges.Count), pickedEdge);
 				else
 					editor.MarkChanged();
+			}
+			else if (overCanvas && snapNode == null && HitNode(graph, table, world) == null) {
+				// a new wire (from an output or a free input) dropped on empty canvas: offer the nodes it can go to; the wire is made when one is picked,
+				// and Escape or a click outside leaves the graph as it was. A wire picked up from a connected input never gets here: it still deletes.
+				searchFromNode = wireNode;
+				searchFromPort = wirePort;
+				searchFromOutput = wireFromOutput;
+				BeginSearch(graph, table, mouse, false, world, false);
 			}
 			pickedEdge = null;
 		}
@@ -627,31 +659,132 @@ namespace tShader.Editor
 			UiDraw.FillF(spriteBatch, port - dot / 2f, dot, color);
 		}
 
-		// The temporary "+ Node" list: every node-table entry, in columns that fit the canvas height, in the canvas corner.
-		private List<KeyValuePair<NodeDef, Rectangle>> BuildMenu(NodeTable table, Rectangle canvasRect, out Rectangle menuRect)
+		// Which node types the search menu offers: every type, except a second Output node (a graph has one), and for a dropped wire only the types that have
+		// a port the wire can go to.
+		private List<NodeDef> SearchCandidates(GraphModel graph, NodeTable table)
 		{
-			EditorControls c = Controls;
-			List<NodeDef> defs = table.All.ToList();
-			int perColumn = Math.Max(1, (canvasRect.Height - 8) / c.MenuItemHeight);
-			int columns = (defs.Count + perColumn - 1) / perColumn;
-			menuRect = new Rectangle(canvasRect.X + 4, canvasRect.Y + 4, columns * c.MenuColumnWidth, Math.Min(defs.Count, perColumn) * c.MenuItemHeight);
-			List<KeyValuePair<NodeDef, Rectangle>> items = new List<KeyValuePair<NodeDef, Rectangle>>();
-			for (int i = 0; i < defs.Count; i++)
-				items.Add(new KeyValuePair<NodeDef, Rectangle>(defs[i], new Rectangle(menuRect.X + i / perColumn * c.MenuColumnWidth, menuRect.Y + i % perColumn * c.MenuItemHeight, c.MenuColumnWidth, c.MenuItemHeight)));
-			return items;
+			bool hasOutput = graph.Nodes.Any(n => table.Get(n.Type) != null && table.Get(n.Type).IsOutput);
+			return table.All.Where(d => !(d.IsOutput && hasOutput) && (searchFromNode == null || FirstPort(table, d) >= 0)).ToList();
 		}
 
-		// A new node goes in the middle of the visible canvas, nudged so it never lands exactly on another one, and is selected.
-		private void AddNodeFromMenu(EditorSystem editor, GraphModel graph, NodeTable table, NodeDef def, Vector2 canvasSize)
+		// For a dropped wire: the first port of def on the other side that the wire may connect to (an input when the wire comes from an output, an output when
+		// it comes from an input), or -1. The same rule decides which types the menu lists and which port the new node is wired by.
+		private int FirstPort(NodeTable table, NodeDef def)
 		{
-			Vector2 position = (canvasSize / 2f - pan) / zoom - layout.Size(def) / 2f;
-			position = new Vector2((float)Math.Round(position.X), (float)Math.Round(position.Y));
-			while (graph.Nodes.Any(n => Math.Abs(n.X - position.X) < 8f && Math.Abs(n.Y - position.Y) < 8f))
-				position += new Vector2(24f, 24f);
+			NodeDef fromDef = table.Get(searchFromNode.Type);
+			if (fromDef == null)
+				return -1;
+			if (searchFromOutput) {
+				PortType source = fromDef.Outputs[searchFromPort].Type;
+				return def.Inputs.FindIndex(p => PortRules.CanConnect(source, p.Type));
+			}
+			PortType target = fromDef.Inputs[searchFromPort].Type;
+			return def.Outputs.FindIndex(p => PortRules.CanConnect(p.Type, target));
+		}
+
+		// Opens the search menu. world is where a picked node goes (centered: the middle of the visible canvas instead). The caller sets searchFromNode first.
+		private void BeginSearch(GraphModel graph, NodeTable table, Vector2 at, bool above, Vector2 world, bool centered)
+		{
+			searchWorld = world;
+			searchCentered = centered;
+			menus.OpenSearch(at, above, SearchCandidates(graph, table));
+		}
+
+		// What a popup asked for: the search menu picked a node; the node menu renames (opens the rename box), copies or deletes; the rename box commits a name.
+		private void RunMenuResult(EditorSystem editor, GraphModel graph, NodeTable table, MenuResult result, Vector2 canvasSize)
+		{
+			switch (result.Kind) {
+				case MenuResultKind.Pick: {
+					CompleteSearch(editor, graph, table, result.Def, canvasSize);
+					break;
+				}
+				case MenuResultKind.StartRename: {
+					NodeDef def = menuNode == null ? null : table.Get(menuNode.Type);
+					if (def != null && graph.Nodes.Contains(menuNode)) {
+						bool property = editing.HasPropertyName(def);
+						menus.OpenRename(menus.Anchor, property ? new NodeValueReader().Text(menuNode, def, "name") : menuNode.Label ?? "", property ? "Property name" : "Label (empty: default title)");
+					}
+					break;
+				}
+				case MenuResultKind.Rename: {
+					if (menuNode == null || !graph.Nodes.Contains(menuNode)) {
+						menus.Close();
+						break;
+					}
+					string problem = editing.Rename(graph, table, menuNode, result.Text);
+					if (problem != null) {
+						menus.SetError(problem);
+						break;
+					}
+					menus.Close();
+					editor.MarkChanged();
+					editor.SetMessage("Renamed " + menuNode.Id + ".", true);
+					break;
+				}
+				case MenuResultKind.Copy: {
+					CopySelection(editor, graph, table);
+					break;
+				}
+				case MenuResultKind.Delete: {
+					DeleteSelection(editor, graph);
+					break;
+				}
+			}
+		}
+
+		private void DeleteSelection(EditorSystem editor, GraphModel graph)
+		{
+			foreach (GraphNode node in selection.ToList())
+				editing.RemoveNode(graph, node);
 			selection.Clear();
-			selection.Add(editing.AddNode(graph, table, def, position));
+			draggedNode = null;
+			editor.MarkChanged();
+		}
+
+		// A node picked in the search menu is added and selected. Free (right-click): its top-left goes to the menu's world point. Centered (+ Node): the middle of the
+		// visible canvas. Both are nudged so a node never lands exactly on another. Wire-drop: the first port the dragged wire can use lands under the drop point
+		// and the wire is made.
+		private void CompleteSearch(EditorSystem editor, GraphModel graph, NodeTable table, NodeDef def, Vector2 canvasSize)
+		{
+			int port = searchFromNode != null && graph.Nodes.Contains(searchFromNode) ? FirstPort(table, def) : -1;
+			Vector2 position;
+			if (port >= 0)
+				position = searchWorld - (searchFromOutput ? layout.InputPort(new GraphNode(), port) : layout.OutputPort(new GraphNode(), port));
+			else {
+				position = searchCentered ? (canvasSize / 2f - pan) / zoom - layout.Size(def) / 2f : searchWorld;
+				position = new Vector2((float)Math.Round(position.X), (float)Math.Round(position.Y));
+				while (graph.Nodes.Any(n => Math.Abs(n.X - position.X) < 8f && Math.Abs(n.Y - position.Y) < 8f))
+					position += new Vector2(24f, 24f);
+			}
+			position = new Vector2((float)Math.Round(position.X), (float)Math.Round(position.Y));
+			GraphNode node = editing.AddNode(graph, table, def, position);
+			if (port >= 0) {
+				GraphNode outNode = searchFromOutput ? searchFromNode : node;
+				GraphNode inNode = searchFromOutput ? node : searchFromNode;
+				int outIndex = searchFromOutput ? searchFromPort : port;
+				int inIndex = searchFromOutput ? port : searchFromPort;
+				if (editing.CanConnect(graph, table, outNode, outIndex, inNode, inIndex))
+					editing.Connect(graph, outNode, table.Get(outNode.Type).Outputs[outIndex].Name, inNode, table.Get(inNode.Type).Inputs[inIndex].Name);
+			}
+			selection.Clear();
+			selection.Add(node);
 			selectedEdge = null;
 			editor.MarkChanged();
+		}
+
+		// While the search menu is open because a wire was dropped on empty canvas, that wire stays drawn from its fixed port to the drop point.
+		private void DrawPendingWire(SpriteBatch spriteBatch, NodeTable table)
+		{
+			if (searchFromNode == null || menus.Kind != MenuKind.Search)
+				return;
+			NodeDef def = table?.Get(searchFromNode.Type);
+			if (def == null || searchFromPort >= (searchFromOutput ? def.Outputs.Count : def.Inputs.Count))
+				return;
+			PortDef port = searchFromOutput ? def.Outputs[searchFromPort] : def.Inputs[searchFromPort];
+			if (searchFromOutput)
+				DrawCurve(spriteBatch, layout.OutputPort(searchFromNode, searchFromPort), searchWorld, Controls.PortColor(port.Type), Controls.WireThickness);
+			else
+				DrawCurve(spriteBatch, searchWorld, layout.InputPort(searchFromNode, searchFromPort), Controls.PortColor(port.Type), Controls.WireThickness);
 		}
 
 		private Vector2 ToWorld(Vector2 uiPoint, Vector2 canvasOrigin)
@@ -757,7 +890,7 @@ namespace tShader.Editor
 			UiDraw.FillF(spriteBatch, pos, nodeSize, c.NodeBody);
 			UiDraw.FillF(spriteBatch, pos, new Vector2(nodeSize.X, c.HeaderHeight), c.HeaderColor(def));
 			bool text = zoom >= c.TextHideZoom;
-			string title = def == null ? "Unknown: " + node.Type : def.DisplayName;
+			string title = def == null ? "Unknown: " + node.Type : string.IsNullOrEmpty(node.Label) ? def.DisplayName : node.Label;
 			UiDraw.Text(spriteBatch, UiDraw.Fit(title, c.HeaderTextScale, (int)(nodeSize.X - (text ? 44f : 12f))), pos + new Vector2(6f, 3f), Color.White, c.HeaderTextScale);
 			if (text) {
 				string id = UiDraw.Fit(node.Id, c.ValueTextScale, 40);

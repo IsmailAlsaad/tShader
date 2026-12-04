@@ -19,6 +19,8 @@ namespace tShader.Core.Graph
 		public string Id { get; set; }
 		// Key into the node table, for example "Multiply".
 		public string Type { get; set; }
+		// Optional display name shown as the node's title (set with Rename). Editor only: codegen and GraphSignature ignore it, and it is left out of the JSON when null.
+		public string Label { get; set; }
 		// Editor position only; codegen ignores it.
 		public float X { get; set; }
 		public float Y { get; set; }

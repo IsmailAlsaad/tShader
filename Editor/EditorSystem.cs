@@ -28,6 +28,8 @@ namespace tShader.Editor
 		public bool LastOk { get; private set; }
 		// Set by the panel on every draw: the cursor is over the window or a drag that started in it is running. Read in PostUpdateInput.
 		public bool MouseCaptured { get; set; }
+		// Set by the panel on every draw: a popup text field (search menu, rename box) is being edited. Read in PostUpdateInput.
+		public bool TextCaptured { get; set; }
 		// Internal clipboard for Ctrl + C / Ctrl + V. It survives switching graphs, not the game.
 		public EditorClipboard Clipboard { get; set; }
 
@@ -151,6 +153,9 @@ namespace tShader.Editor
 		// over the window. MouseCaptured comes from the last draw, so it is one frame behind, which does not matter for a cursor that is already there.
 		public override void PostUpdateInput()
 		{
+			// While a popup text field is open, Enter must not also open the chat box: chatRelease is what makes the game treat Enter as a fresh press.
+			if (TextCaptured && Visible && DevToolGuard.Allowed && !Main.gameMenu)
+				Main.chatRelease = false;
 			if (!MouseCaptured || !Visible || !DevToolGuard.Allowed || Main.gameMenu)
 				return;
 			string[] blocked = panel.Controls.BlockedMouseBindings;

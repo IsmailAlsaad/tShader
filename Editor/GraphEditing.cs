@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Xna.Framework;
+using tShader.Common;
 using tShader.Core.Codegen;
 using tShader.Core.Graph;
 
@@ -67,6 +68,38 @@ namespace tShader.Editor
 			graph.Nodes.Remove(node);
 		}
 
+		// Float and Color nodes carry a property name (their "name" value); Rename edits that. Every other node gets a display label.
+		public bool HasPropertyName(NodeDef def)
+		{
+			return def != null && def.IsProperty && def.Values.Any(v => v.Key == "name");
+		}
+
+		// P4b2b: renames a node. A property node takes a new property name: letters, digits and underscore, starting with a letter (the same rule the type checker
+		// applies), and no other property node may already use it. Any other node gets a display Label (empty text clears it). Returns null when done, or the reason
+		// the name was refused (nothing changes then). The caller marks the graph changed.
+		public string Rename(GraphModel graph, NodeTable table, GraphNode node, string text)
+		{
+			string clean = (text ?? "").Trim();
+			NodeDef def = table.Get(node.Type);
+			if (HasPropertyName(def)) {
+				if (!NameRules.IsIdentifier(clean, true))
+					return "Not a usable name: letters, digits and _, starting with a letter.";
+				foreach (GraphNode other in graph.Nodes) {
+					NodeDef otherDef = table.Get(other.Type);
+					if (other != node && otherDef != null && otherDef.IsProperty && reader.Text(other, otherDef, "name") == clean)
+						return "Node " + other.Id + " already uses the name " + clean + ".";
+				}
+				NodeValue name = node.Values.FirstOrDefault(v => v.Key == "name");
+				if (name == null)
+					node.Values.Add(new NodeValue { Key = "name", Text = clean });
+				else
+					name.Text = clean;
+				return null;
+			}
+			node.Label = clean.Length == 0 ? null : clean;
+			return null;
+		}
+
 		// Copies the given nodes (in graph order) and the wires with both ends among them. Output nodes are skipped (a second Output is a compile
 		// error) and counted in skippedOutputs. Returns null when nothing was left to copy.
 		public EditorClipboard Copy(GraphModel graph, NodeTable table, IEnumerable<GraphNode> nodes, out int skippedOutputs)
@@ -91,7 +124,7 @@ namespace tShader.Editor
 			for (int i = 0; i < picked.Count; i++) {
 				if (picked[i].Id != null && !index.ContainsKey(picked[i].Id))
 					index[picked[i].Id] = i;
-				clip.Nodes.Add(new ClipNode { Type = picked[i].Type, Offset = new Vector2(picked[i].X, picked[i].Y) - clip.Origin, Values = CloneValues(picked[i].Values) });
+				clip.Nodes.Add(new ClipNode { Type = picked[i].Type, Label = picked[i].Label, Offset = new Vector2(picked[i].X, picked[i].Y) - clip.Origin, Values = CloneValues(picked[i].Values) });
 			}
 			foreach (GraphEdge edge in graph.Edges) {
 				if (edge.FromNode != null && edge.ToNode != null && index.TryGetValue(edge.FromNode, out int fromIndex) && index.TryGetValue(edge.ToNode, out int toIndex))
@@ -106,7 +139,7 @@ namespace tShader.Editor
 		{
 			List<GraphNode> made = new List<GraphNode>();
 			foreach (ClipNode source in clip.Nodes) {
-				GraphNode node = new GraphNode { Id = NextId(graph), Type = source.Type, X = topLeft.X + source.Offset.X, Y = topLeft.Y + source.Offset.Y, Values = CloneValues(source.Values) };
+				GraphNode node = new GraphNode { Id = NextId(graph), Type = source.Type, Label = source.Label, X = topLeft.X + source.Offset.X, Y = topLeft.Y + source.Offset.Y, Values = CloneValues(source.Values) };
 				NodeDef def = table.Get(node.Type);
 				if (def != null && def.IsProperty && def.Values.Any(v => v.Key == "name")) {
 					string current = reader.Text(node, def, "name");

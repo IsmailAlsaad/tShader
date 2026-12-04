@@ -16,6 +16,7 @@ namespace tShader.Editor
 	public class ClipNode
 	{
 		public string Type { get; set; }
+		public string Label { get; set; }
 		public Vector2 Offset { get; set; }
 		public List<NodeValue> Values { get; set; } = new List<NodeValue>();
 	}
