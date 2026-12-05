@@ -8,9 +8,11 @@ using Microsoft.Xna.Framework.Input;
 using Terraria;
 using Terraria.GameInput;
 using Terraria.ModLoader;
+using Terraria.Utilities.FileBrowser;
 using tShader.Common;
 using tShader.Core.Codegen;
 using tShader.Core.Graph;
+using tShader.Preview;
 
 namespace tShader.Editor
 {
@@ -656,6 +658,10 @@ namespace tShader.Editor
 				selection.Add(node);
 			}
 			selectedEdges.Clear();
+			if (valueEdit.HasLoadButton(def, value) && valueEdit.LoadButton(node, def, row).Contains((int)world.X, (int)world.Y)) {
+				LoadTextureFile(editor, node, def);
+				return true;
+			}
 			if (kind == ValueEditKind.Toggle || kind == ValueEditKind.Step) {
 				valueEdit.Cycle(node, def, value, kind);
 				editor.MarkChanged();
@@ -673,6 +679,51 @@ namespace tShader.Editor
 			}
 			valueEdit.Begin(node, def, value, kind);
 			return true;
+		}
+
+		// P4b4c: the Load... button on a Texture Sample node. Picks a png / jpg with the game's native file dialog and gives it to the preview slot
+		// the node uses. The path is not stored in the graph (the generated shader must not depend on tShader), it stays in the preview slot,
+		// so this is no undo step and does not touch the Compile button. A cancelled dialog does nothing.
+		private void LoadTextureFile(EditorSystem editor, GraphNode node, NodeDef def)
+		{
+			List<float> slotValue = colorReader.Numbers(node, def, "slot");
+			int slot = slotValue.Count > 0 ? (int)Math.Round(slotValue[0]) : 0;
+			if (slot < 0 || slot > 3) {
+				editor.SetMessage(node.Id + ": slot must be 0 to 3 before a texture can be loaded.", false);
+				return;
+			}
+			string path;
+			try {
+				ExtensionFilter[] filters = new ExtensionFilter[] { new ExtensionFilter("Image files", "png", "jpg", "jpeg") };
+				path = FileBrowser.OpenFilePanel("Load texture", filters);
+			}
+			catch (Exception e) {
+				editor.SetMessage("The file dialog is not available here (" + e.GetType().Name + "). Use /tshader preview tex " + slot + " <png path> instead.", false);
+				return;
+			}
+			if (string.IsNullOrEmpty(path))
+				return;
+			PreviewSystem preview = ModContent.GetInstance<PreviewSystem>();
+			string reply = preview.SetSlot(slot, path);
+			bool ok = reply.StartsWith("Preview slot");
+			editor.SetMessage(ok && !preview.Visible ? reply + " Open the preview to see it." : reply, ok);
+		}
+
+		// P4b4c: "slot: 1 (noise)" with a Load... button at the right end of the row.
+		private void DrawSlotRow(SpriteBatch spriteBatch, GraphNode node, NodeDef def, ValueDef value, int index, Vector2 pos, Vector2 nodeSize, ValueEditKind kind)
+		{
+			EditorControls c = Controls;
+			float top = layout.ValueTop(node, def, index);
+			List<float> n = colorReader.Numbers(node, def, value.Key);
+			int slot = n.Count > 0 ? (int)Math.Round(n[0]) : 0;
+			string source = slot >= 0 && slot <= 3 ? ModContent.GetInstance<PreviewSystem>().SlotLabel(slot) : "?";
+			string label = value.Key + ": " + valueEdit.Display(node, def, value, kind) + " (" + source + ")";
+			UiDraw.Text(spriteBatch, UiDraw.Fit(label, c.ValueTextScale, (int)(nodeSize.X - 16f - c.LoadButtonWidth)), new Vector2(pos.X + 8f, top + c.TextTopOffset), c.ValueText, c.ValueTextScale);
+			Vector2 at = new Vector2(pos.X + nodeSize.X - 4f - c.LoadButtonWidth, top + 2f);
+			Vector2 size = new Vector2(c.LoadButtonWidth - 4f, c.ValueRowHeight - 4f);
+			UiDraw.FillF(spriteBatch, at, size, c.LoadButtonColor);
+			string caption = "Load...";
+			UiDraw.Text(spriteBatch, caption, new Vector2(at.X + (size.X - UiDraw.TextWidth(caption, c.ValueTextScale)) / 2f, top + c.TextTopOffset), Color.White, c.ValueTextScale);
 		}
 
 		// P4b4b: writes the picker's live color into the node and the preview (no undo step yet).
@@ -1147,6 +1198,10 @@ namespace tShader.Editor
 					}
 					if (kind == ValueEditKind.Color) {
 						DrawColorRow(spriteBatch, node, def, value, i, pos, nodeSize);
+						continue;
+					}
+					if (valueEdit.HasLoadButton(def, value)) {
+						DrawSlotRow(spriteBatch, node, def, value, i, pos, nodeSize, kind);
 						continue;
 					}
 					string shown = valueEdit.Display(node, def, value, kind);

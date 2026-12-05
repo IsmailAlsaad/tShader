@@ -311,7 +311,8 @@ namespace tShader.Preview
 			}
 		}
 
-		private string SetSlot(int slot, string source)
+		// Also called by the editor's Texture Sample Load... button (P4b4c).
+		public string SetSlot(int slot, string source)
 		{
 			if (slot < 0 || slot > 3)
 				return "Slot must be 0 to 3.";

@@ -85,6 +85,9 @@ namespace tShader.Editor
 		public float HeaderHeight => 24f;
 		public float RowHeight => 20f;
 		public float ValueRowHeight => 18f;
+		// P4b4c: the Load... button at the right end of a Texture Sample's slot row (canvas units)
+		public float LoadButtonWidth => 54f;
+		public Color LoadButtonColor => new Color(52, 66, 104);
 		// P4b4b: the color picker popup (width, and the height of one slider row)
 		public int ColorPickerWidth => 200;
 		public int ColorPickerRowHeight => 20;

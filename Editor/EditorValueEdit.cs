@@ -70,6 +70,20 @@ namespace tShader.Editor
 			return new Rectangle((int)(node.X + 6f), (int)layout.ValueTop(node, def, index), (int)(controls.NodeWidth - 12f), (int)controls.ValueRowHeight);
 		}
 
+		// P4b4c: the slot row of a Texture Sample node carries a Load... button at its right end.
+		public bool HasLoadButton(NodeDef def, ValueDef value)
+		{
+			return def != null && def.Type == "TextureSample" && value.Key == "slot";
+		}
+
+		// The button's click area in canvas units: the right end of the row's field.
+		public Rectangle LoadButton(GraphNode node, NodeDef def, int index)
+		{
+			Rectangle field = Field(node, def, index);
+			int width = (int)controls.LoadButtonWidth;
+			return new Rectangle(field.Right - width, field.Y, width, field.Height);
+		}
+
 		// The open field's rectangle; empty when nothing is open or the node is unknown.
 		public Rectangle ActiveField(NodeTable table)
 		{
