@@ -22,7 +22,8 @@ Legend: `[ ]` not started, `[~]` applied untested, `[x]` tested done. One chat =
 	- [x] P4b4c Texture Sample: `file` value, Load... button (native file dialog) and automatic texture slots (tested)
 	- [x] P4b4d save / load: `Graphs\` folder, Save, Save As (Ctrl+Shift+S), Open list, `*` for unsaved changes (tested)
 - [ ] P5 Export and polish (five patches, see the P5 section)
-  - [~] P5a Export to the target mod folder (.fx, .fxc, C# stub) and the graph embedded in every generated .fx (applied untested)
+  - [x] P5a Export to the target mod folder (.fx, .fxc, C# stub) and the graph embedded in every generated .fx (tested; the folder choice moved to P5a2)
+  - [~] P5a2 Export button opens the file dialog; the picked file's folder is the export folder (applied untested)
   - [ ] P5b crash guards
   - [ ] P5c Import button (reads the embedded graph back)
   - [ ] P5d tutorial graph
@@ -348,7 +349,8 @@ fxc source: `fxc.exe` is Microsoft's binary (the copy in the Luminance repo is t
 - Export (editor button, `/tshader editor export`): uses the graph's `SourceName` (letters, digits, `_`, starting with a letter; use Save As first), generates through `GraphGen.EmitFor` (the part of `Generate` that builds the HLSL, now shared), checks that the embedded graph reads back identical, writes `<Name>.fx`, compiles it with `FxcRunner` to `<Name>.fxc`, then writes `<Name>Shader.cs`. A file in the target without tShader's marker is never overwritten. When fxc fails the `.fx` stays and the stub is not written. A target `build.txt` without `*.fx` in `buildIgnore` gives a warning.
 - The stub: plain instance class, a field per exposed parameter, `Load()`, `SetTexture(slot, texture)`, `Apply()`, `Effect`; see the contract.
 **Patches:**
-1. P5a [~]: `Core/Codegen/GraphEmbed.cs`, `Core/Export/ModExporter.cs`, `Core/Export/StubWriter.cs`; `HlslEmitter` (embed block, `ParameterInfo`, `SlotFiles`), `GraphGen.EmitFor`, `TShaderConfig` plus localization, Export button and command in the editor.
+1. P5a [x]: `Core/Codegen/GraphEmbed.cs`, `Core/Export/ModExporter.cs`, `Core/Export/StubWriter.cs`; `HlslEmitter` (embed block, `ParameterInfo`, `SlotFiles`), `GraphGen.EmitFor`, `TShaderConfig` plus localization, Export button and command in the editor.
+1b. P5a2 [~]: `Core/Export/ModExporter.cs` (optional output folder: the mod's source folder is the nearest folder at or above it with a `build.txt`, the folders between are the asset path, an empty subfolder works), `EditorSystem.Export(outputFolder)` (remembers the last good folder for the command), `EditorPanel.PickExportFolder` (the Export button opens `FileBrowser.OpenFilePanel`, the same dialog as Load; it has no folder mode, so you pick any file in the target folder and its folder is used; filter fx, fxc, cs, txt). `TargetModFolder` and `ExportSubfolder` stay as the fallback for `/tshader editor export` when no folder was picked this session.
 **Test checklist:**
 - [ ] Exported shader compiles and works in the Weapon Reworks mod with no tShader reference.
 - [ ] Removing tShader leaves the target mod fully working.
@@ -358,6 +360,9 @@ fxc source: `fxc.exe` is Microsoft's binary (the copy in the Luminance repo is t
 - [ ] P5a: the stub compiles in the target mod (it needs only XNA, ReLogic and tModLoader), `Load()` finds the effect, `Apply()` draws it, and a parameter field changes the result.
 - [ ] P5a: a graph named `Untitled` (or with a bad name) is refused with "Name the graph first"; a file in the target that tShader did not write is refused and left alone; a graph with an error (no Output, a cycle) writes nothing.
 - [ ] P5a: `/tshader editor export` does the same as the button; the Export button looks right at zoom 0.5, 1, 2, in full screen and at UI scale 75% and 150%, and its click never reaches the canvas.
+- [ ] P5a2: the Export button opens the file dialog; Cancel changes nothing; picking a file in `<mod>\Assets\Shaders` writes the three files there and the status line names `<Mod>\Assets\Shaders`; picking a file in a deeper folder such as `<mod>\Assets\Shaders\Fire` writes there and the stub's asset path includes `Fire`.
+- [ ] P5a2: picking `build.txt` of the mod itself writes into the mod folder (asset path `<Mod>/<Name>`); a folder with no `build.txt` above it, tShader's own folder, and a folder name with a space are each refused with a readable message and nothing is written.
+- [ ] P5a2: after one good button export, `/tshader editor export` writes to the same folder; in a fresh session with `TargetModFolder` set it still writes to `ExportSubfolder`.
 
 ## Expansion backlog
 1. Comments and groups. (Undo/redo, copy/paste and multi-select moved into P4b.)

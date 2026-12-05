@@ -310,7 +310,7 @@ namespace tShader.Editor
 				}
 				else if (exportRect.Contains(mouse.ToPoint())) {
 					menus.Close();
-					editor.Export();
+					PickExportFolder(editor);
 				}
 				else if (saveRect.Contains(mouse.ToPoint())) {
 					menus.Close();
@@ -734,6 +734,29 @@ namespace tShader.Editor
 			}
 			if (!string.IsNullOrEmpty(path))
 				editor.SetTextureFile(node, path);
+		}
+
+		// P5a2: the Export button. Same native dialog as the texture Load button (it has no folder mode): pick any file inside the folder the shader
+		// should go to; that file's folder is the export folder. A cancelled dialog does nothing.
+		private void PickExportFolder(EditorSystem editor)
+		{
+			string path;
+			try {
+				ExtensionFilter[] filters = new ExtensionFilter[] { new ExtensionFilter("A file in the export folder", "fx", "fxc", "cs", "txt") };
+				path = FileBrowser.OpenFilePanel("Export: pick any file in the folder to export into", filters);
+			}
+			catch (Exception e) {
+				editor.SetMessage("The file dialog is not available here (" + e.GetType().Name + ").", false);
+				return;
+			}
+			if (string.IsNullOrEmpty(path))
+				return;
+			string folder = System.IO.Path.GetDirectoryName(path);
+			if (string.IsNullOrEmpty(folder)) {
+				editor.SetMessage("Could not read the folder of that file.", false);
+				return;
+			}
+			editor.Export(folder);
 		}
 
 		// P4b4c: "file: noise.png" with a Load... button and, when a file is set, an x button that clears it.

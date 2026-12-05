@@ -408,7 +408,10 @@ namespace tShader.Editor
 
 		// P5a: the Export button and "/tshader editor export": writes the graph as <name>.fx, <name>.fxc and a C# stub into the target mod's folder
 		// (TShaderConfig.TargetModFolder). It uses the graph as it is now, saved or not, under the name the generated shader already has.
-		public string Export()
+		// P5a2: the folder the last successful button export went to; the command reuses it (without a dialog).
+		private string exportFolder;
+
+		public string Export(string outputFolder = null)
 		{
 			if (!DevToolGuard.Allowed || Graph == null)
 				return "tShader editor only runs in singleplayer.";
@@ -416,7 +419,9 @@ namespace tShader.Editor
 			if (folder == null)
 				return Fail("Mod source folder not found (see client.log).");
 			string root = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-			ExportOutcome outcome = new ModExporter().Export(Mod, Graph, root, SourceName);
+			ExportOutcome outcome = new ModExporter().Export(Mod, Graph, root, SourceName, outputFolder ?? exportFolder);
+			if (outcome.Error == null && outputFolder != null)
+				exportFolder = outputFolder;
 			string text = outcome.Error ?? outcome.Summary;
 			SetMessage(text, outcome.Error == null);
 			return text;

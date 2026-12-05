@@ -23,11 +23,12 @@ namespace tShader.Core.Export
 	// when fxc fails the .fx stays (so the error can be looked at) and the stub is not written.
 	public class ModExporter
 	{
-		public ExportOutcome Export(Mod mod, GraphModel graph, string root, string name)
+		// outputFolder (P5a2): the folder picked in the editor; null = the TargetModFolder / ExportSubfolder config (the command).
+		public ExportOutcome Export(Mod mod, GraphModel graph, string root, string name, string outputFolder = null)
 		{
 			ExportOutcome outcome = new ExportOutcome();
 			try {
-				outcome.Error = Run(mod, graph, root, name, outcome);
+				outcome.Error = Run(mod, graph, root, name, outputFolder, outcome);
 			}
 			catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException) {
 				mod.Logger.Warn("tShader export failed: " + ex);
@@ -36,7 +37,7 @@ namespace tShader.Core.Export
 			return outcome;
 		}
 
-		private string Run(Mod mod, GraphModel graph, string root, string name, ExportOutcome outcome)
+		private string Run(Mod mod, GraphModel graph, string root, string name, string outputFolder, ExportOutcome outcome)
 		{
 			if (!DevToolGuard.Allowed)
 				return "tShader export only runs in singleplayer.";
@@ -44,27 +45,43 @@ namespace tShader.Core.Export
 				return "No graph is open.";
 			TShaderConfig config = ModContent.GetInstance<TShaderConfig>();
 			string configured = config?.TargetModFolder?.Trim() ?? "";
-			if (configured.Length == 0)
-				return "Set TargetModFolder in the tShader config (Mod Config) to the source folder of the mod that will use the shader.";
+			bool picked = !string.IsNullOrWhiteSpace(outputFolder);
+			if (!picked && configured.Length == 0)
+				return "Click Export and pick a file in the folder the shader should go to, or set TargetModFolder in the tShader config (Mod Config) for the command.";
 
 			char[] separators = { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar };
-			string target = Path.GetFullPath(configured).TrimEnd(separators);
-			if (!Directory.Exists(target) || !File.Exists(Path.Combine(target, "build.txt")))
-				return "TargetModFolder must be a mod source folder (the one with build.txt): " + target;
+			string target;
+			string[] parts;
+			if (picked) {
+				// P5a2: the picked folder is where the files go. The mod's source folder is the nearest folder at or above it with a build.txt.
+				string chosen = Path.GetFullPath(outputFolder.Trim()).TrimEnd(separators);
+				target = chosen;
+				while (target != null && !File.Exists(Path.Combine(target, "build.txt")))
+					target = Path.GetDirectoryName(target);
+				if (target == null || !Directory.Exists(chosen))
+					return "No build.txt found in or above " + chosen + ": pick a file inside the source folder of the mod that will use the shader.";
+				parts = chosen.Length == target.Length ? new string[0] : chosen.Substring(target.Length + 1).Split(separators, StringSplitOptions.RemoveEmptyEntries);
+			}
+			else {
+				target = Path.GetFullPath(configured).TrimEnd(separators);
+				if (!Directory.Exists(target) || !File.Exists(Path.Combine(target, "build.txt")))
+					return "TargetModFolder must be a mod source folder (the one with build.txt): " + target;
+				parts = (config.ExportSubfolder ?? "").Split(new[] { '\\', '/' }, StringSplitOptions.RemoveEmptyEntries).Select(p => p.Trim()).ToArray();
+				if (parts.Length == 0)
+					parts = new[] { "Assets", "Shaders" };
+			}
 			if (string.Equals(target, Path.GetFullPath(root).TrimEnd(separators), StringComparison.OrdinalIgnoreCase))
-				return "TargetModFolder is tShader's own folder: point it at the mod that will use the shader.";
+				return "That is tShader's own folder: choose the mod that will use the shader.";
 			string modName = Path.GetFileName(target);
 			if (!NameRules.IsIdentifier(modName, true))
 				return "The folder name '" + modName + "' is not a mod name (letters, digits and _, starting with a letter), so the asset path of the shader cannot be written.";
 
-			string[] parts = (config.ExportSubfolder ?? "").Split(new[] { '\\', '/' }, StringSplitOptions.RemoveEmptyEntries).Select(p => p.Trim()).ToArray();
-			if (parts.Length == 0)
-				parts = new[] { "Assets", "Shaders" };
 			foreach (string part in parts) {
 				if (part.Length == 0 || !part.All(ch => char.IsLetterOrDigit(ch) || ch == '_' || ch == '-'))
-					return "ExportSubfolder must be a relative folder such as Assets\\Shaders (letters, digits, - and _ in each part).";
+					return "The export folder inside the mod must use only letters, digits, - and _ in each folder name (it becomes the asset path). Not allowed: '" + part + "'.";
 			}
 			string subfolder = string.Join("\\", parts);
+			string shownFolder = subfolder.Length == 0 ? modName : modName + "\\" + subfolder;
 
 			if (!NameRules.IsIdentifier(name, true))
 				return "Name the graph first (Save As): letters, digits and _, starting with a letter. The name now is '" + name + "'.";
@@ -88,7 +105,7 @@ namespace tShader.Core.Export
 				return "Export stopped, nothing written: the embedded graph does not match the graph (a bug, please report it).";
 
 			StubWriter writer = new StubWriter();
-			string stub = writer.Write(ns, className, graph.Name, modName + "/" + string.Join("/", parts) + "/" + name, emitted);
+			string stub = writer.Write(ns, className, graph.Name, string.Join("/", new[] { modName }.Concat(parts).Concat(new[] { name })), emitted);
 			string folder = Path.Combine(target, Path.Combine(parts));
 			string fxPath = Path.Combine(folder, name + ".fx");
 			string stubPath = Path.Combine(folder, className + ".cs");
@@ -105,7 +122,7 @@ namespace tShader.Core.Export
 			FxcResult compiled = fxc.Compile(fxPath);
 			fxc.Report(compiled, name + ".fx (export)");
 			if (!compiled.Ok)
-				return "Export stopped: fxc could not compile " + name + ".fx (" + (compiled.Errors.Count > 0 ? compiled.Errors[0] : "no details") + "). The .fx is in " + subfolder + "; the stub was not written.";
+				return "Export stopped: fxc could not compile " + name + ".fx (" + (compiled.Errors.Count > 0 ? compiled.Errors[0] : "no details") + "). The .fx is in " + shownFolder + "; the stub was not written.";
 
 			string stubText = stub.Replace("\n", "\r\n");
 			bool stubSame = File.Exists(stubPath) && File.ReadAllText(stubPath) == stubText;
@@ -119,7 +136,7 @@ namespace tShader.Core.Export
 					note = " Warning: the target build.txt buildIgnore has no *.fx, so the source .fx would ship in the mod.";
 			}
 			catch (IOException) { }
-			outcome.Summary = "Exported " + name + " to " + modName + "\\" + subfolder + ": " + name + ".fx (" + (fxSame ? "unchanged" : "written") + "), " + name + ".fxc ("
+			outcome.Summary = "Exported " + name + " to " + shownFolder + ": " + name + ".fx (" + (fxSame ? "unchanged" : "written") + "), " + name + ".fxc ("
 				+ compiled.Milliseconds + " ms), " + className + ".cs (" + (stubSame ? "unchanged" : "written") + "). Parameters: "
 				+ (emitted.Parameters.Count == 0 ? "none" : string.Join(", ", emitted.Parameters)) + ". Estimate " + emitted.Estimate.Describe() + "."
 				+ (emitted.Warnings.Count > 0 ? " " + emitted.Warnings.Count + " warning(s) (see client.log)." : "") + note;
