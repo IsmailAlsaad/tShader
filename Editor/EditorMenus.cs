@@ -80,6 +80,8 @@ namespace tShader.Editor
 		public bool TextActive => input.Active;
 		// where the last popup was opened (the rename box opens where the node menu was)
 		public Vector2 Anchor => anchor;
+		// P5b: the first visible row of the Open list, so the list can come back where it was.
+		public int Scroll => scroll;
 
 		// Is the point inside the open popup? The canvas uses this to ignore clicks and the wheel under it.
 		public bool Covers(Vector2 point)
@@ -130,7 +132,8 @@ namespace tShader.Editor
 		}
 
 		// P4b4d: the Open list: saved graphs first (newest first), then the test graphs. Heading rows cannot be picked. Mouse only (click, wheel, Escape).
-		public void OpenFiles(Vector2 at, bool above, List<GraphFileEntry> files)
+		// keepScroll / hotPath: when the list comes back after an unsaved-changes warning it keeps its scroll and highlights the file that was picked, so the same click lands on the same file.
+		public void OpenFiles(Vector2 at, bool above, List<GraphFileEntry> files, int keepScroll = 0, string hotPath = null)
 		{
 			input.End();
 			Kind = MenuKind.Open;
@@ -150,8 +153,9 @@ namespace tShader.Editor
 				foreach (GraphFileEntry file in tests)
 					openRows.Add(new OpenRow { Text = file.Name, RelativePath = file.RelativePath });
 			}
-			hot = Math.Max(0, openRows.FindIndex(r => !r.Header));
-			scroll = 0;
+			int picked = hotPath == null ? -1 : openRows.FindIndex(r => !r.Header && r.RelativePath == hotPath);
+			hot = picked >= 0 ? picked : Math.Max(0, openRows.FindIndex(r => !r.Header));
+			scroll = Math.Max(0, keepScroll);
 		}
 
 		public void Close()

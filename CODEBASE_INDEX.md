@@ -1,10 +1,10 @@
 # CODEBASE INDEX - tShader
-generated 2026-12-05 | 49 .cs files | regenerate: `python index_codebase.py` (project root)
+generated 2026-12-05 | 50 .cs files | regenerate: `python index_codebase.py` (project root)
 
 Legend: `+` public `#` protected `~` internal | s=static ab=abstract v=virtual ov=override c=const | `Name(Types)` method, `Name:Type` field/prop | `uses:` other project types used in file | `ns!=X` namespace differs from folder path (matters for `using`) | no line numbers: grep the name | private members and SetDefaults/SetStaticDefaults omitted
 
 ## Most-referenced types (files referencing them)
-GraphModel(20) NodeDef(17) NodeTable(16) GraphNode(16) NodeValue(9) DevToolGuard(9) ValueDef(8) PortType(8) GraphEdge(8) NodeValueReader(7) PortDef(6) NodeTableSystem(6) NameRules(6) GraphJson(6) UiDraw(5) TextureSlots(5) PortRules(5) EditorControls(5) TextureSlotMap(4) TextInputResult(4)
+GraphModel(20) NodeDef(17) GraphNode(17) NodeTable(16) NodeValue(9) DevToolGuard(9) ValueDef(8) PortType(8) GraphEdge(8) NodeValueReader(7) PortDef(6) NodeTableSystem(6) NameRules(6) GraphJson(6) UiDraw(5) TextureSlots(5) PortRules(5) EditorControls(5) TextureSlotMap(4) TextInputResult(4)
 
 ## Inheritance
 Project bases -> derived:
@@ -21,6 +21,9 @@ tModLoader/other bases -> project types:
   class tShader : Mod
 
 ### Common/
+**CrashGuard.cs**
+  class CrashGuard
+    +ThrowFrames:int +Failures:int +Tripped:bool +LastError:string +Reset() +RunFrame(Mod,SpriteBatch,Action,Action<string>,Action) +Safe(Mod,Action)
 **DevToolGuard.cs**
   static class DevToolGuard
     +Allowed:bool[s]
@@ -120,9 +123,9 @@ tModLoader/other bases -> project types:
 **ShaderHelper.cs**
   class ShaderHelper
     +Effect:Effect +Loaded:bool +LastError:string +LoadFromBytes(byte,out string) +LoadFromAsset(string,out string) +Unload() +ClearValues() +TrySetParameter(string,float) +TrySetParameter(string,bool) +TrySetParameter(string,Vector2) +TrySetParameter(string,Vector3) +TrySetParameter(string,Vector4) +TrySetParameter(string,Color) +TrySetParameter(string,Texture2D) +SetTexture(int,Texture2D) +Apply()
-**ShaderWatcher.cs** uses: DevToolGuard, EditorSystem, FxcResult, FxcRunner, GraphCheck, GraphGen, ModSourceFinder, NodeTableSystem, PreviewSystem, ShaderHelper
+**ShaderWatcher.cs** uses: CrashGuard, DevToolGuard, EditorSystem, FxcResult, FxcRunner, GraphCheck, GraphGen, ModSourceFinder, NodeTableSystem, PreviewSystem, ShaderHelper
   class ShaderWatcher : ModSystem
-    +Helper:ShaderHelper +WatchedFx:string +Label:string +Status:string +Start(string) +Stop() +Unload()[ov]
+    +Helper:ShaderHelper +WatchedFx:string +Label:string +Status:string +Start(string) +Stop() +Guard:CrashGuard +Unload()[ov]
   class TShaderCommand : ModCommand
     +Command:string[ov] +Type:CommandType[ov] +Usage:string[ov] +Description:string[ov] +Action(CommandCaller,string,string)[ov]
 **TShaderConfig.cs**
@@ -151,7 +154,7 @@ tModLoader/other bases -> project types:
 **GraphJson.cs** uses: GraphEdge, GraphModel, GraphNode, NodeValue
   class GraphJson
     +ToJson(GraphModel) +FromJson(string,out string) +Load(string,out string) +Save(GraphModel,string,out string)
-**GraphLoader.cs** uses: GraphFolders, GraphJson, GraphModel, ModSourceFinder
+**GraphLoader.cs** uses: GraphFolders, GraphJson, GraphModel, GraphNode, ModSourceFinder
   class GraphLoadResult
     +Error:string +Graph:GraphModel +Root:string +FullPath:string +Raw:string
   class GraphLoader
@@ -204,15 +207,15 @@ tModLoader/other bases -> project types:
   struct MenuResult
     +Kind:MenuResultKind +Def:NodeDef +Text:string
   class EditorMenus
-    +Kind:MenuKind +TextActive:bool +Anchor:Vector2 +Covers(Vector2) +OpenSearch(Vector2,bool,List<NodeDef>) +OpenNode(Vector2) +OpenRename(Vector2,string,string) +OpenSaveAs(Vector2,bool,string,string) +OpenFiles(Vector2,bool,List<GraphFileEntry>) +Close() +SetError(string) +HandleInput(Vector2,ref bool,ref bool,Rectangle) +Draw(SpriteBatch,Vector2)
+    +Kind:MenuKind +TextActive:bool +Anchor:Vector2 +Scroll:int +Covers(Vector2) +OpenSearch(Vector2,bool,List<NodeDef>) +OpenNode(Vector2) +OpenRename(Vector2,string,string) +OpenSaveAs(Vector2,bool,string,string) +OpenFiles(Vector2,bool,List<GraphFileEntry>,int,string) +Close() +SetError(string) +HandleInput(Vector2,ref bool,ref bool,Rectangle) +Draw(SpriteBatch,Vector2)
     class OpenRow
       +Header:bool +Text:string +RelativePath:string
 **EditorPanel.cs** uses: ColorPickResult, DevToolGuard, EditorClipboard, EditorColorPicker, EditorControls, EditorLayout, EditorMenus, EditorSystem, EditorValueEdit, GraphCostResult, GraphEdge, GraphEditing, GraphModel, GraphNode, MenuKind, MenuResult, MenuResultKind, NodeDef, NodeTable, NodeTableSystem, NodeValueReader, PortDef, PortRules, PortType, TextInputResult, TextureSlotMap, TextureSlots, UiDraw, UiOcclusion, UiSpace, ValueDef, ValueEditKind
   class EditorPanel
     +Controls:EditorControls +Draw(EditorSystem,SpriteBatch)
-**EditorSystem.cs** uses: DevToolGuard, EditorClipboard, EditorHistory, EditorPanel, ExportOutcome, GraphCost, GraphCostResult, GraphFileEntry, GraphFolders, GraphJson, GraphLoadResult, GraphLoader, GraphModel, GraphNode, GraphSignature, ModExporter, ModSourceFinder, NodeTable, NodeTableSystem, NodeValue, NodeValueReader, PreviewSystem, TextureSlotMap, TextureSlots
+**EditorSystem.cs** uses: CrashGuard, DevToolGuard, EditorClipboard, EditorHistory, EditorPanel, ExportOutcome, GraphCost, GraphCostResult, GraphFileEntry, GraphFolders, GraphJson, GraphLoadResult, GraphLoader, GraphModel, GraphNode, GraphSignature, ModExporter, ModSourceFinder, NodeTable, NodeTableSystem, NodeValue, NodeValueReader, PreviewSystem, ShaderWatcher, TextureSlotMap, TextureSlots
   class EditorSystem : ModSystem
-    +Visible:bool +Graph:GraphModel +SourceName:string +LastMessage:string +LastOk:bool +TextCaptured:bool +Clipboard:EditorClipboard +History:EditorHistory +SavedName:string +ConfirmPending:bool +Show() +Hide() +RunCommand(string) +New() +Open(string) +IsUnsaved() +DefaultSaveName:string +CheckSaveName(string) +Save(string) +ListGraphFiles() +MarkChanged() +RefreshPreview() +NoteMoved() +CommitHistory() +Undo() +Redo() +SetMessage(string,bool) +IsDirty(NodeTable) +GetCost(NodeTable) +GetTextureSlots(NodeTable) +SetTextureFile(GraphNode,string) +Export(string) +Compile() +PostUpdateInput()[ov] +ModifyInterfaceLayers(List<GameInterfaceLayer>)[ov]
+    +Visible:bool +Graph:GraphModel +SourceName:string +LastMessage:string +LastOk:bool +TextCaptured:bool +Clipboard:EditorClipboard +History:EditorHistory +SavedName:string +ConfirmPending:bool +Guard:CrashGuard +Show() +Hide() +RunCommand(string) +New() +Open(string) +IsUnsaved() +DefaultSaveName:string +CheckSaveName(string) +Save(string) +ListGraphFiles() +MarkChanged() +RefreshPreview() +NoteMoved() +CommitHistory() +Undo() +Redo() +SetMessage(string,bool) +IsDirty(NodeTable) +GetCost(NodeTable) +GetTextureSlots(NodeTable) +SetTextureFile(GraphNode,string) +Export(string) +Compile() +PostUpdateInput()[ov] +ModifyInterfaceLayers(List<GameInterfaceLayer>)[ov]
 **EditorValueEdit.cs** uses: EditorControls, EditorLayout, GraphEditing, GraphModel, GraphNode, NodeDef, NodeTable, NodeValueReader, TextInputResult, UiTextInput, ValueDef
   enum ValueEditKind
     {None, Text, Number, Toggle, Step, Color, File}
@@ -229,9 +232,9 @@ tModLoader/other bases -> project types:
 **PreviewParam.cs**
   class PreviewParam
     +NodeId:string +Label:string +Parameter:string +IsColor:bool +Value:float +Min:float +Max:float
-**PreviewSystem.cs** uses: DevToolGuard, GenOutcome, GraphGen, GraphLoadResult, GraphLoader, GraphModel, GraphNode, GraphSignature, ModSourceFinder, NodeDef, NodeTable, NodeTableSystem, NodeValueReader, PortRules, PreviewPanel, PreviewParam, PreviewTextures, ShaderHelper, ShaderWatcher, TextureSlotMap, TextureSlots
+**PreviewSystem.cs** uses: CrashGuard, DevToolGuard, GenOutcome, GraphGen, GraphLoadResult, GraphLoader, GraphModel, GraphNode, GraphSignature, ModSourceFinder, NodeDef, NodeTable, NodeTableSystem, NodeValueReader, PortRules, PreviewPanel, PreviewParam, PreviewTextures, ShaderHelper, ShaderWatcher, TextureSlotMap, TextureSlots
   class PreviewSystem : ModSystem
-    +Visible:bool +Graph:GraphModel +Params:List<PreviewParam> +Slots:List<int> +Additive:bool +BlackBackdrop:bool +Message:string +TextureWarning:string +Show() +Hide() +RunCommand(string) +Submit(GraphModel,string,string,bool) +Detach() +CheckAttached(ShaderWatcher) +SetValue(PreviewParam,int,float) +RefreshValues() +SlotLabel(int) +TextureFor(int) +CycleTexture(int) +ApplyTextures(ShaderHelper) +SetSlot(int,string) +ModifyInterfaceLayers(List<GameInterfaceLayer>)[ov] +Unload()[ov]
+    +Visible:bool +Graph:GraphModel +Params:List<PreviewParam> +Slots:List<int> +Additive:bool +BlackBackdrop:bool +Message:string +TextureWarning:string +Guard:CrashGuard +Show() +Hide() +RunCommand(string) +Submit(GraphModel,string,string,bool) +Detach() +CheckAttached(ShaderWatcher) +SetValue(PreviewParam,int,float) +RefreshValues() +SlotLabel(int) +TextureFor(int) +CycleTexture(int) +ApplyTextures(ShaderHelper) +SetSlot(int,string) +ModifyInterfaceLayers(List<GameInterfaceLayer>)[ov] +Unload()[ov]
 **PreviewTextures.cs**
   class PreviewTextures
     +Names:string +Has(string) +Get(string) +LoadFile(string,out string) +Dispose()
@@ -239,7 +242,7 @@ tModLoader/other bases -> project types:
 ## Non-code files (png omitted; sprites follow <Name>_On/_Off/_On_FirstLiquid naming)
 - (root)/: .gitattributes, .gitignore, LICENSE; tShader.csproj; README.md; build.txt, description.txt, description_workshop.txt
 - Assets/Effects/: TestSpike.fx; TestSpike.fxc
-- Assets/Generated/: Untitled.fx, dissolve.fx, dissolve_noise.fx, kitchen_sink.fx, missing_input.fx, over_budget.fx, roundtrip.fx, scrolling_noise.fx, types_ok.fx; Untitled.fxc, dissolve.fxc, dissolve_noise.fxc, kitchen_sink.fxc, missing_input.fxc, over_budget.fxc, roundtrip.fxc, scrolling_noise.fxc, types_ok.fxc; kitchen_sink.lst, over_budget.lst
+- Assets/Generated/: Untitled.fx, dissolve.fx, dissolve_noise.fx, kitchen_sink.fx, missing_input.fx, over_budget.fx, roundtrip.fx, scrolling_noise.fx, types_ok.fx, unsupported_node.fx; Untitled.fxc, dissolve.fxc, dissolve_noise.fxc, kitchen_sink.fxc, missing_input.fxc, over_budget.fxc, roundtrip.fxc, scrolling_noise.fxc, types_ok.fxc, unsupported_node.fxc; kitchen_sink.lst, over_budget.lst
 - Assets/Templates/: SpriteQuad.fx
 - Graphs/: Color_test.json, roundtrip_Test.json, scrolling_noise.json
 - Localization/: en-US_Mods.tShader.hjson

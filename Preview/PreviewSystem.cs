@@ -51,10 +51,14 @@ namespace tShader.Preview
 		private System.Threading.Timer jsonTimer;
 		private object jsonLock = new object();
 
+		// P5b: keeps an exception in the preview from crashing the game; see CrashGuard.
+		public readonly CrashGuard Guard = new CrashGuard("preview");
+
 		public void Show()
 		{
 			Visible = true;
 			texturesDirty = true;
+			Guard.Reset();
 		}
 
 		public void Hide()
@@ -407,6 +411,11 @@ namespace tShader.Preview
 		// Watcher thread: restart the 300 ms debounce.
 		private void QueueReload()
 		{
+			Guard.Safe(Mod, QueueReloadCore);
+		}
+
+		private void QueueReloadCore()
+		{
 			lock (jsonLock) {
 				if (jsonTimer == null)
 					return;
@@ -420,7 +429,7 @@ namespace tShader.Preview
 		// Thread pool thread: hand over to the main thread (GraphicsDevice, chat).
 		private void OnJsonTimer(object state)
 		{
-			Main.QueueMainThreadAction(Reload);
+			Guard.Safe(Mod, () => Main.QueueMainThreadAction(() => Guard.Safe(Mod, Reload)));
 		}
 
 		private void Reload()
@@ -455,7 +464,7 @@ namespace tShader.Preview
 			if (editorIndex >= 0)
 				index = editorIndex + 1;
 			layers.Insert(index, new LegacyGameInterfaceLayer("tShader: Preview", delegate {
-				panel.Draw(this, Main.spriteBatch);
+				Guard.RunFrame(Mod, Main.spriteBatch, () => panel.Draw(this, Main.spriteBatch), text => Message = "Internal error: " + text + " (see client.log)", Hide);
 				return true;
 			}, InterfaceScaleType.UI));
 		}

@@ -57,9 +57,14 @@ namespace tShader.Editor
 		// something that may have changed the graph happened since the last recorded step (set by MarkChanged and NoteMoved, cleared by CommitHistory)
 		private bool historyPending;
 
+		// P5b: keeps an exception in the editor from crashing the game; see CrashGuard.
+		private readonly CrashGuard guard = new CrashGuard("editor");
+		public CrashGuard Guard => guard;
+
 		public void Show()
 		{
 			Visible = true;
+			guard.Reset();
 		}
 
 		public void Hide()
@@ -89,6 +94,8 @@ namespace tShader.Editor
 				return SaveCommand(string.Join(" ", args.Skip(1)));
 			if (verb == "export")
 				return Export();
+			if (verb == "throw")
+				return ThrowTest(args.Length > 1 ? args[1].ToLowerInvariant() : "");
 			string name = string.Join(" ", verb == "open" ? args.Skip(1) : args).Trim();
 			if (name.Length == 0)
 				return "Usage: /tshader editor open <name>.";
@@ -460,6 +467,56 @@ namespace tShader.Editor
 				Main.chatRelease = false;
 		}
 
+		// P5b: the editor failed three frames in a row. Close it and keep the work: an unsaved graph goes to Graphs\_recovery.json.
+		private void TripEditor()
+		{
+			Hide();
+			SaveRecovery();
+		}
+
+		private void SaveRecovery()
+		{
+			try {
+				if (Graph == null || (SavedName != null && !IsUnsaved()))
+					return;
+				string folder = ModSourceFinder.Find(Mod);
+				if (folder == null)
+					return;
+				string path = Path.Combine(folder, folders.FileFor("_recovery"));
+				if (new GraphJson().Save(Graph, path, out string error))
+					Main.NewText("tShader: your graph was saved to " + folders.FileFor("_recovery") + " (open it from the Open list).", Microsoft.Xna.Framework.Color.LightGreen);
+				else
+					Mod.Logger.Warn("tShader: recovery save failed: " + error);
+			}
+			catch (System.Exception e) {
+				Mod.Logger.Warn("tShader: recovery save failed: " + e.Message);
+			}
+		}
+
+		// P5b test hooks: "/tshader editor throw draw | trip | preview | timer | command". Each makes the named guarded path fail on purpose.
+		private string ThrowTest(string what)
+		{
+			if (what == "draw") {
+				guard.ThrowFrames = 1;
+				return "The next editor frame throws once. Expected: the window keeps working and the status line shows an internal error.";
+			}
+			if (what == "trip") {
+				guard.ThrowFrames = 3;
+				return "The next 3 editor frames throw. Expected: the editor closes, a red chat line, and an unsaved graph goes to Graphs\\_recovery.json.";
+			}
+			if (what == "preview") {
+				ModContent.GetInstance<PreviewSystem>().Guard.ThrowFrames = 1;
+				return "The next preview frame throws once. Expected: the preview keeps working (its message shows an internal error).";
+			}
+			if (what == "timer") {
+				ModContent.GetInstance<ShaderWatcher>().Guard.ThrowFrames = 1;
+				return "The next compile in the .fx watcher throws once. Expected: one red chat line, the game keeps running (save a watched .fx to trigger it).";
+			}
+			if (what == "command")
+				throw new System.InvalidOperationException("tShader test fault in the command");
+			return "Usage: /tshader editor throw draw | trip | preview | timer | command (test hooks for the crash guards).";
+		}
+
 		private void NewGraph()
 		{
 			Graph = new GraphModel { Name = "Untitled" };
@@ -481,7 +538,7 @@ namespace tShader.Editor
 			if (previewIndex >= 0)
 				index = previewIndex;
 			layers.Insert(index, new LegacyGameInterfaceLayer("tShader: Editor", delegate {
-				panel.Draw(this, Main.spriteBatch);
+				guard.RunFrame(Mod, Main.spriteBatch, () => panel.Draw(this, Main.spriteBatch), text => SetMessage("Internal error: " + text + " (see client.log)", false), TripEditor);
 				return true;
 			}, InterfaceScaleType.UI));
 		}

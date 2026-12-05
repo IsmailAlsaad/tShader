@@ -103,8 +103,16 @@ namespace tShader.Core.Compile
 			return "Stopped watching.";
 		}
 
+		// P5b: keeps an exception in a background callback from killing the game (an unhandled exception on a thread pool thread does that).
+		public readonly CrashGuard Guard = new CrashGuard("compile watcher");
+
 		// Called from the watcher's thread. Collects paths and restarts the 300 ms debounce.
 		private void QueueCompile(string path)
+		{
+			Guard.Safe(Mod, () => QueueCompileCore(path));
+		}
+
+		private void QueueCompileCore(string path)
 		{
 			if (!path.EndsWith(".fx", StringComparison.OrdinalIgnoreCase) || !DevToolGuard.Allowed)
 				return;
@@ -122,6 +130,11 @@ namespace tShader.Core.Compile
 		// Thread pool thread. Compiles run one at a time; results go back to the main thread.
 		private void OnTimer(object state)
 		{
+			Guard.Safe(Mod, OnTimerCore);
+		}
+
+		private void OnTimerCore()
+		{
 			string[] paths;
 			lock (pendingLock) {
 				paths = pending.ToArray();
@@ -134,7 +147,7 @@ namespace tShader.Core.Compile
 				foreach (string path in paths) {
 					FxcResult result = fxcRunner.Compile(path);
 					string compiledPath = path;
-					Main.QueueMainThreadAction(() => OnCompiled(compiledPath, result));
+					Main.QueueMainThreadAction(() => Guard.Safe(Mod, () => OnCompiled(compiledPath, result)));
 				}
 			}
 		}
@@ -172,10 +185,21 @@ namespace tShader.Core.Compile
 	{
 		public override string Command => "tshader";
 		public override CommandType Type => CommandType.Chat;
-		public override string Usage => "/tshader watch [file under Assets] | /tshader watch off | /tshader graph check <name> | /tshader graph gen <name> | /tshader preview [<graph> | off | tex <slot> <name or png path>] | /tshader editor [<graph> | new | save [name] | export] | /tshader nodes";
+		public override string Usage => "/tshader watch [file under Assets] | /tshader watch off | /tshader graph check <name> | /tshader graph gen <name> | /tshader preview [<graph> | off | tex <slot> <name or png path>] | /tshader editor [<graph> | new | save [name] | export | throw draw/trip/preview/timer/command] | /tshader nodes";
 		public override string Description => "tShader dev tool: recompile .fx on save and show the result on screen.";
 
 		public override void Action(CommandCaller caller, string input, string[] args)
+		{
+			try {
+				RunCommandBody(caller, input, args);
+			}
+			catch (Exception e) {
+				Mod.Logger.Error("tShader command failed: " + e);
+				caller.Reply("tShader: that command failed (" + e.GetType().Name + ": " + e.Message + "). See client.log.", Color.OrangeRed);
+			}
+		}
+
+		private void RunCommandBody(CommandCaller caller, string input, string[] args)
 		{
 			ShaderWatcher watcher = ModContent.GetInstance<ShaderWatcher>();
 			string reply;

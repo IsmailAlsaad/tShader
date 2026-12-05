@@ -65,11 +65,24 @@ namespace tShader.Core.Graph
 				return result;
 			}
 
+			// P5b: a position that is NaN or infinite (a hand-edited file) would break drawing; every position is made finite and kept within +-1,000,000.
+			foreach (GraphNode node in graph.Nodes) {
+				node.X = CleanPosition(node.X);
+				node.Y = CleanPosition(node.Y);
+			}
+
 			result.Graph = graph;
 			result.Root = root;
 			result.FullPath = full;
 			result.Raw = raw;
 			return result;
+		}
+
+		private float CleanPosition(float value)
+		{
+			if (float.IsNaN(value) || float.IsInfinity(value))
+				return 0f;
+			return Math.Max(-1000000f, Math.Min(1000000f, value));
 		}
 	}
 }

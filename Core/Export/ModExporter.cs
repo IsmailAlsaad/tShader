@@ -30,7 +30,7 @@ namespace tShader.Core.Export
 			try {
 				outcome.Error = Run(mod, graph, root, name, outputFolder, outcome);
 			}
-			catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException) {
+			catch (Exception ex) {
 				mod.Logger.Warn("tShader export failed: " + ex);
 				outcome.Error = "Export failed: " + ex.Message;
 			}
@@ -133,7 +133,7 @@ namespace tShader.Core.Export
 				if (!buildText.Contains("*.fx"))
 					note = " Warning: the target build.txt buildIgnore has no *.fx, so the source .fx would ship in the mod.";
 			}
-			catch (IOException) { }
+			catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
 			outcome.Summary = "Exported " + name + " to " + shownFolder + ": " + name + ".fx (" + (fxSame ? "unchanged" : "written") + "), " + name + ".fxc ("
 				+ compiled.Milliseconds + " ms), " + className + ".cs (" + (stubSame ? "unchanged" : "written") + "). Parameters: "
 				+ (emitted.Parameters.Count == 0 ? "none" : string.Join(", ", emitted.Parameters)) + ". Estimate " + emitted.Estimate.Describe() + "."

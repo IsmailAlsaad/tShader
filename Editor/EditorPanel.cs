@@ -1079,10 +1079,11 @@ namespace tShader.Editor
 					break;
 				}
 				case MenuResultKind.OpenFile: {
+					int keepScroll = menus.Scroll;
 					editor.Open(result.Text);
-					// unsaved changes: the list comes back so the same pick can be repeated to discard them
+					// unsaved changes: the list comes back (same scroll, same file highlighted) so the same pick can be repeated to discard them
 					if (editor.ConfirmPending)
-						menus.OpenFiles(menus.Anchor, true, editor.ListGraphFiles());
+						menus.OpenFiles(menus.Anchor, true, editor.ListGraphFiles(), keepScroll, result.Text);
 					break;
 				}
 				case MenuResultKind.Copy: {
