@@ -66,16 +66,22 @@ namespace tShader.Core.Graph
 			}
 
 			// P5b: a position that is NaN or infinite (a hand-edited file) would break drawing; every position is made finite and kept within +-1,000,000.
-			foreach (GraphNode node in graph.Nodes) {
-				node.X = CleanPosition(node.X);
-				node.Y = CleanPosition(node.Y);
-			}
+			Clean(graph);
 
 			result.Graph = graph;
 			result.Root = root;
 			result.FullPath = full;
 			result.Raw = raw;
 			return result;
+		}
+
+		// Also used by the editor's Import (P5c), which reads a graph out of a .fx instead of a .json file.
+		public void Clean(GraphModel graph)
+		{
+			foreach (GraphNode node in graph.Nodes) {
+				node.X = CleanPosition(node.X);
+				node.Y = CleanPosition(node.Y);
+			}
 		}
 
 		private float CleanPosition(float value)

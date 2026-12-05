@@ -55,7 +55,7 @@ namespace tShader.Editor
 		// panel (UI units)
 		public Vector2 PanelStartPosition => new Vector2(480f, 120f);
 		public Vector2 PanelStartSize => new Vector2(640f, 420f);
-		public Vector2 PanelMinSize => new Vector2(420f, 240f);
+		public Vector2 PanelMinSize => new Vector2(480f, 240f);
 		public int TitleHeight => 26;
 		public int StatusHeight => 36;
 		public int GripSize => 14;
@@ -71,6 +71,8 @@ namespace tShader.Editor
 		public int OpenButtonWidth => 52;
 		// P5a: Export sits left of Save
 		public int ExportButtonWidth => 60;
+		// P5c: Import sits left of Export
+		public int ImportButtonWidth => 60;
 		public int CanvasButtonGap => 6;
 		// the cost readout turns orange from this fraction of the budget, red above 1
 		public float BudgetNearFraction => 0.8f;

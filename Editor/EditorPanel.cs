@@ -262,7 +262,8 @@ namespace tShader.Editor
 			Rectangle openRect = new Rectangle(nodeButtonRect.X - c.CanvasButtonGap - c.OpenButtonWidth, compileRect.Y, c.OpenButtonWidth, c.CanvasButtonHeight);
 			Rectangle saveRect = new Rectangle(openRect.X - c.CanvasButtonGap - c.SaveButtonWidth, compileRect.Y, c.SaveButtonWidth, c.CanvasButtonHeight);
 			Rectangle exportRect = new Rectangle(saveRect.X - c.CanvasButtonGap - c.ExportButtonWidth, compileRect.Y, c.ExportButtonWidth, c.CanvasButtonHeight);
-			bool overButtons = !movingPanel && !resizing && !colorPicker.Covers(mouse) && (compileRect.Contains(mouse.ToPoint()) || nodeButtonRect.Contains(mouse.ToPoint()) || openRect.Contains(mouse.ToPoint()) || saveRect.Contains(mouse.ToPoint()) || exportRect.Contains(mouse.ToPoint()));
+			Rectangle importRect = new Rectangle(exportRect.X - c.CanvasButtonGap - c.ImportButtonWidth, compileRect.Y, c.ImportButtonWidth, c.CanvasButtonHeight);
+			bool overButtons = !movingPanel && !resizing && !colorPicker.Covers(mouse) && (compileRect.Contains(mouse.ToPoint()) || nodeButtonRect.Contains(mouse.ToPoint()) || openRect.Contains(mouse.ToPoint()) || saveRect.Contains(mouse.ToPoint()) || exportRect.Contains(mouse.ToPoint()) || importRect.Contains(mouse.ToPoint()));
 			// P4b4a: the open value field. Enter accepts, Escape cancels, a click anywhere else accepts first, so Compile and every other control see the new value.
 			if (valueEdit.Active) {
 				if (table == null || !graph.Nodes.Contains(valueEdit.Node))
@@ -307,6 +308,10 @@ namespace tShader.Editor
 				if (compileRect.Contains(mouse.ToPoint())) {
 					menus.Close();
 					editor.Compile();
+				}
+				else if (importRect.Contains(mouse.ToPoint())) {
+					menus.Close();
+					PickImportFile(editor);
 				}
 				else if (exportRect.Contains(mouse.ToPoint())) {
 					menus.Close();
@@ -565,6 +570,7 @@ namespace tShader.Editor
 			}
 
 			// buttons, status bar and resize grip, in plain UI space again
+			UiDraw.Button(spriteBatch, importRect, "Import", mouse, false);
 			UiDraw.Button(spriteBatch, exportRect, "Export", mouse, false);
 			UiDraw.Button(spriteBatch, saveRect, "Save", mouse, false);
 			UiDraw.Button(spriteBatch, openRect, "Open", mouse, false);
@@ -734,6 +740,25 @@ namespace tShader.Editor
 			}
 			if (!string.IsNullOrEmpty(path))
 				editor.SetTextureFile(node, path);
+		}
+
+		// P5c: the Import button. Same file dialog as the texture Load button; pick a .fx that tShader generated (it carries its graph, see GraphEmbed).
+		// Unsaved changes: the first click only warns (same rule as Open and New), the second click opens the dialog. A cancelled dialog does nothing.
+		private void PickImportFile(EditorSystem editor)
+		{
+			if (editor.ImportCheck() != null)
+				return;
+			string path;
+			try {
+				ExtensionFilter[] filters = new ExtensionFilter[] { new ExtensionFilter("Shader made by tShader (.fx)", "fx") };
+				path = FileBrowser.OpenFilePanel("Import a shader made by tShader", filters);
+			}
+			catch (Exception e) {
+				editor.SetMessage("The file dialog is not available here (" + e.GetType().Name + ").", false);
+				return;
+			}
+			if (!string.IsNullOrEmpty(path))
+				editor.Import(path);
 		}
 
 		// P5a3: the Export button. Asks for the mod's root folder: a real folder dialog when tModLoader's FileBrowser has one (looked up by name, so a
