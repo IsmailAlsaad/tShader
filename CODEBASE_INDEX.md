@@ -239,7 +239,7 @@ tModLoader/other bases -> project types:
 ## Non-code files (png omitted; sprites follow <Name>_On/_Off/_On_FirstLiquid naming)
 - (root)/: .gitattributes, .gitignore, LICENSE; tShader.csproj; README.md; build.txt, description.txt, description_workshop.txt
 - Assets/Effects/: TestSpike.fx; TestSpike.fxc
-- Assets/Generated/: Untitled.fx, dissolve.fx, dissolve_noise.fx, kitchen_sink.fx, missing_input.fx, over_budget.fx, roundtrip.fx, types_ok.fx; Untitled.fxc, dissolve.fxc, dissolve_noise.fxc, kitchen_sink.fxc, missing_input.fxc, over_budget.fxc, roundtrip.fxc, types_ok.fxc; kitchen_sink.lst, over_budget.lst
+- Assets/Generated/: Untitled.fx, dissolve.fx, dissolve_noise.fx, kitchen_sink.fx, missing_input.fx, over_budget.fx, roundtrip.fx, scrolling_noise.fx, types_ok.fx; Untitled.fxc, dissolve.fxc, dissolve_noise.fxc, kitchen_sink.fxc, missing_input.fxc, over_budget.fxc, roundtrip.fxc, scrolling_noise.fxc, types_ok.fxc; kitchen_sink.lst, over_budget.lst
 - Assets/Templates/: SpriteQuad.fx
 - Graphs/: Color_test.json, roundtrip_Test.json, scrolling_noise.json
 - Localization/: en-US_Mods.tShader.hjson

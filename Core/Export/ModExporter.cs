@@ -23,7 +23,7 @@ namespace tShader.Core.Export
 	// when fxc fails the .fx stays (so the error can be looked at) and the stub is not written.
 	public class ModExporter
 	{
-		// outputFolder (P5a2): the folder picked in the editor; null = the TargetModFolder / ExportSubfolder config (the command).
+		// outputFolder (P5a3): the mod's root folder picked in the editor; null = the TargetModFolder / ExportSubfolder config (the command).
 		public ExportOutcome Export(Mod mod, GraphModel graph, string root, string name, string outputFolder = null)
 		{
 			ExportOutcome outcome = new ExportOutcome();
@@ -47,20 +47,18 @@ namespace tShader.Core.Export
 			string configured = config?.TargetModFolder?.Trim() ?? "";
 			bool picked = !string.IsNullOrWhiteSpace(outputFolder);
 			if (!picked && configured.Length == 0)
-				return "Click Export and pick a file in the folder the shader should go to, or set TargetModFolder in the tShader config (Mod Config) for the command.";
+				return "Click Export and select the Mod's root folder, or set TargetModFolder in the tShader config (Mod Config) for the command.";
 
 			char[] separators = { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar };
 			string target;
 			string[] parts;
 			if (picked) {
-				// P5a2: the picked folder is where the files go. The mod's source folder is the nearest folder at or above it with a build.txt.
-				string chosen = Path.GetFullPath(outputFolder.Trim()).TrimEnd(separators);
-				target = chosen;
-				while (target != null && !File.Exists(Path.Combine(target, "build.txt")))
-					target = Path.GetDirectoryName(target);
-				if (target == null || !Directory.Exists(chosen))
-					return "No build.txt found in or above " + chosen + ": pick a file inside the source folder of the mod that will use the shader.";
-				parts = chosen.Length == target.Length ? new string[0] : chosen.Substring(target.Length + 1).Split(separators, StringSplitOptions.RemoveEmptyEntries);
+				// P5a3: the picked folder is the mod's root folder (the one with build.txt). The shader goes to Assets\Shaders in it; a missing folder is created.
+				target = Path.GetFullPath(outputFolder.Trim()).TrimEnd(separators);
+				if (!Directory.Exists(target) || !File.Exists(Path.Combine(target, "build.txt")))
+					return "Select the Mod's root folder (the one with build.txt). There is no build.txt in " + target;
+				string assets = ChildFolder(target, "Assets");
+				parts = new[] { assets, ChildFolder(Path.Combine(target, assets), "Shaders") };
 			}
 			else {
 				target = Path.GetFullPath(configured).TrimEnd(separators);
@@ -142,6 +140,19 @@ namespace tShader.Core.Export
 				+ (emitted.Warnings.Count > 0 ? " " + emitted.Warnings.Count + " warning(s) (see client.log)." : "") + note;
 			mod.Logger.Info("tShader export: " + outcome.Summary);
 			return null;
+		}
+
+		// The existing subfolder of parent called name (any capitalization), or name itself when there is none yet.
+		private string ChildFolder(string parent, string name)
+		{
+			if (!Directory.Exists(parent))
+				return name;
+			foreach (string dir in Directory.GetDirectories(parent)) {
+				string found = Path.GetFileName(dir);
+				if (string.Equals(found, name, StringComparison.OrdinalIgnoreCase))
+					return found;
+			}
+			return name;
 		}
 
 		// null when the file does not exist or carries tShader's marker; otherwise the reason it must not be overwritten.
