@@ -6,7 +6,8 @@ using tShader.Core.Compile;
 namespace tShader.Core.Graph
 {
 	// P2c: finds, reads and parses a graph file. Shared by "/tshader graph check" and "/tshader graph gen" (extracted from GraphCheck;
-	// the messages are unchanged). A bare name means docs\TestGraphs\<name>.json; anything with an extension is a path inside the mod
+	// the messages are unchanged). A bare name means Graphs\<name>.json when that file exists (P4b4d), otherwise docs\TestGraphs\<name>.json;
+	// anything with an extension is a path inside the mod
 	// source folder. It does not validate: callers run GraphValidator, GraphTypeChecker or the emitter themselves.
 	public class GraphLoadResult
 	{
@@ -31,7 +32,13 @@ namespace tShader.Core.Graph
 			}
 
 			string root = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-			string relative = Path.HasExtension(name) ? name : Path.Combine("docs", "TestGraphs", name + ".json");
+			string relative = name;
+			if (!Path.HasExtension(name)) {
+				GraphFolders folders = new GraphFolders();
+				relative = folders.FileFor(name);
+				if (!File.Exists(Path.GetFullPath(Path.Combine(root, relative))))
+					relative = Path.Combine(folders.Tests, name + ".json");
+			}
 			string full = Path.GetFullPath(Path.Combine(root, relative));
 			if (!full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || !full.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) {
 				result.Error = "Pick a .json file inside the mod source folder.";

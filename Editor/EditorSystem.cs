@@ -32,6 +32,20 @@ namespace tShader.Editor
 		public EditorClipboard Clipboard { get; set; }
 		// Undo/redo snapshots of the graph being edited; reset whenever another graph is opened or created.
 		public EditorHistory History { get; } = new EditorHistory();
+		// P4b4d: the name (no extension) of the Graphs\ file this graph was last opened from or saved to. Null when it has none (a new graph, or one opened
+		// from docs\TestGraphs), so Save asks for a name.
+		public string SavedName { get; private set; }
+		// The editor said "do it again to discard your changes" and waits for the same action once more (the Open list reopens while this is true).
+		public bool ConfirmPending { get; private set; }
+
+		private readonly GraphFolders folders = new GraphFolders();
+		// canonical JSON of the graph at the last open / new / save; the graph is "unsaved" when it differs
+		private string savedText;
+		private int editCount;
+		private int unsavedFor = -1;
+		private bool unsaved;
+		private string armedFor;
+		private int armedAt;
 
 		private int version;
 		private int signatureVersion = -1;
@@ -67,20 +81,168 @@ namespace tShader.Editor
 				Show();
 				return "Editor shown: " + Graph.Name + ".";
 			}
-			if (args[0].ToLowerInvariant() == "new") {
-				NewGraph();
-				Show();
-				return "Editor: new graph. Nothing is saved yet (save arrives in P4b).";
+			string verb = args[0].ToLowerInvariant();
+			if (verb == "new")
+				return New();
+			if (verb == "save")
+				return SaveCommand(string.Join(" ", args.Skip(1)));
+			string name = string.Join(" ", verb == "open" ? args.Skip(1) : args).Trim();
+			if (name.Length == 0)
+				return "Usage: /tshader editor open <name>.";
+			return Open(name);
+		}
+
+		// "/tshader editor save [name]": no name saves to the graph's own Graphs\ file.
+		private string SaveCommand(string text)
+		{
+			if (Graph == null)
+				return "No graph is open. Use /tshader editor new or /tshader editor open <name> first.";
+			if (text.Trim().Length == 0) {
+				if (SavedName == null)
+					return "This graph has no file yet. Use /tshader editor save <name>.";
+				return Save(null);
 			}
-			GraphLoadResult loaded = new GraphLoader().Load(Mod, string.Join(" ", args), "editor");
+			string problem = CheckSaveName(text);
+			if (problem != null) {
+				SetMessage(problem, false);
+				return problem;
+			}
+			return Save(text);
+		}
+
+		// A new graph with one Output node. Unsaved changes in the current graph ask for the same action twice.
+		public string New()
+		{
+			string held = Discard("<new>", "start a new graph");
+			if (held != null)
+				return held;
+			NewGraph();
+			Show();
+			string text = "Editor: new graph. Save it with the Save button or Ctrl+Shift+S.";
+			SetMessage(text, true);
+			return text;
+		}
+
+		// Opens a graph by bare name (Graphs first, then docs\TestGraphs) or by a path with an extension inside the mod source folder.
+		// Unsaved changes in the current graph ask for the same action twice.
+		public string Open(string name)
+		{
+			if (!DevToolGuard.Allowed)
+				return "tShader editor only runs in singleplayer.";
+			string held = Discard("open:" + name.Trim().ToLowerInvariant(), "open " + name.Trim());
+			if (held != null)
+				return held;
+			GraphLoadResult loaded = new GraphLoader().Load(Mod, name, "editor");
 			if (loaded.Error != null)
-				return loaded.Error;
+				return Fail(loaded.Error);
 			Graph = loaded.Graph;
 			SourceName = Path.GetFileNameWithoutExtension(loaded.FullPath);
+			string savedFolder = Path.Combine(loaded.Root, folders.Saved);
+			SavedName = string.Equals(Path.GetDirectoryName(loaded.FullPath), savedFolder, System.StringComparison.OrdinalIgnoreCase) ? SourceName : null;
 			ResetCompileState();
 			ResetHistory();
+			MarkSaved();
 			Show();
-			return "Editor: opened " + Graph.Name + " (" + Graph.Nodes.Count + " node(s), " + Graph.Edges.Count + " wire(s)). Changes are not saved yet (save arrives in P4b).";
+			string text = "Editor: opened " + Graph.Name + " (" + Graph.Nodes.Count + " node(s), " + Graph.Edges.Count + " wire(s)).";
+			SetMessage(text, true);
+			return text;
+		}
+
+		// P4b4d: the graph differs from what was last opened or saved (a node move counts). Recomputed only after an edit.
+		public bool IsUnsaved()
+		{
+			if (Graph == null || savedText == null)
+				return false;
+			if (unsavedFor != editCount) {
+				unsaved = !string.Equals(savedText, new GraphJson().ToJson(Graph), System.StringComparison.Ordinal);
+				unsavedFor = editCount;
+			}
+			return unsaved;
+		}
+
+		private void MarkSaved()
+		{
+			savedText = new GraphJson().ToJson(Graph);
+			editCount++;
+			unsavedFor = -1;
+			armedFor = null;
+			ConfirmPending = false;
+		}
+
+		// The name the Save As box starts with.
+		public string DefaultSaveName => SavedName ?? SourceName;
+
+		// Null when the graph can be saved under this name; otherwise the reason (the Save As box shows it). A name that belongs to another file is refused.
+		public string CheckSaveName(string text)
+		{
+			string name = folders.Clean(text);
+			string problem = folders.NameProblem(name);
+			if (problem != null)
+				return problem;
+			string folder = ModSourceFinder.Find(Mod);
+			if (folder != null && !string.Equals(name, SavedName, System.StringComparison.OrdinalIgnoreCase) && File.Exists(Path.Combine(folder, folders.FileFor(name))))
+				return "A graph named " + name + " already exists. Pick another name.";
+			return null;
+		}
+
+		// Saves to Graphs\<name>.json (name null: the graph's own file, SavedName). A new name also becomes the graph's name and the name of the generated shader.
+		// Compile state and the preview are not touched.
+		public string Save(string name)
+		{
+			if (!DevToolGuard.Allowed || Graph == null)
+				return "tShader editor only runs in singleplayer.";
+			string folder = ModSourceFinder.Find(Mod);
+			if (folder == null)
+				return Fail("Mod source folder not found (see client.log).");
+			string target = name == null ? SavedName : folders.Clean(name);
+			if (target == null)
+				return Fail("This graph has no file yet: use Save As (Ctrl+Shift+S).");
+			string problem = CheckSaveName(target);
+			if (problem != null)
+				return Fail(problem);
+			CommitHistory();
+			if (name != null && !string.Equals(Graph.Name, target, System.StringComparison.Ordinal)) {
+				Graph.Name = target;
+				historyPending = true;
+				CommitHistory();
+			}
+			string relative = folders.FileFor(target);
+			if (!new GraphJson().Save(Graph, Path.Combine(folder, relative), out string error))
+				return Fail("Could not save " + relative + ": " + error);
+			SavedName = target;
+			SourceName = target;
+			MarkSaved();
+			string text = "Saved " + relative + " (" + Graph.Nodes.Count + " node(s), " + Graph.Edges.Count + " wire(s)).";
+			SetMessage(text, true);
+			return text;
+		}
+
+		// The Open list: saved graphs, then test graphs.
+		public List<GraphFileEntry> ListGraphFiles()
+		{
+			string folder = ModSourceFinder.Find(Mod);
+			return folder == null ? new List<GraphFileEntry>() : folders.List(Path.GetFullPath(folder));
+		}
+
+		private string Fail(string text)
+		{
+			SetMessage(text, false);
+			return text;
+		}
+
+		// Replacing the graph while it has unsaved changes needs the same action twice with no edit in between. Returns the warning (also on the status line),
+		// or null when the action may go ahead.
+		private string Discard(string key, string what)
+		{
+			ConfirmPending = false;
+			if (Graph == null || !IsUnsaved())
+				return null;
+			if (armedFor == key && armedAt == editCount)
+				return null;
+			armedFor = key;
+			armedAt = editCount;
+			ConfirmPending = true;
+			return Fail("Unsaved changes in " + Graph.Name + ". Do it again to discard them and " + what + ", or Save first.");
 		}
 
 		private void ResetCompileState()
@@ -95,6 +257,7 @@ namespace tShader.Editor
 		public void MarkChanged()
 		{
 			version++;
+			editCount++;
 			historyPending = true;
 			SyncPreviewValues();
 		}
@@ -117,6 +280,7 @@ namespace tShader.Editor
 		// A node drag ended: positions changed, which MarkChanged does not cover. Costs nothing when nothing actually moved (CommitHistory compares the snapshots).
 		public void NoteMoved()
 		{
+			editCount++;
 			historyPending = true;
 		}
 
@@ -159,6 +323,7 @@ namespace tShader.Editor
 			Graph.Edges.Clear();
 			Graph.Edges.AddRange(restored.Edges);
 			version++;
+			editCount++;
 			historyPending = false;
 			SyncPreviewValues();
 			SetMessage((redo ? "Redo" : "Undo") + " done (" + (redo ? History.RedoCount : History.UndoCount) + " step(s) left).", true);
@@ -278,6 +443,8 @@ namespace tShader.Editor
 			ResetCompileState();
 			Graph.Nodes.Add(new GraphNode { Id = "n1", Type = "Output", X = 200f, Y = 0f });
 			ResetHistory();
+			SavedName = null;
+			MarkSaved();
 		}
 
 		public override void ModifyInterfaceLayers(List<GameInterfaceLayer> layers)

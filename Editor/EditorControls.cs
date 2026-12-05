@@ -66,6 +66,9 @@ namespace tShader.Editor
 		public int CanvasButtonMargin => 8;
 		public int CompileButtonWidth => 80;
 		public int NodeButtonWidth => 70;
+		// P4b4d: Save and Open sit left of + Node
+		public int SaveButtonWidth => 52;
+		public int OpenButtonWidth => 52;
 		public int CanvasButtonGap => 6;
 		// the cost readout turns orange from this fraction of the budget, red above 1
 		public float BudgetNearFraction => 0.8f;
@@ -77,6 +80,9 @@ namespace tShader.Editor
 		public int SearchMaxRows => 10;
 		public int SearchMaxLength => 24;
 		public int NodeMenuWidth => 120;
+		// P4b4d: the Open list
+		public int OpenWidth => 280;
+		public int OpenMaxRows => 12;
 		public int RenameWidth => 240;
 		public int NameMaxLength => 32;
 

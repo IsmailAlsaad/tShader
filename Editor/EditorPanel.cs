@@ -207,7 +207,7 @@ namespace tShader.Editor
 			UiDraw.Fill(spriteBatch, new Rectangle(x, y, 1, h), c.PanelBorder);
 			UiDraw.Fill(spriteBatch, new Rectangle(x + w - 1, y, 1, h), c.PanelBorder);
 			UiDraw.Fill(spriteBatch, new Rectangle(x + 1, y + 1, w - 2, c.TitleHeight), c.TitleColor);
-			UiDraw.Text(spriteBatch, UiDraw.Fit("tShader editor: " + graph.Name, 0.85f, w - 150), new Vector2(x + 8, y + 5), Color.White, 0.85f);
+			UiDraw.Text(spriteBatch, UiDraw.Fit("tShader editor: " + graph.Name + (editor.IsUnsaved() ? " *" : ""), 0.85f, w - 150), new Vector2(x + 8, y + 5), Color.White, 0.85f);
 			bool dirty = editor.IsDirty(table);
 			if (UiDraw.Button(spriteBatch, new Rectangle(x + w - 24, y + 3, 20, 20), "x", mouse, click)) {
 				editor.Hide();
@@ -259,7 +259,9 @@ namespace tShader.Editor
 			// and drawn after the canvas (the canvas draw would cover them). Ctrl + S compiles while the cursor is over the window.
 			Rectangle compileRect = new Rectangle(canvasRect.Right - c.CanvasButtonMargin - c.CompileButtonWidth, canvasRect.Bottom - c.CanvasButtonMargin - c.CanvasButtonHeight, c.CompileButtonWidth, c.CanvasButtonHeight);
 			Rectangle nodeButtonRect = new Rectangle(compileRect.X - c.CanvasButtonGap - c.NodeButtonWidth, compileRect.Y, c.NodeButtonWidth, c.CanvasButtonHeight);
-			bool overButtons = !movingPanel && !resizing && !colorPicker.Covers(mouse) && (compileRect.Contains(mouse.ToPoint()) || nodeButtonRect.Contains(mouse.ToPoint()));
+			Rectangle openRect = new Rectangle(nodeButtonRect.X - c.CanvasButtonGap - c.OpenButtonWidth, compileRect.Y, c.OpenButtonWidth, c.CanvasButtonHeight);
+			Rectangle saveRect = new Rectangle(openRect.X - c.CanvasButtonGap - c.SaveButtonWidth, compileRect.Y, c.SaveButtonWidth, c.CanvasButtonHeight);
+			bool overButtons = !movingPanel && !resizing && !colorPicker.Covers(mouse) && (compileRect.Contains(mouse.ToPoint()) || nodeButtonRect.Contains(mouse.ToPoint()) || openRect.Contains(mouse.ToPoint()) || saveRect.Contains(mouse.ToPoint()));
 			// P4b4a: the open value field. Enter accepts, Escape cancels, a click anywhere else accepts first, so Compile and every other control see the new value.
 			if (valueEdit.Active) {
 				if (table == null || !graph.Nodes.Contains(valueEdit.Node))
@@ -305,6 +307,17 @@ namespace tShader.Editor
 					menus.Close();
 					editor.Compile();
 				}
+				else if (saveRect.Contains(mouse.ToPoint())) {
+					menus.Close();
+					RunSave(editor, saveRect);
+				}
+				else if (openRect.Contains(mouse.ToPoint())) {
+					// Open toggles the file list; it opens upward from the button
+					bool wasOpen = menus.Kind == MenuKind.Open;
+					menus.Close();
+					if (!wasOpen)
+						menus.OpenFiles(new Vector2(openRect.X, openRect.Y - 4), true, editor.ListGraphFiles());
+				}
 				else if (table != null) {
 					// + Node toggles the search menu; it opens upward from the button and the node goes to the middle of the canvas
 					bool wasOpen = menus.Kind == MenuKind.Search;
@@ -319,8 +332,14 @@ namespace tShader.Editor
 			bool ctrlDown = Main.keyState.IsKeyDown(c.CompileModifierKey) || Main.keyState.IsKeyDown(c.CompileModifierKeyAlt);
 			// while a popup text field is open every editor hotkey is off (the typed letters, Backspace and Ctrl + V belong to the field)
 			bool typing = menus.TextActive || valueEdit.Active || colorPicker.Active;
-			if (ctrlDown && !typing && Pressed(c.CompileKey) && panelRect.Contains(mouse.ToPoint()) && !Main.drawingPlayerChat)
-				editor.Compile();
+			// Ctrl + S compiles; Ctrl + Shift + S opens the Save As box (P4b4d)
+			bool shiftHeld = Main.keyState.IsKeyDown(c.AddModifierKey) || Main.keyState.IsKeyDown(c.AddModifierKeyAlt);
+			if (ctrlDown && !typing && Pressed(c.CompileKey) && panelRect.Contains(mouse.ToPoint()) && !Main.drawingPlayerChat) {
+				if (shiftHeld)
+					OpenSaveAsBox(editor, saveRect);
+				else
+					editor.Compile();
+			}
 			// Ctrl + Z undoes; Ctrl + Y or Ctrl + Shift + Z redoes. Off while a drag, a wire or a box is in progress, so a step is never taken mid-gesture.
 			if (ctrlDown && !typing && !wiring && draggedNode == null && !boxPending && !Main.drawingPlayerChat && panelRect.Contains(mouse.ToPoint())) {
 				bool shiftDown = Main.keyState.IsKeyDown(c.AddModifierKey) || Main.keyState.IsKeyDown(c.AddModifierKeyAlt);
@@ -541,6 +560,8 @@ namespace tShader.Editor
 			}
 
 			// buttons, status bar and resize grip, in plain UI space again
+			UiDraw.Button(spriteBatch, saveRect, "Save", mouse, false);
+			UiDraw.Button(spriteBatch, openRect, "Open", mouse, false);
 			UiDraw.Button(spriteBatch, nodeButtonRect, "+ Node", mouse, false);
 			UiDraw.Button(spriteBatch, compileRect, "Compile", mouse, false, dirty ? c.DirtyButton : (Color?)null);
 			menus.Draw(spriteBatch, mouse);
@@ -962,6 +983,21 @@ namespace tShader.Editor
 			menus.OpenSearch(at, above, SearchCandidates(graph, table));
 		}
 
+		// P4b4d: the Save button. A graph that already has a Graphs\ file is saved to it; any other asks for a name first.
+		private void RunSave(EditorSystem editor, Rectangle saveRect)
+		{
+			if (editor.SavedName != null)
+				editor.Save(null);
+			else
+				OpenSaveAsBox(editor, saveRect);
+		}
+
+		// The Save As box opens upward from the Save button and starts with the graph's current name.
+		private void OpenSaveAsBox(EditorSystem editor, Rectangle saveRect)
+		{
+			menus.OpenSaveAs(new Vector2(saveRect.X, saveRect.Y - 4), true, editor.DefaultSaveName, "Graph name (saved in Graphs)");
+		}
+
 		// What a popup asked for: the search menu picked a node; the node menu renames (opens the rename box), copies or deletes; the rename box commits a name.
 		private void RunMenuResult(EditorSystem editor, GraphModel graph, NodeTable table, MenuResult result, Vector2 canvasSize)
 		{
@@ -991,6 +1027,23 @@ namespace tShader.Editor
 					menus.Close();
 					editor.MarkChanged();
 					editor.SetMessage("Renamed " + menuNode.Id + ".", true);
+					break;
+				}
+				case MenuResultKind.SaveAs: {
+					string saveProblem = editor.CheckSaveName(result.Text);
+					if (saveProblem != null) {
+						menus.SetError(saveProblem);
+						break;
+					}
+					menus.Close();
+					editor.Save(result.Text);
+					break;
+				}
+				case MenuResultKind.OpenFile: {
+					editor.Open(result.Text);
+					// unsaved changes: the list comes back so the same pick can be repeated to discard them
+					if (editor.ConfirmPending)
+						menus.OpenFiles(menus.Anchor, true, editor.ListGraphFiles());
 					break;
 				}
 				case MenuResultKind.Copy: {

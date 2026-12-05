@@ -8,6 +8,7 @@ using Terraria;
 using Terraria.GameInput;
 using tShader.Common;
 using tShader.Core.Codegen;
+using tShader.Core.Graph;
 
 namespace tShader.Editor
 {
@@ -16,7 +17,11 @@ namespace tShader.Editor
 		None,
 		Search,
 		Node,
-		Rename
+		Rename,
+		// P4b4d: the name box of Save As (same box as Rename, another result)
+		SaveAs,
+		// P4b4d: the list of graph files
+		Open
 	}
 
 	public enum MenuResultKind
@@ -29,7 +34,11 @@ namespace tShader.Editor
 		// Enter in the rename box (Text); the box stays open until the panel closes it or reports an error
 		Rename,
 		Copy,
-		Delete
+		Delete,
+		// Enter in the Save As box (Text); like Rename the box stays open until the panel closes it or reports an error
+		SaveAs,
+		// a file was picked in the Open list (Text = its path relative to the mod source folder)
+		OpenFile
 	}
 
 	public struct MenuResult
@@ -59,6 +68,7 @@ namespace tShader.Editor
 		private string hint = "";
 		private string error;
 		private readonly string[] nodeItems = { "Rename", "Copy", "Delete" };
+		private List<OpenRow> openRows = new List<OpenRow>();
 
 		public EditorMenus(EditorControls controls)
 		{
@@ -111,6 +121,39 @@ namespace tShader.Editor
 			input.Begin(text);
 		}
 
+		// P4b4d: the Save As box: the rename box with another meaning (its Enter gives MenuResultKind.SaveAs). above puts the bottom-left corner at at.
+		public void OpenSaveAs(Vector2 at, bool above, string text, string hintText)
+		{
+			OpenRename(at, text, hintText);
+			Kind = MenuKind.SaveAs;
+			anchorAbove = above;
+		}
+
+		// P4b4d: the Open list: saved graphs first (newest first), then the test graphs. Heading rows cannot be picked. Mouse only (click, wheel, Escape).
+		public void OpenFiles(Vector2 at, bool above, List<GraphFileEntry> files)
+		{
+			input.End();
+			Kind = MenuKind.Open;
+			anchor = at;
+			anchorAbove = above;
+			error = null;
+			List<GraphFileEntry> saved = files.Where(f => !f.IsTest).ToList();
+			List<GraphFileEntry> tests = files.Where(f => f.IsTest).ToList();
+			openRows = new List<OpenRow>();
+			openRows.Add(new OpenRow { Header = true, Text = "Saved graphs (Graphs folder)" });
+			if (saved.Count == 0)
+				openRows.Add(new OpenRow { Header = true, Text = "(none saved yet)" });
+			foreach (GraphFileEntry file in saved)
+				openRows.Add(new OpenRow { Text = file.Name, RelativePath = file.RelativePath });
+			if (tests.Count > 0) {
+				openRows.Add(new OpenRow { Header = true, Text = "Test graphs (docs\\TestGraphs)" });
+				foreach (GraphFileEntry file in tests)
+					openRows.Add(new OpenRow { Text = file.Name, RelativePath = file.RelativePath });
+			}
+			hot = Math.Max(0, openRows.FindIndex(r => !r.Header));
+			scroll = 0;
+		}
+
 		public void Close()
 		{
 			Kind = MenuKind.None;
@@ -132,7 +175,7 @@ namespace tShader.Editor
 			layoutBounds = bounds;
 			if (Kind == MenuKind.None)
 				return result;
-			TextInputResult typed = Kind == MenuKind.Node ? TextInputResult.None : input.Update();
+			TextInputResult typed = Kind == MenuKind.Node || Kind == MenuKind.Open ? TextInputResult.None : input.Update();
 			if (typed == TextInputResult.Cancelled) {
 				Close();
 				return result;
@@ -142,7 +185,7 @@ namespace tShader.Editor
 			Layout(bounds);
 			bool inside = rect.Contains(mouse.ToPoint());
 
-			if (Kind == MenuKind.Node && Pressed(Keys.Escape)) {
+			if ((Kind == MenuKind.Node || Kind == MenuKind.Open) && Pressed(Keys.Escape)) {
 				Close();
 				return result;
 			}
@@ -182,8 +225,21 @@ namespace tShader.Editor
 					return result;
 				}
 			}
-			else if (Kind == MenuKind.Rename && typed == TextInputResult.Accepted) {
-				result.Kind = MenuResultKind.Rename;
+			else if (Kind == MenuKind.Open) {
+				int rows = Math.Min(openRows.Count, controls.OpenMaxRows);
+				if (inside) {
+					PlayerInput.LockVanillaMouseScroll("tShader/Editor");
+					scroll -= Math.Sign(PlayerInput.ScrollWheelDeltaForUI);
+				}
+				scroll = Math.Max(0, Math.Min(scroll, openRows.Count - rows));
+				if (inside && mouse != lastMouse) {
+					int row = OpenRowAt(mouse);
+					if (row >= 0 && !openRows[row].Header)
+						hot = row;
+				}
+			}
+			else if (TextBox && typed == TextInputResult.Accepted) {
+				result.Kind = Kind == MenuKind.SaveAs ? MenuResultKind.SaveAs : MenuResultKind.Rename;
 				result.Text = input.Text;
 				lastMouse = mouse;
 				return result;
@@ -200,6 +256,15 @@ namespace tShader.Editor
 					if (row >= 0) {
 						result.Kind = MenuResultKind.Pick;
 						result.Def = shown[row];
+						Close();
+						return result;
+					}
+				}
+				else if (Kind == MenuKind.Open) {
+					int row = OpenRowAt(mouse);
+					if (row >= 0 && !openRows[row].Header) {
+						result.Kind = MenuResultKind.OpenFile;
+						result.Text = openRows[row].RelativePath;
 						Close();
 						return result;
 					}
@@ -242,10 +307,29 @@ namespace tShader.Editor
 				return;
 			}
 
+			if (Kind == MenuKind.Open) {
+				int visible = Math.Min(openRows.Count, controls.OpenMaxRows);
+				for (int i = 0; i < visible; i++) {
+					int index = scroll + i;
+					OpenRow item = openRows[index];
+					Rectangle row = OpenRowRect(i);
+					if (!item.Header && index == hot)
+						UiDraw.Fill(spriteBatch, row, controls.MenuHover);
+					UiDraw.Text(spriteBatch, UiDraw.Fit(item.Text, item.Header ? 0.7f : 0.8f, row.Width - 16), new Vector2(row.X + (item.Header ? 4 : 10), row.Y + (item.Header ? 3 : 2)), item.Header ? controls.MenuDim : Color.White, item.Header ? 0.7f : 0.8f);
+				}
+				if (openRows.Count > visible) {
+					int trackHeight = visible * controls.MenuItemHeight;
+					int thumbHeight = Math.Max(8, trackHeight * visible / openRows.Count);
+					int thumbTop = (trackHeight - thumbHeight) * scroll / Math.Max(1, openRows.Count - visible);
+					UiDraw.Fill(spriteBatch, new Rectangle(rect.Right - pad - 3, OpenRowRect(0).Y + thumbTop, 3, thumbHeight), controls.PanelBorder);
+				}
+				return;
+			}
+
 			Rectangle field = new Rectangle(rect.X + pad, rect.Y + pad, rect.Width - 2 * pad, controls.SearchFieldHeight);
 			UiDraw.Fill(spriteBatch, field, controls.FieldColor);
 			input.Draw(spriteBatch, field, Kind == MenuKind.Search ? "Search nodes..." : hint, Color.White, controls.MenuDim);
-			if (Kind == MenuKind.Rename) {
+			if (TextBox) {
 				Rectangle line = RowRect(0);
 				if (error != null)
 					UiDraw.Text(spriteBatch, UiDraw.Fit(error, 0.7f, line.Width - 8), new Vector2(line.X + 4, line.Y + 3), controls.ErrorText, 0.7f);
@@ -317,6 +401,10 @@ namespace tShader.Editor
 				width = controls.NodeMenuWidth;
 				height = pad * 2 + nodeItems.Length * controls.MenuItemHeight;
 			}
+			else if (Kind == MenuKind.Open) {
+				width = controls.OpenWidth;
+				height = pad * 2 + Math.Max(1, Math.Min(openRows.Count, controls.OpenMaxRows)) * controls.MenuItemHeight;
+			}
 			else {
 				width = controls.RenameWidth;
 				height = pad + controls.SearchFieldHeight + pad + controls.MenuItemHeight + pad;
@@ -338,6 +426,35 @@ namespace tShader.Editor
 		{
 			int pad = controls.MenuPadding;
 			return new Rectangle(rect.X + pad, rect.Y + pad + i * controls.MenuItemHeight, rect.Width - 2 * pad, controls.MenuItemHeight);
+		}
+
+		// The rename box and the Save As box are the same box.
+		private bool TextBox => Kind == MenuKind.Rename || Kind == MenuKind.SaveAs;
+
+		// One row of the Open list: a heading (Header, not pickable) or a graph file.
+		private class OpenRow
+		{
+			public bool Header;
+			public string Text;
+			public string RelativePath;
+		}
+
+		// Visible row i of the Open list (no filter field above it).
+		private Rectangle OpenRowRect(int i)
+		{
+			int pad = controls.MenuPadding;
+			return new Rectangle(rect.X + pad, rect.Y + pad + i * controls.MenuItemHeight, rect.Width - 2 * pad, controls.MenuItemHeight);
+		}
+
+		// Index into openRows of the visible row under the mouse, or -1.
+		private int OpenRowAt(Vector2 mouse)
+		{
+			int visible = Math.Min(openRows.Count, controls.OpenMaxRows);
+			for (int i = 0; i < visible; i++) {
+				if (OpenRowRect(i).Contains(mouse.ToPoint()))
+					return scroll + i;
+			}
+			return -1;
 		}
 
 		// Index into shown of the visible row under the mouse, or -1.

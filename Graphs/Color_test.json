@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "name": "Color_test",
+  "profile": "ps_3_0",
+  "nodes": [
+    {
+      "id": "n1",
+      "type": "Output",
+      "x": 200,
+      "y": 0,
+      "values": []
+    },
+    {
+      "id": "n2",
+      "type": "Color",
+      "x": -60,
+      "y": -2,
+      "values": [
+        {
+          "key": "name",
+          "text": "Color"
+        },
+        {
+          "key": "value",
+          "numbers": [
+            0.66412216,
+            1,
+            0.7099237,
+            1
+          ]
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "fromNode": "n2",
+      "fromPort": "Out",
+      "toNode": "n1",
+      "toPort": "Color"
+    }
+  ]
+}

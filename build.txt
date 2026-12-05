@@ -2,4 +2,4 @@ displayName = tShader
 author = Ismail
 version = 0.1
 side = Client
-buildIgnore = tools\*, docs\*, CODEBASE_INDEX.md, PROJECT_CONTEXT.md, README.md, patch_*.ps1, *.fx, Assets\Fxc\*, index_codebase.py, .gitignore, .gitattributes, .git\*
+buildIgnore = tools\*, docs\*, Graphs\*, CODEBASE_INDEX.md, PROJECT_CONTEXT.md, README.md, patch_*.ps1, *.fx, Assets\Fxc\*, index_codebase.py, .gitignore, .gitattributes, .git\*
