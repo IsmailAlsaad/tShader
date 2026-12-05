@@ -1,0 +1,199 @@
+{
+  "version": 1,
+  "name": "scrolling_noise",
+  "profile": "ps_3_0",
+  "nodes": [
+    {
+      "id": "n1",
+      "type": "UV",
+      "x": 0,
+      "y": 0,
+      "values": []
+    },
+    {
+      "id": "n3",
+      "type": "Float",
+      "x": 0,
+      "y": 240,
+      "values": [
+        {
+          "key": "name",
+          "text": "Speed"
+        },
+        {
+          "key": "value",
+          "numbers": [
+            0.20652173
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n4",
+      "type": "Multiply",
+      "x": 233.23819,
+      "y": 141.68294,
+      "values": []
+    },
+    {
+      "id": "n5",
+      "type": "TilingOffset",
+      "x": 480,
+      "y": 60,
+      "values": []
+    },
+    {
+      "id": "n6",
+      "type": "TextureSample",
+      "x": 720,
+      "y": 60,
+      "values": [
+        {
+          "key": "slot",
+          "numbers": [
+            0
+          ]
+        },
+        {
+          "key": "file",
+          "text": "C:/Users/ismai/OneDrive/Documents/My Games/Terraria/tModLoader/ModReader/Luminance/Assets/Noise/DendriticNoiseZoomedOut.png"
+        }
+      ]
+    },
+    {
+      "id": "n7",
+      "type": "Color",
+      "x": 715.91284,
+      "y": 302.25394,
+      "values": [
+        {
+          "key": "name",
+          "text": "Tint"
+        },
+        {
+          "key": "value",
+          "numbers": [
+            0.3129771,
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n8",
+      "type": "Multiply",
+      "x": 960,
+      "y": 36.672375,
+      "values": []
+    },
+    {
+      "id": "n9",
+      "type": "Output",
+      "x": 1200,
+      "y": 120,
+      "values": []
+    },
+    {
+      "id": "n10",
+      "type": "Time",
+      "x": -3.8827896,
+      "y": 128.47635,
+      "values": []
+    },
+    {
+      "id": "n12",
+      "type": "Float",
+      "x": 792.6055,
+      "y": 430.1087,
+      "values": [
+        {
+          "key": "name",
+          "text": "Alpha_multiply"
+        },
+        {
+          "key": "value",
+          "numbers": [
+            0.38043478
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n13",
+      "type": "Add",
+      "x": 961.2835,
+      "y": 246.06824,
+      "values": []
+    }
+  ],
+  "edges": [
+    {
+      "fromNode": "n3",
+      "fromPort": "Out",
+      "toNode": "n4",
+      "toPort": "B"
+    },
+    {
+      "fromNode": "n1",
+      "fromPort": "Out",
+      "toNode": "n5",
+      "toPort": "UV"
+    },
+    {
+      "fromNode": "n4",
+      "fromPort": "Out",
+      "toNode": "n5",
+      "toPort": "Offset"
+    },
+    {
+      "fromNode": "n5",
+      "fromPort": "Out",
+      "toNode": "n6",
+      "toPort": "UV"
+    },
+    {
+      "fromNode": "n6",
+      "fromPort": "RGBA",
+      "toNode": "n8",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n7",
+      "fromPort": "Out",
+      "toNode": "n8",
+      "toPort": "B"
+    },
+    {
+      "fromNode": "n8",
+      "fromPort": "Out",
+      "toNode": "n9",
+      "toPort": "Color"
+    },
+    {
+      "fromNode": "n10",
+      "fromPort": "Time",
+      "toNode": "n4",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n12",
+      "fromPort": "Out",
+      "toNode": "n13",
+      "toPort": "B"
+    },
+    {
+      "fromNode": "n6",
+      "fromPort": "R",
+      "toNode": "n13",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n13",
+      "fromPort": "Out",
+      "toNode": "n9",
+      "toPort": "Alpha"
+    }
+  ]
+}

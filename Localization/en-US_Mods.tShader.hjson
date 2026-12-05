@@ -6,5 +6,20 @@ Configs: {
 			Label: Fxc Path
 			Tooltip: ""
 		}
+
+		TargetModFolder: {
+			Label: Target Mod Folder
+			Tooltip: Source folder of the mod that will use the exported shaders (the folder with its build.txt). Export writes the .fx, the compiled .fxc and a C# stub there.
+		}
+
+		ExportSubfolder: {
+			Label: Export Subfolder
+			Tooltip: Folder inside the target mod for the exported files, for example Assets\Shaders.
+		}
+
+		StubNamespace: {
+			Label: Stub Namespace
+			Tooltip: Namespace of the exported C# stub. Empty uses the target mod's name followed by .Shaders.
+		}
 	}
 }

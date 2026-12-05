@@ -3,34 +3,42 @@
 #define PS_PROFILE ps_3_0
 
 sampler uImage0 : register(s0);
+// uImage1 = C:/Users/ismai/OneDrive/Documents/My Games/Terraria/tModLoader/ModReader/Luminance/Assets/Noise/DendriticNoiseZoomedOut.png
+sampler uImage1 : register(s1);
+float2 textureSize1;
 float globalTime;
 float2 textureSize0;
-float uSpeed = 1.5;
-float4 uTint = float4(1.0, 0.5, 0.25, 1.0);
+float uSpeed = 0.20652173;
+float4 uTint = float4(1.0, 1.0, 1.0, 1.0);
+float uAlpha_multiply = 1.0;
 
 float4 PixelShaderFunction(float4 baseColor : COLOR0, float2 coords : TEXCOORD0) : COLOR0
 {
     // n1 UV
     float2 n1_Out = coords;
-    // n2 Time
-    float n2_Time = globalTime;
-    // n3 Float "Speed" = 1.5 -> parameter uSpeed
+    // n10 Time
+    float n10_Time = globalTime;
+    // n3 Float "Speed" = 0.20652173 -> parameter uSpeed
     float n3_Out = uSpeed;
     // n4 Multiply
-    float n4_Out = n2_Time * n3_Out;
+    float n4_Out = n10_Time * n3_Out;
     // n5 Tiling/Offset
     float2 n5_Out = n1_Out * float2(1, 1) + (float2)n4_Out;
-    // n6 Texture Sample (slot=0)
-    float4 n6_s = tex2D(uImage0, n5_Out);
+    // n6 Texture Sample (file=C:/Users/ismai/OneDrive/Documents/My Games/Terraria/tModLoader/ModReader/Luminance/Assets/Noise/DendriticNoiseZoomedOut.png, slot=1)
+    float4 n6_s = tex2D(uImage1, n5_Out);
     float4 n6_RGBA = n6_s;
-    float n6_A = n6_s.a;
-    // n7 Color "Tint" = 1, 0.5, 0.25, 1 -> parameter uTint
+    float n6_R = n6_s.r;
+    // n7 Color "Tint" = 1, 1, 1, 1 -> parameter uTint
     float4 n7_Out = uTint;
     // n8 Multiply
     float4 n8_Out = n6_RGBA * n7_Out;
+    // n12 Float "Alpha_multiply" = 1 -> parameter uAlpha_multiply
+    float n12_Out = uAlpha_multiply;
+    // n13 Add
+    float n13_Out = n6_R + n12_Out;
     // n9 Output
     float3 outColor = n8_Out.xyz;
-    float outAlpha = n6_A;
+    float outAlpha = n13_Out;
     return float4(outColor * outAlpha, outAlpha);
 }
 
@@ -41,3 +49,206 @@ technique Technique1
         PixelShader = compile PS_PROFILE PixelShaderFunction();
     }
 }
+
+// The block below is the graph this file was generated from. tShader reads it back to import the file. Keep it as it is.
+// @@TSHADER_GRAPH_BEGIN@@
+// {
+//   "version": 1,
+//   "name": "TypesOk",
+//   "profile": "ps_3_0",
+//   "nodes": [
+//     {
+//       "id": "n1",
+//       "type": "UV",
+//       "x": 0,
+//       "y": 0,
+//       "values": []
+//     },
+//     {
+//       "id": "n3",
+//       "type": "Float",
+//       "x": 0,
+//       "y": 240,
+//       "values": [
+//         {
+//           "key": "name",
+//           "text": "Speed"
+//         },
+//         {
+//           "key": "value",
+//           "numbers": [
+//             0.20652173
+//           ]
+//         }
+//       ]
+//     },
+//     {
+//       "id": "n4",
+//       "type": "Multiply",
+//       "x": 233.23819,
+//       "y": 141.68294,
+//       "values": []
+//     },
+//     {
+//       "id": "n5",
+//       "type": "TilingOffset",
+//       "x": 480,
+//       "y": 60,
+//       "values": []
+//     },
+//     {
+//       "id": "n6",
+//       "type": "TextureSample",
+//       "x": 720,
+//       "y": 60,
+//       "values": [
+//         {
+//           "key": "slot",
+//           "numbers": [
+//             0
+//           ]
+//         },
+//         {
+//           "key": "file",
+//           "text": "C:/Users/ismai/OneDrive/Documents/My Games/Terraria/tModLoader/ModReader/Luminance/Assets/Noise/DendriticNoiseZoomedOut.png"
+//         }
+//       ]
+//     },
+//     {
+//       "id": "n7",
+//       "type": "Color",
+//       "x": 715.91284,
+//       "y": 302.25394,
+//       "values": [
+//         {
+//           "key": "name",
+//           "text": "Tint"
+//         },
+//         {
+//           "key": "value",
+//           "numbers": [
+//             1,
+//             1,
+//             1,
+//             1
+//           ]
+//         }
+//       ]
+//     },
+//     {
+//       "id": "n8",
+//       "type": "Multiply",
+//       "x": 960,
+//       "y": 36.672375,
+//       "values": []
+//     },
+//     {
+//       "id": "n9",
+//       "type": "Output",
+//       "x": 1200,
+//       "y": 120,
+//       "values": []
+//     },
+//     {
+//       "id": "n10",
+//       "type": "Time",
+//       "x": -3.8827896,
+//       "y": 128.47635,
+//       "values": []
+//     },
+//     {
+//       "id": "n12",
+//       "type": "Float",
+//       "x": 792.6055,
+//       "y": 430.1087,
+//       "values": [
+//         {
+//           "key": "name",
+//           "text": "Alpha_multiply"
+//         },
+//         {
+//           "key": "value",
+//           "numbers": [
+//             1
+//           ]
+//         }
+//       ]
+//     },
+//     {
+//       "id": "n13",
+//       "type": "Add",
+//       "x": 961.2835,
+//       "y": 246.06824,
+//       "values": []
+//     }
+//   ],
+//   "edges": [
+//     {
+//       "fromNode": "n3",
+//       "fromPort": "Out",
+//       "toNode": "n4",
+//       "toPort": "B"
+//     },
+//     {
+//       "fromNode": "n1",
+//       "fromPort": "Out",
+//       "toNode": "n5",
+//       "toPort": "UV"
+//     },
+//     {
+//       "fromNode": "n4",
+//       "fromPort": "Out",
+//       "toNode": "n5",
+//       "toPort": "Offset"
+//     },
+//     {
+//       "fromNode": "n5",
+//       "fromPort": "Out",
+//       "toNode": "n6",
+//       "toPort": "UV"
+//     },
+//     {
+//       "fromNode": "n6",
+//       "fromPort": "RGBA",
+//       "toNode": "n8",
+//       "toPort": "A"
+//     },
+//     {
+//       "fromNode": "n7",
+//       "fromPort": "Out",
+//       "toNode": "n8",
+//       "toPort": "B"
+//     },
+//     {
+//       "fromNode": "n8",
+//       "fromPort": "Out",
+//       "toNode": "n9",
+//       "toPort": "Color"
+//     },
+//     {
+//       "fromNode": "n10",
+//       "fromPort": "Time",
+//       "toNode": "n4",
+//       "toPort": "A"
+//     },
+//     {
+//       "fromNode": "n12",
+//       "fromPort": "Out",
+//       "toNode": "n13",
+//       "toPort": "B"
+//     },
+//     {
+//       "fromNode": "n6",
+//       "fromPort": "R",
+//       "toNode": "n13",
+//       "toPort": "A"
+//     },
+//     {
+//       "fromNode": "n13",
+//       "fromPort": "Out",
+//       "toNode": "n9",
+//       "toPort": "Alpha"
+//     }
+//   ]
+// }
+// @@TSHADER_GRAPH_END@@

@@ -172,7 +172,7 @@ namespace tShader.Core.Compile
 	{
 		public override string Command => "tshader";
 		public override CommandType Type => CommandType.Chat;
-		public override string Usage => "/tshader watch [file under Assets] | /tshader watch off | /tshader graph check <name> | /tshader graph gen <name> | /tshader preview [<graph> | off | tex <slot> <name or png path>] | /tshader editor [<graph> | new] | /tshader nodes";
+		public override string Usage => "/tshader watch [file under Assets] | /tshader watch off | /tshader graph check <name> | /tshader graph gen <name> | /tshader preview [<graph> | off | tex <slot> <name or png path>] | /tshader editor [<graph> | new | save [name] | export] | /tshader nodes";
 		public override string Description => "tShader dev tool: recompile .fx on save and show the result on screen.";
 
 		public override void Action(CommandCaller caller, string input, string[] args)

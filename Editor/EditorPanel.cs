@@ -261,7 +261,8 @@ namespace tShader.Editor
 			Rectangle nodeButtonRect = new Rectangle(compileRect.X - c.CanvasButtonGap - c.NodeButtonWidth, compileRect.Y, c.NodeButtonWidth, c.CanvasButtonHeight);
 			Rectangle openRect = new Rectangle(nodeButtonRect.X - c.CanvasButtonGap - c.OpenButtonWidth, compileRect.Y, c.OpenButtonWidth, c.CanvasButtonHeight);
 			Rectangle saveRect = new Rectangle(openRect.X - c.CanvasButtonGap - c.SaveButtonWidth, compileRect.Y, c.SaveButtonWidth, c.CanvasButtonHeight);
-			bool overButtons = !movingPanel && !resizing && !colorPicker.Covers(mouse) && (compileRect.Contains(mouse.ToPoint()) || nodeButtonRect.Contains(mouse.ToPoint()) || openRect.Contains(mouse.ToPoint()) || saveRect.Contains(mouse.ToPoint()));
+			Rectangle exportRect = new Rectangle(saveRect.X - c.CanvasButtonGap - c.ExportButtonWidth, compileRect.Y, c.ExportButtonWidth, c.CanvasButtonHeight);
+			bool overButtons = !movingPanel && !resizing && !colorPicker.Covers(mouse) && (compileRect.Contains(mouse.ToPoint()) || nodeButtonRect.Contains(mouse.ToPoint()) || openRect.Contains(mouse.ToPoint()) || saveRect.Contains(mouse.ToPoint()) || exportRect.Contains(mouse.ToPoint()));
 			// P4b4a: the open value field. Enter accepts, Escape cancels, a click anywhere else accepts first, so Compile and every other control see the new value.
 			if (valueEdit.Active) {
 				if (table == null || !graph.Nodes.Contains(valueEdit.Node))
@@ -306,6 +307,10 @@ namespace tShader.Editor
 				if (compileRect.Contains(mouse.ToPoint())) {
 					menus.Close();
 					editor.Compile();
+				}
+				else if (exportRect.Contains(mouse.ToPoint())) {
+					menus.Close();
+					editor.Export();
 				}
 				else if (saveRect.Contains(mouse.ToPoint())) {
 					menus.Close();
@@ -560,6 +565,7 @@ namespace tShader.Editor
 			}
 
 			// buttons, status bar and resize grip, in plain UI space again
+			UiDraw.Button(spriteBatch, exportRect, "Export", mouse, false);
 			UiDraw.Button(spriteBatch, saveRect, "Save", mouse, false);
 			UiDraw.Button(spriteBatch, openRect, "Open", mouse, false);
 			UiDraw.Button(spriteBatch, nodeButtonRect, "+ Node", mouse, false);

@@ -16,12 +16,17 @@ Legend: `[ ]` not started, `[~]` applied untested, `[x]` tested done. One chat =
 	- [x] P4b2c keybinds and hover text blocked under the editor, search menu first-frame position (tested)
 	- [~] P4b2d marquee selects wires, preview panel behind the editor stops taking mouse input (applied untested)
   - [x] P4b3 undo/redo: whole-graph snapshots, Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z (tested)
-  - [~] P4b4 value fields, color picker, texture load file, save/load (split in four, see the P4b section)
+  - [x] P4b4 value fields, color picker, texture load file, save/load (split in four, see the P4b section)
 	- [x] P4b4a value fields: type a Float value or a property name in the node, exposed toggle, Texture Sample slot step (tested)
 	- [x] P4b4b color picker for the Color node, and the preview panel now draws above the editor (tested)
 	- [x] P4b4c Texture Sample: `file` value, Load... button (native file dialog) and automatic texture slots (tested)
-	- [~] P4b4d save / load: `Graphs\` folder, Save, Save As (Ctrl+Shift+S), Open list, `*` for unsaved changes (applied untested)
-- [ ] P5 Export and polish
+	- [x] P4b4d save / load: `Graphs\` folder, Save, Save As (Ctrl+Shift+S), Open list, `*` for unsaved changes (tested)
+- [ ] P5 Export and polish (five patches, see the P5 section)
+  - [~] P5a Export to the target mod folder (.fx, .fxc, C# stub) and the graph embedded in every generated .fx (applied untested)
+  - [ ] P5b crash guards
+  - [ ] P5c Import button (reads the embedded graph back)
+  - [ ] P5d tutorial graph
+  - [ ] P5e test pass
 
 ## Decisions
 - Separate dev-tool mod, client-only, singleplayer-only, depends on nothing.
@@ -318,15 +323,15 @@ fxc source: `fxc.exe` is Microsoft's binary (the copy in the Luminance repo is t
 - [x] P4b4b: clicking the node's own color row while the popup is open closes it (accepts); a click on the canvas, a node, Compile or + Node accepts first and then does its own thing; a click inside the popup never selects, drags or boxes anything and never presses a button under it; the wheel over the popup does not zoom.
 - [x] P4b4b: deleting or undoing away the node while the popup is open closes it without a crash; hiding the editor with the x while it is open restores the old color; the popup stays inside the canvas at zoom 0.5, 1, 2, in full screen and at UI scale 75% and 150%.
 - [x] P4b4b: the preview panel draws above the editor, whichever you open first; over the preview the editor shows no hover and takes no click (nodes, wires, buttons, wheel zoom), and off the preview the editor works at once; a node drag, wire or box that started in the editor keeps going under the preview; the preview's buttons, sliders and title drag work everywhere it covers the editor.
-- [ ] P4b4d: `/tshader editor new`, add a few nodes and wires, press Save: the Save As box opens above the button with `Untitled`; type `my_test`, Enter: the status line says `Saved Graphs\my_test.json (...)`, the title says `my_test` with no `*`, and `Graphs\my_test.json` exists. Edit the graph (the title gets ` *`), press Save: it saves silently and the `*` goes away.
-- [ ] P4b4d: a saved graph reloads identically: Open (button) lists `my_test` under saved graphs and the test graphs under their heading; click `my_test`: nodes, wires, labels, values, colors and texture files look the same, the undo history starts empty, Compile is orange, and compiling gives the same preview as before the save.
-- [ ] P4b4d: Save As: Ctrl+Shift+S opens the box with the current name; a name that belongs to another file is refused with the reason and the box stays open; Escape closes it and saves nothing; letters, digits, `-` and `_` work, a space or `.` or `/` is refused; a typed `.json` is dropped; plain Ctrl+S still compiles and does not open the box.
-- [ ] P4b4d: a graph opened from `docs\TestGraphs` (for example Open > `dissolve_noise`): Save asks for a name, nothing in `docs\TestGraphs` changes (`git status`), and after the save the graph is named like the new file and Compile writes `Assets\Generated\<newname>.fx`.
-- [ ] P4b4d: unsaved changes: after an edit (also after only moving a node) the title has ` *`; moving a node back to its exact place or undoing every edit does not remove it unless the text really matches the saved one; Open > another graph says `Unsaved changes ... Do it again` and the list comes back; picking the same row again opens it; making another edit between the two picks asks again; `/tshader editor new` behaves the same way; Save first and no question is asked.
-- [ ] P4b4d: Undo after a Save As to a new name only undoes the name (the title changes back); Ctrl+Y brings it back. A plain Save adds no undo step.
-- [ ] P4b4d: commands: `/tshader editor save`, `/tshader editor save name2`, `/tshader editor open my_test`, `/tshader editor my_test` all work; `/tshader graph check my_test` and `/tshader graph gen my_test` find the saved graph, and a name that exists only in `docs\TestGraphs` is still found there.
-- [ ] P4b4d: the Open list: wheel scrolls when there are more than 12 rows, headings cannot be clicked, a click outside or Escape closes it, it opens upward from the button, stays inside the canvas at zoom 0.5, 1, 2, in full screen and at UI scale 75% and 150%, and never lets a click through to the canvas; with the list open, clicking Compile, Save or + Node closes it first.
-- [ ] P4b4d: a corrupt file in `Graphs\` (edit a saved file and break the JSON) shows `Graph unreadable: ...` on the status line and the current graph stays as it was; with `Graphs\` missing the list shows `(none saved yet)` and the first Save creates the folder; `Graphs` is not in the built `.tmod` (`buildIgnore`).
+- [x] P4b4d: `/tshader editor new`, add a few nodes and wires, press Save: the Save As box opens above the button with `Untitled`; type `my_test`, Enter: the status line says `Saved Graphs\my_test.json (...)`, the title says `my_test` with no `*`, and `Graphs\my_test.json` exists. Edit the graph (the title gets ` *`), press Save: it saves silently and the `*` goes away.
+- [x] P4b4d: a saved graph reloads identically: Open (button) lists `my_test` under saved graphs and the test graphs under their heading; click `my_test`: nodes, wires, labels, values, colors and texture files look the same, the undo history starts empty, Compile is orange, and compiling gives the same preview as before the save.
+- [x] P4b4d: Save As: Ctrl+Shift+S opens the box with the current name; a name that belongs to another file is refused with the reason and the box stays open; Escape closes it and saves nothing; letters, digits, `-` and `_` work, a space or `.` or `/` is refused; a typed `.json` is dropped; plain Ctrl+S still compiles and does not open the box.
+- [x] P4b4d: a graph opened from `docs\TestGraphs` (for example Open > `dissolve_noise`): Save asks for a name, nothing in `docs\TestGraphs` changes (`git status`), and after the save the graph is named like the new file and Compile writes `Assets\Generated\<newname>.fx`.
+- [x] P4b4d: unsaved changes: after an edit (also after only moving a node) the title has ` *`; moving a node back to its exact place or undoing every edit does not remove it unless the text really matches the saved one; Open > another graph says `Unsaved changes ... Do it again` and the list comes back; picking the same row again opens it; making another edit between the two picks asks again; `/tshader editor new` behaves the same way; Save first and no question is asked.
+- [x] P4b4d: Undo after a Save As to a new name only undoes the name (the title changes back); Ctrl+Y brings it back. A plain Save adds no undo step.
+- [x] P4b4d: commands: `/tshader editor save`, `/tshader editor save name2`, `/tshader editor open my_test`, `/tshader editor my_test` all work; `/tshader graph check my_test` and `/tshader graph gen my_test` find the saved graph, and a name that exists only in `docs\TestGraphs` is still found there.
+- [x] P4b4d: the Open list: wheel scrolls when there are more than 12 rows, headings cannot be clicked, a click outside or Escape closes it, it opens upward from the button, stays inside the canvas at zoom 0.5, 1, 2, in full screen and at UI scale 75% and 150%, and never lets a click through to the canvas; with the list open, clicking Compile, Save or + Node closes it first.
+- [x] P4b4d: a corrupt file in `Graphs\` (edit a saved file and break the JSON) shows `Graph unreadable: ...` on the status line and the current graph stays as it was; with `Graphs\` missing the list shows `(none saved yet)` and the first Save creates the folder; `Graphs` is not in the built `.tmod` (`buildIgnore`).
 - [x] P4b4c: a Texture Sample node has a `file` row (`file: (none)`, a Load... button) above its `slot` row; picking a file adds an x button; the x clears it. At low zoom (text hidden) none of it can be clicked; the buttons look right at zoom 0.5, 1, 2 and in full screen.
 - [x] P4b4c: pick a png: the status line says `file = name.png`, the row shows the name, the `slot` row reads `slot: N (automatic)` and clicking it is refused with a message, Compile turns orange; after Compile the preview shows the picture and the preview panel's slot button for that slot does nothing; Ctrl+Z removes the file and Ctrl+Y brings it back.
 - [x] P4b4c: two Texture Sample nodes with two different files get slots 1 and 2 (open the generated `.fx`: two `// uImageN = file` comments, `uImage1` and `uImage2`, and each node comment shows its real slot); two nodes with the same file share one slot; a node with `none` and slot 1 keeps slot 1 and the files take the next free slots; four different files give an error naming the fourth node and no `.fx` is written.
@@ -336,9 +341,23 @@ fxc source: `fxc.exe` is Microsoft's binary (the copy in the Luminance repo is t
 ## P5 Export and polish
 **Goal:** ship a shader into another mod.
 **Design:** "Export to mod" writes `.fx` plus a C# stub (parameter names and a setter) into the target mod's folder; crash guards; a tutorial graph; test checklist pass.
+**Design details (decided in the P5 planning chat):**
+- Five patches: P5a export plus embedded graph, P5b crash guards, P5c Import button, P5d tutorial graph, P5e test pass. Client-only and singleplayer-only (rule 8); nothing exported depends on tShader.
+- Contract v1.1 (`docs/SHADER_CONTRACT.md`): every generated `.fx` ends with the graph JSON in `//` comment lines between `// @@TSHADER_GRAPH_BEGIN@@` and `// @@TSHADER_GRAPH_END@@` (`GraphEmbed`). This is the first level of backlog item 10; hand-written HLSL import stays unplanned.
+- Config (`TShaderConfig`, client side): `TargetModFolder` (source folder of the target mod, must have `build.txt`; the folder name is the mod name), `ExportSubfolder` (default `Assets\\Shaders`), `StubNamespace` (default `<ModName>.Shaders`).
+- Export (editor button, `/tshader editor export`): uses the graph's `SourceName` (letters, digits, `_`, starting with a letter; use Save As first), generates through `GraphGen.EmitFor` (the part of `Generate` that builds the HLSL, now shared), checks that the embedded graph reads back identical, writes `<Name>.fx`, compiles it with `FxcRunner` to `<Name>.fxc`, then writes `<Name>Shader.cs`. A file in the target without tShader's marker is never overwritten. When fxc fails the `.fx` stays and the stub is not written. A target `build.txt` without `*.fx` in `buildIgnore` gives a warning.
+- The stub: plain instance class, a field per exposed parameter, `Load()`, `SetTexture(slot, texture)`, `Apply()`, `Effect`; see the contract.
+**Patches:**
+1. P5a [~]: `Core/Codegen/GraphEmbed.cs`, `Core/Export/ModExporter.cs`, `Core/Export/StubWriter.cs`; `HlslEmitter` (embed block, `ParameterInfo`, `SlotFiles`), `GraphGen.EmitFor`, `TShaderConfig` plus localization, Export button and command in the editor.
 **Test checklist:**
 - [ ] Exported shader compiles and works in the Weapon Reworks mod with no tShader reference.
 - [ ] Removing tShader leaves the target mod fully working.
+- [ ] P5a: after Build + Reload, regenerating any graph (Compile in the editor, or `/tshader graph gen kitchen_sink`) still compiles with no error; the generated `.fx` now ends with the `@@TSHADER_GRAPH_BEGIN@@` block, and a second `gen` says unchanged.
+- [ ] P5a: with `TargetModFolder` empty, Export answers that it must be set; a path without `build.txt` and tShader's own folder are each refused with a readable message; nothing is written.
+- [ ] P5a: with `TargetModFolder` set to the target mod and a graph saved as a valid name, Export writes `<Name>.fx`, `<Name>.fxc` and `<Name>Shader.cs` under `Assets\\Shaders`, with a green status line; the `.fx` has no BOM; a second Export says unchanged for the `.fx` and the stub.
+- [ ] P5a: the stub compiles in the target mod (it needs only XNA, ReLogic and tModLoader), `Load()` finds the effect, `Apply()` draws it, and a parameter field changes the result.
+- [ ] P5a: a graph named `Untitled` (or with a bad name) is refused with "Name the graph first"; a file in the target that tShader did not write is refused and left alone; a graph with an error (no Output, a cycle) writes nothing.
+- [ ] P5a: `/tshader editor export` does the same as the button; the Export button looks right at zoom 0.5, 1, 2, in full screen and at UI scale 75% and 150%, and its click never reaches the canvas.
 
 ## Expansion backlog
 1. Comments and groups. (Undo/redo, copy/paste and multi-select moved into P4b.)
@@ -353,4 +372,5 @@ fxc source: `fxc.exe` is Microsoft's binary (the copy in the Luminance repo is t
 10. Import an `.fx` file as a graph (idea from the P4a test chat, not planned, not built). Two very different levels:
     - Reopening files tShader generated itself: realistic. The emitter is deterministic and writes one commented line per node, so the cheapest exact route is to append the graph JSON as a trailing comment block in every generated `.fx` (a comment, so the shader still depends on nothing) and let the importer read it back. Positions are kept, round trip is exact. Needs a change to the output format, so it goes through a roadmap patch (shader contract rule), best together with P5 export.
     - Arbitrary hand-written HLSL: a decompiler problem. Only straight-line code made of operations that exist in the node table (the same restricted vocabulary as codegen) could be mapped, by parsing the body expressions into nodes with an automatic layout; anything else (loops, branches, helper functions, other samplers) would become a visible "unsupported" placeholder node plus a warning, never a silent guess. Large effort for a partial result; decide after the node table is bigger.
+	- P5a built the embedded graph (contract v1.1); P5c adds the Import button.
 	- Decision (P4b2 chat): only the first level is wanted, so graphs can be saved and loaded later from a future main menu; the generated `.fx` embeds the graph JSON in a trailing comment and an Import button reads it back. Hand-written HLSL import stays unplanned.

@@ -20,6 +20,17 @@ namespace tShader.Core.Codegen
 		public List<int> Slots { get; } = new List<int>();
 		public int NodesEmitted { get; set; }
 		public InstructionEstimate Estimate { get; set; }
+		// P5a: what the exporter needs to write the C# stub: each exposed parameter with its default, and the file each used slot (1 to 3) was given.
+		public List<EmitParameter> ParameterInfo { get; } = new List<EmitParameter>();
+		public SortedDictionary<int, string> SlotFiles { get; } = new SortedDictionary<int, string>();
+	}
+
+	// P5a: one exposed parameter. Name is the HLSL name (uSpeed), Defaults has one number per component.
+	public class EmitParameter
+	{
+		public string Name { get; set; }
+		public int Components { get; set; }
+		public List<float> Defaults { get; set; } = new List<float>();
 	}
 
 	// The values a node's template tokens expand to, plus which ones may only be used in some places.
@@ -106,6 +117,10 @@ namespace tShader.Core.Codegen
 			result.Estimate = estimate;
 			result.Warnings.AddRange(estimate.Check(graph.Profile));
 			result.Slots.AddRange(slots);
+			foreach (KeyValuePair<int, string> slotFile in slotMap.FileOf) {
+				if (slots.Contains(slotFile.Key))
+					result.SlotFiles[slotFile.Key] = slotFile.Value;
+			}
 
 			List<string> samplerLines = new List<string>();
 			foreach (int slot in slots.Where(s => s > 0)) {
@@ -138,6 +153,8 @@ namespace tShader.Core.Codegen
 				else
 					output.Add(lines[i]);
 			}
+			output.Add("");
+			output.AddRange(new GraphEmbed().Lines(graph));
 			result.Hlsl = string.Join("\n", output) + "\n";
 			return result;
 		}
@@ -292,6 +309,7 @@ namespace tShader.Core.Codegen
 				result.Errors.Add(label + " property name '" + name + "' would clash with the texture sampler " + parameter + ".");
 			propertyLines.Add(typeName + " " + parameter + " = " + literal + ";");
 			result.Parameters.Add(parameter + " (" + typeName + ")");
+			result.ParameterInfo.Add(new EmitParameter { Name = parameter, Components = PortRules.Components(def.Outputs[0].Type), Defaults = new List<float>(value) });
 			tokens.Values["Param"] = parameter;
 			return shown + " -> parameter " + parameter;
 		}

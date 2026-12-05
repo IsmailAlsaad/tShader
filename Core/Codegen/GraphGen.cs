@@ -47,38 +47,50 @@ namespace tShader.Core.Codegen
 			return "Generated " + outcome.Summary + outcome.WarningsText + (watch.StartsWith("Watching") ? " Compiling it now." : " " + watch);
 		}
 
-		// P3: the load-free half of Run, so the preview can generate from a graph it already holds. Writes Assets\Generated\<fileName> only when
-		// the text changed; does not start the watcher. outcome.Error is set (and nothing is written) when the graph cannot be generated.
-		public GenOutcome Generate(Mod mod, GraphModel graph, string root, string fileName)
+		// P5a: the first half of Generate, shared with the exporter: the node table, the template and the emitter, with the warnings and problems logged.
+		// Returns null and sets error when the table or the template is missing; otherwise the result, with error set when the graph cannot be generated.
+		public EmitResult EmitFor(Mod mod, GraphModel graph, string root, string fileName, out string error)
 		{
-			GenOutcome outcome = new GenOutcome { FileName = fileName };
+			error = null;
 			NodeTable table = ModContent.GetInstance<NodeTableSystem>().Table;
 			if (table == null) {
-				outcome.Error = "Node table not loaded.";
-				return outcome;
+				error = "Node table not loaded.";
+				return null;
 			}
 
 			string templatePath = Path.Combine(root, "Assets", "Templates", "SpriteQuad.fx");
 			if (!File.Exists(templatePath)) {
-				outcome.Error = "Template not found: " + templatePath;
-				return outcome;
+				error = "Template not found: " + templatePath;
+				return null;
 			}
 			string template;
 			try {
 				template = File.ReadAllText(templatePath);
 			}
 			catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
-				outcome.Error = "Could not read the template: " + ex.Message;
-				return outcome;
+				error = "Could not read the template: " + ex.Message;
+				return null;
 			}
 
 			EmitResult emitted = new HlslEmitter().Emit(graph, table, template);
-			outcome.Emitted = emitted;
 			foreach (string warning in emitted.Warnings)
 				mod.Logger.Warn("tShader graph gen: " + warning);
 			if (!emitted.Ok) {
 				mod.Logger.Warn("tShader graph gen: " + emitted.Errors.Count + " problem(s) in " + fileName + ", nothing written:\n" + string.Join("\n", emitted.Errors));
-				outcome.Error = "Cannot generate: " + emitted.Errors.Count + " problem(s): " + string.Join(" | ", emitted.Errors.Take(4)) + (emitted.Errors.Count > 4 ? " | ... (rest in client.log)" : "") + (emitted.Warnings.Count > 0 ? " (+" + emitted.Warnings.Count + " warning(s))" : "");
+				error = "Cannot generate: " + emitted.Errors.Count + " problem(s): " + string.Join(" | ", emitted.Errors.Take(4)) + (emitted.Errors.Count > 4 ? " | ... (rest in client.log)" : "") + (emitted.Warnings.Count > 0 ? " (+" + emitted.Warnings.Count + " warning(s))" : "");
+			}
+			return emitted;
+		}
+
+		// P3: the load-free half of Run, so the preview can generate from a graph it already holds. Writes Assets\Generated\<fileName> only when
+		// the text changed; does not start the watcher. outcome.Error is set (and nothing is written) when the graph cannot be generated.
+		public GenOutcome Generate(Mod mod, GraphModel graph, string root, string fileName)
+		{
+			GenOutcome outcome = new GenOutcome { FileName = fileName };
+			EmitResult emitted = EmitFor(mod, graph, root, fileName, out string emitError);
+			outcome.Emitted = emitted;
+			if (emitError != null) {
+				outcome.Error = emitError;
 				return outcome;
 			}
 

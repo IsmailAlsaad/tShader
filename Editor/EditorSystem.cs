@@ -8,6 +8,7 @@ using Terraria.UI;
 using tShader.Common;
 using tShader.Core.Codegen;
 using tShader.Core.Compile;
+using tShader.Core.Export;
 using tShader.Core.Graph;
 using tShader.Preview;
 
@@ -86,6 +87,8 @@ namespace tShader.Editor
 				return New();
 			if (verb == "save")
 				return SaveCommand(string.Join(" ", args.Skip(1)));
+			if (verb == "export")
+				return Export();
 			string name = string.Join(" ", verb == "open" ? args.Skip(1) : args).Trim();
 			if (name.Length == 0)
 				return "Usage: /tshader editor open <name>.";
@@ -401,6 +404,22 @@ namespace tShader.Editor
 				SetMessage(preview.TextureWarning, false);
 			else
 				SetMessage(node.Id + ": file = " + Path.GetFileName(text) + (showing ? ". Press Compile to give it a slot in the shader." : ". Compile to see it in the preview."), true);
+		}
+
+		// P5a: the Export button and "/tshader editor export": writes the graph as <name>.fx, <name>.fxc and a C# stub into the target mod's folder
+		// (TShaderConfig.TargetModFolder). It uses the graph as it is now, saved or not, under the name the generated shader already has.
+		public string Export()
+		{
+			if (!DevToolGuard.Allowed || Graph == null)
+				return "tShader editor only runs in singleplayer.";
+			string folder = ModSourceFinder.Find(Mod);
+			if (folder == null)
+				return Fail("Mod source folder not found (see client.log).");
+			string root = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+			ExportOutcome outcome = new ModExporter().Export(Mod, Graph, root, SourceName);
+			string text = outcome.Error ?? outcome.Summary;
+			SetMessage(text, outcome.Error == null);
+			return text;
 		}
 
 		// The Compile button: hands the graph to the preview (which regenerates the HLSL, recompiles with fxc and shows the result).

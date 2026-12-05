@@ -69,6 +69,8 @@ namespace tShader.Editor
 		// P4b4d: Save and Open sit left of + Node
 		public int SaveButtonWidth => 52;
 		public int OpenButtonWidth => 52;
+		// P5a: Export sits left of Save
+		public int ExportButtonWidth => 60;
 		public int CanvasButtonGap => 6;
 		// the cost readout turns orange from this fraction of the budget, red above 1
 		public float BudgetNearFraction => 0.8f;
