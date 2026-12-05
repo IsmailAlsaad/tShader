@@ -66,6 +66,8 @@ namespace tShader.Common
 			Fill(spriteBatch, rect, hover ? (normal.HasValue ? Color.Lerp(normal.Value, Color.White, 0.25f) : new Color(70, 90, 140)) : (normal ?? new Color(48, 60, 96)));
 			string shown = Fit(label, 0.8f, rect.Width - 8);
 			Text(spriteBatch, shown, new Vector2(rect.X + (rect.Width - TextWidth(shown, 0.8f)) / 2f, rect.Y + 3f), Color.White, 0.8f);
+			if (hover && click)
+				Terraria.ModLoader.ModContent.GetInstance<UiSound>()?.Play(UiSoundKind.Click);
 			return hover && click;
 		}
 	}

@@ -21,11 +21,19 @@ Configs: {
 			Label: Stub Namespace
 			Tooltip: Namespace of the exported C# stub. Empty uses the target mod's name followed by .Shaders.
 		}
-	}
 
-	Keybinds: {
-		ToggleEditor: {
-			DisplayName: Toggle tShader Editor
+		MenuSounds: {
+			Label: Menu Sounds
+			Tooltip: Play sounds for clicks, drags, buttons and menus in the tShader editor and preview.
+		}
+
+		MenuSoundVolume: {
+			Label: Menu Sound Volume
+			Tooltip: Loudness of the tShader menu sounds, from 0 to 1. The game's own sound volume still applies on top.
 		}
 	}
+
+	Keybinds.ToggleEditor.DisplayName: Toggle tShader Editor
 }
+
+Keybinds.ToggleEditor.DisplayName: Toggle Editor

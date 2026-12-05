@@ -160,6 +160,8 @@ namespace tShader.Core.Compile
 			runner.Report(result, name);
 			bool displayed = string.Equals(path, watchedFx, StringComparison.OrdinalIgnoreCase);
 			if (displayed)
+				ModContent.GetInstance<UiSound>()?.Play(result.Ok ? UiSoundKind.Success : UiSoundKind.Fail);
+			if (displayed)
 				Status = result.Ok ? "compiled in " + result.Milliseconds + " ms" : "compile FAILED, old shader kept: " + (result.Errors.Count > 0 ? result.Errors[0] : "unknown error");
 			if (!result.Ok || !displayed)
 				return;

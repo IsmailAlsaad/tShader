@@ -23,5 +23,15 @@ namespace tShader.Core.Compile
 		// Namespace of the exported C# stub. Empty = <target mod name>.Shaders.
 		[DefaultValue("")]
 		public string StubNamespace = "";
+
+		// P6b: sounds for clicks, drags, buttons and menus in the tShader editor and preview (vanilla sounds).
+		[DefaultValue(true)]
+		public bool MenuSounds = true;
+
+		[Range(0f, 1f)]
+		[Increment(0.05f)]
+		[DrawTicks]
+		[DefaultValue(0.7f)]
+		public float MenuSoundVolume = 0.7f;
 	}
 }

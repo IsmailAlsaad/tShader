@@ -32,6 +32,7 @@ namespace tShader.Editor
 		public bool TextCaptured { get; set; }
 		// P6a: the keybind that opens and closes the editor (Settings > Controls > Mod Controls; default: the period key)
 		private ModKeybind toggleKeybind;
+		private UiSound Sound => ModContent.GetInstance<UiSound>();
 		// Internal clipboard for Ctrl + C / Ctrl + V. It survives switching graphs, not the game.
 		public EditorClipboard Clipboard { get; set; }
 		// Undo/redo snapshots of the graph being edited; reset whenever another graph is opened or created.
@@ -79,11 +80,13 @@ namespace tShader.Editor
 		{
 			if (Visible) {
 				Hide();
+				Sound?.Play(UiSoundKind.Close);
 				return "Editor hidden.";
 			}
 			if (Graph == null)
 				NewGraph();
 			Show();
+			Sound?.Play(UiSoundKind.Open);
 			return "Editor shown: " + Graph.Name + ".";
 		}
 
@@ -249,6 +252,7 @@ namespace tShader.Editor
 			MarkSaved();
 			string text = "Saved " + relative + " (" + Graph.Nodes.Count + " node(s), " + Graph.Edges.Count + " wire(s)).";
 			SetMessage(text, true);
+			Sound?.Play(UiSoundKind.Success);
 			return text;
 		}
 
@@ -375,6 +379,8 @@ namespace tShader.Editor
 		{
 			LastMessage = text;
 			LastOk = ok;
+			if (!ok)
+				Sound?.Play(UiSoundKind.Fail);
 		}
 
 		// True when the graph differs from what the last successful Compile sent (or nothing was compiled yet). Uses GraphSignature, so values and positions do not count.
@@ -500,6 +506,8 @@ namespace tShader.Editor
 				exportFolder = outputFolder;
 			string text = outcome.Error ?? outcome.Summary;
 			SetMessage(text, outcome.Error == null);
+			if (outcome.Error == null)
+				Sound?.Play(UiSoundKind.Success);
 			return text;
 		}
 
@@ -525,6 +533,8 @@ namespace tShader.Editor
 			}
 			LastOk = reply.StartsWith("Preview");
 			LastMessage = reply;
+			if (!LastOk)
+				Sound?.Play(UiSoundKind.Fail);
 			return reply;
 		}
 

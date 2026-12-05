@@ -1,15 +1,15 @@
 # CODEBASE INDEX - tShader
-generated 2026-12-05 | 50 .cs files | regenerate: `python index_codebase.py` (project root)
+generated 2026-12-05 | 51 .cs files | regenerate: `python index_codebase.py` (project root)
 
 Legend: `+` public `#` protected `~` internal | s=static ab=abstract v=virtual ov=override c=const | `Name(Types)` method, `Name:Type` field/prop | `uses:` other project types used in file | `ns!=X` namespace differs from folder path (matters for `using`) | no line numbers: grep the name | private members and SetDefaults/SetStaticDefaults omitted
 
 ## Most-referenced types (files referencing them)
-GraphModel(20) NodeDef(17) GraphNode(17) NodeTable(16) NodeValue(9) DevToolGuard(9) ValueDef(8) PortType(8) GraphEdge(8) NodeValueReader(7) PortDef(6) NodeTableSystem(6) NameRules(6) GraphJson(6) UiDraw(5) TextureSlots(5) PortRules(5) EditorControls(5) TextureSlotMap(4) TextInputResult(4)
+GraphModel(20) NodeDef(17) GraphNode(17) NodeTable(16) DevToolGuard(10) NodeValue(9) ValueDef(8) PortType(8) GraphEdge(8) NodeValueReader(7) UiSoundKind(6) UiSound(6) PortDef(6) NodeTableSystem(6) NameRules(6) GraphJson(6) UiDraw(5) TextureSlots(5) PortRules(5) EditorControls(5)
 
 ## Inheritance
 Project bases -> derived:
 tModLoader/other bases -> project types:
-- ModSystem (6): EditorSystem, FxcRunner, NodeTableSystem, PreviewSystem, ShaderWatcher, UiOcclusion
+- ModSystem (7): EditorSystem, FxcRunner, NodeTableSystem, PreviewSystem, ShaderWatcher, UiOcclusion, UiSound
 - Mod (1): tShader
 - ModCommand (1): TShaderCommand
 - ModConfig (1): TShaderConfig
@@ -30,12 +30,17 @@ tModLoader/other bases -> project types:
 **NameRules.cs**
   static class NameRules
     +IsIdentifier(string,bool)[s]
-**UiDraw.cs**
+**UiDraw.cs** uses: UiSound, UiSoundKind
   static class UiDraw
     +Fill(SpriteBatch,Rectangle,Color)[s] +FillF(SpriteBatch,Vector2,Vector2,Color)[s] +Line(SpriteBatch,Vector2,Vector2,float,Color)[s] +Text(SpriteBatch,string,Vector2,Color,float)[s] +TextWidth(string,float)[s] +Fit(string,float,int)[s] +Button(SpriteBatch,Rectangle,string,Vector2,bool,Color?)[s]
 **UiOcclusion.cs**
   class UiOcclusion : ModSystem
     +Mark() +Captured:bool +SetPreviewRect(Rectangle) +PreviewCovers(Vector2) +PostUpdateInput()[ov] +ModifyInterfaceLayers(List<GameInterfaceLayer>)[ov]
+**UiSound.cs** uses: DevToolGuard, TShaderConfig
+  enum UiSoundKind
+    {Click, Open, Close, Grab, Drop, Connect, Refused, Delete, Undo, Redo, Success, Fail, Tick}
+  class UiSound : ModSystem
+    +Play(UiSoundKind)
 **UiSpace.cs**
   static class UiSpace
     +VisibleSize()[s]
@@ -123,14 +128,14 @@ tModLoader/other bases -> project types:
 **ShaderHelper.cs**
   class ShaderHelper
     +Effect:Effect +Loaded:bool +LastError:string +LoadFromBytes(byte,out string) +LoadFromAsset(string,out string) +Unload() +ClearValues() +TrySetParameter(string,float) +TrySetParameter(string,bool) +TrySetParameter(string,Vector2) +TrySetParameter(string,Vector3) +TrySetParameter(string,Vector4) +TrySetParameter(string,Color) +TrySetParameter(string,Texture2D) +SetTexture(int,Texture2D) +Apply()
-**ShaderWatcher.cs** uses: CrashGuard, DevToolGuard, EditorSystem, FxcResult, FxcRunner, GraphCheck, GraphGen, ModSourceFinder, NodeTableSystem, PreviewSystem, ShaderHelper
+**ShaderWatcher.cs** uses: CrashGuard, DevToolGuard, EditorSystem, FxcResult, FxcRunner, GraphCheck, GraphGen, ModSourceFinder, NodeTableSystem, PreviewSystem, ShaderHelper, UiSound, UiSoundKind
   class ShaderWatcher : ModSystem
     +Helper:ShaderHelper +WatchedFx:string +Label:string +Status:string +Start(string) +Stop() +Guard:CrashGuard +Unload()[ov]
   class TShaderCommand : ModCommand
     +Command:string[ov] +Type:CommandType[ov] +Usage:string[ov] +Description:string[ov] +Action(CommandCaller,string,string)[ov]
 **TShaderConfig.cs**
   class TShaderConfig : ModConfig
-    +Mode:ConfigScope[ov] +FxcPath:string +TargetModFolder:string +ExportSubfolder:string +StubNamespace:string
+    +Mode:ConfigScope[ov] +FxcPath:string +TargetModFolder:string +ExportSubfolder:string +StubNamespace:string +MenuSounds:bool +MenuSoundVolume:float
 
 ### Core/Export/
 **ModExporter.cs** uses: DevToolGuard, EmitResult, FxcResult, FxcRunner, GraphEmbed, GraphGen, GraphJson, GraphModel, NameRules, StubWriter, TShaderConfig
@@ -199,7 +204,7 @@ tModLoader/other bases -> project types:
 **EditorLayout.cs** uses: EditorControls, GraphEdge, GraphModel, GraphNode, NodeDef, NodeTable, PortType
   class EditorLayout
     +Rows(NodeDef) +Size(NodeDef) +RowTop(GraphNode,int) +InputPort(GraphNode,int) +OutputPort(GraphNode,int) +ValueTop(GraphNode,NodeDef,int) +Contains(GraphNode,NodeDef,Vector2) +NodesById(GraphModel) +EdgeEnds(Dictionary<string, GraphNode>,NodeTable,GraphEdge,out Vector2,out Vector2,out PortType) +WirePoints(Vector2,Vector2) +FindPort(GraphModel,NodeTable,Vector2,float,bool?,GraphNode,out GraphNode,out int,out bool) +HitEdge(GraphModel,NodeTable,Vector2,float) +EdgesInBox(GraphModel,NodeTable,Vector2,Vector2)
-**EditorMenus.cs** uses: EditorControls, GraphFileEntry, NodeDef, TextInputResult, UiDraw, UiTextInput
+**EditorMenus.cs** uses: EditorControls, GraphFileEntry, NodeDef, TextInputResult, UiDraw, UiSound, UiSoundKind, UiTextInput
   enum MenuKind
     {None, Search, Node, Rename, SaveAs, Open}
   enum MenuResultKind
@@ -210,10 +215,10 @@ tModLoader/other bases -> project types:
     +Kind:MenuKind +TextActive:bool +Anchor:Vector2 +Scroll:int +Covers(Vector2) +OpenSearch(Vector2,bool,List<NodeDef>) +OpenNode(Vector2) +OpenRename(Vector2,string,string) +OpenSaveAs(Vector2,bool,string,string) +OpenFiles(Vector2,bool,List<GraphFileEntry>,int,string) +Close() +SetError(string) +HandleInput(Vector2,ref bool,ref bool,Rectangle) +Draw(SpriteBatch,Vector2)
     class OpenRow
       +Header:bool +Text:string +RelativePath:string
-**EditorPanel.cs** uses: ColorPickResult, DevToolGuard, EditorClipboard, EditorColorPicker, EditorControls, EditorLayout, EditorMenus, EditorSystem, EditorValueEdit, GraphCostResult, GraphEdge, GraphEditing, GraphModel, GraphNode, MenuKind, MenuResult, MenuResultKind, NodeDef, NodeTable, NodeTableSystem, NodeValueReader, PortDef, PortRules, PortType, TextInputResult, TextureSlotMap, TextureSlots, UiDraw, UiOcclusion, UiSpace, ValueDef, ValueEditKind
+**EditorPanel.cs** uses: ColorPickResult, DevToolGuard, EditorClipboard, EditorColorPicker, EditorControls, EditorLayout, EditorMenus, EditorSystem, EditorValueEdit, GraphCostResult, GraphEdge, GraphEditing, GraphModel, GraphNode, MenuKind, MenuResult, MenuResultKind, NodeDef, NodeTable, NodeTableSystem, NodeValueReader, PortDef, PortRules, PortType, TextInputResult, TextureSlotMap, TextureSlots, UiDraw, UiOcclusion, UiSound, UiSoundKind, UiSpace, ValueDef, ValueEditKind
   class EditorPanel
     +Controls:EditorControls +Draw(EditorSystem,SpriteBatch)
-**EditorSystem.cs** uses: CrashGuard, DevToolGuard, EditorClipboard, EditorHistory, EditorPanel, ExportOutcome, GraphCost, GraphCostResult, GraphEmbed, GraphFileEntry, GraphFolders, GraphJson, GraphLoadResult, GraphLoader, GraphModel, GraphNode, GraphSignature, ModExporter, ModSourceFinder, NodeTable, NodeTableSystem, NodeValue, NodeValueReader, PreviewSystem, ShaderWatcher, TextureSlotMap, TextureSlots
+**EditorSystem.cs** uses: CrashGuard, DevToolGuard, EditorClipboard, EditorHistory, EditorPanel, ExportOutcome, GraphCost, GraphCostResult, GraphEmbed, GraphFileEntry, GraphFolders, GraphJson, GraphLoadResult, GraphLoader, GraphModel, GraphNode, GraphSignature, ModExporter, ModSourceFinder, NodeTable, NodeTableSystem, NodeValue, NodeValueReader, PreviewSystem, ShaderWatcher, TextureSlotMap, TextureSlots, UiSound, UiSoundKind
   class EditorSystem : ModSystem
     +Visible:bool +Graph:GraphModel +SourceName:string +LastMessage:string +LastOk:bool +TextCaptured:bool +Clipboard:EditorClipboard +History:EditorHistory +SavedName:string +ConfirmPending:bool +Guard:CrashGuard +Load()[ov] +Unload()[ov] +Toggle() +Show() +Hide() +RunCommand(string) +New() +Open(string) +IsUnsaved() +DefaultSaveName:string +CheckSaveName(string) +Save(string) +ListGraphFiles() +MarkChanged() +RefreshPreview() +NoteMoved() +CommitHistory() +Undo() +Redo() +SetMessage(string,bool) +IsDirty(NodeTable) +GetCost(NodeTable) +GetTextureSlots(NodeTable) +SetTextureFile(GraphNode,string) +ImportCheck() +Import(string) +Export(string) +Compile() +PostUpdateInput()[ov] +ModifyInterfaceLayers(List<GameInterfaceLayer>)[ov]
 **EditorValueEdit.cs** uses: EditorControls, EditorLayout, GraphEditing, GraphModel, GraphNode, NodeDef, NodeTable, NodeValueReader, TextInputResult, UiTextInput, ValueDef
@@ -226,7 +231,7 @@ tModLoader/other bases -> project types:
     +EdgeInto(GraphModel,string,string) +CanConnect(GraphModel,NodeTable,GraphNode,int,GraphNode,int) +Connect(GraphModel,GraphNode,string,GraphNode,string) +RemoveNode(GraphModel,GraphNode) +HasPropertyName(NodeDef) +Rename(GraphModel,NodeTable,GraphNode,string) +Copy(GraphModel,NodeTable,IEnumerable<GraphNode>,out int) +Paste(GraphModel,NodeTable,EditorClipboard,Vector2) +AddNode(GraphModel,NodeTable,NodeDef,Vector2)
 
 ### Preview/
-**PreviewPanel.cs** uses: DevToolGuard, PreviewParam, PreviewSystem, ShaderHelper, ShaderWatcher, UiDraw, UiOcclusion, UiSpace
+**PreviewPanel.cs** uses: DevToolGuard, PreviewParam, PreviewSystem, ShaderHelper, ShaderWatcher, UiDraw, UiOcclusion, UiSound, UiSoundKind, UiSpace
   class PreviewPanel
     +Draw(PreviewSystem,SpriteBatch)
 **PreviewParam.cs**

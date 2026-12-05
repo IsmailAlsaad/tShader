@@ -77,6 +77,7 @@ namespace tShader.Editor
 		private TextureSlotMap slotMap;
 		private readonly HashSet<GraphEdge> selectedEdges = new HashSet<GraphEdge>();
 		private bool previousRight;
+		private UiSound Sound => Terraria.ModLoader.ModContent.GetInstance<UiSound>();
 		// what the open popup is for: the world point a picked node goes to, the wire that opened the
 		// search menu (searchFromNode is its fixed end: port index and side; null when no wire is involved), and the node the node menu / rename box acts on
 		private Vector2 searchWorld;
@@ -289,8 +290,10 @@ namespace tShader.Editor
 				}
 				else {
 					ColorPickResult picked = colorPicker.Update(mouse, left, click, rightClick, canvasRect);
-					if (picked == ColorPickResult.Live)
+					if (picked == ColorPickResult.Live) {
 						WriteColor(editor, colorPicker.Numbers());
+						Sound?.Play(UiSoundKind.Tick);
+					}
 					else if (picked == ColorPickResult.Accept)
 						FinishColorPicker(editor, true);
 					else if (picked == ColorPickResult.Cancel)
@@ -303,6 +306,9 @@ namespace tShader.Editor
 				}
 			}
 			if (click && overButtons) {
+				// the Open button's own sound is the list opening
+				if (!openRect.Contains(mouse.ToPoint()))
+					Sound?.Play(UiSoundKind.Click);
 				if (compileRect.Contains(mouse.ToPoint())) {
 					menus.Close();
 					editor.Compile();
@@ -407,8 +413,10 @@ namespace tShader.Editor
 			// Click a node: select only it. Shift or Ctrl + click toggles it. A press on empty canvas waits to see whether it becomes a box.
 			bool additive = ctrlDown || Main.keyState.IsKeyDown(c.AddModifierKey) || Main.keyState.IsKeyDown(c.AddModifierKeyAlt);
 			// P4b4a: a click on an editable value row edits it instead of selecting or dragging the node
-			if (click && overCanvas && hoverNode == null && table != null && zoom >= c.TextHideZoom && !altDown && TryValueClick(editor, graph, table, world, canvasOrigin, canvasRect))
+			if (click && overCanvas && hoverNode == null && table != null && zoom >= c.TextHideZoom && !altDown && TryValueClick(editor, graph, table, world, canvasOrigin, canvasRect)) {
 				click = false;
+				Sound?.Play(UiSoundKind.Click);
+			}
 			if (click && overCanvas) {
 				if (hoverNode != null) {
 					selection.Clear();
@@ -478,8 +486,10 @@ namespace tShader.Editor
 			}
 			if (draggedNode != null) {
 				if (left) {
-					if (Vector2.Distance(mouse, dragPress) > c.MarqueeStartPixels)
+					if (!dragMoved && Vector2.Distance(mouse, dragPress) > c.MarqueeStartPixels) {
 						dragMoved = true;
+						Sound?.Play(UiSoundKind.Grab);
+					}
 					// a click on a node inside a multi-selection waits for real movement, so a plain click can narrow the selection instead
 					if (dragMoved || collapseTo == null) {
 						foreach (KeyValuePair<GraphNode, Vector2> offset in dragOffsets) {
@@ -493,6 +503,8 @@ namespace tShader.Editor
 						selection.Clear();
 						selection.Add(collapseTo);
 					}
+					if (dragMoved)
+						Sound?.Play(UiSoundKind.Drop);
 					draggedNode = null;
 					collapseTo = null;
 					dragOffsets.Clear();
@@ -641,6 +653,7 @@ namespace tShader.Editor
 			}
 			editor.Clipboard = clip;
 			editor.SetMessage("Copied " + clip.Nodes.Count + " node(s)" + (skipped > 0 ? "; the Output node was skipped." : "."), true);
+			Sound?.Play(UiSoundKind.Click);
 		}
 
 		// Ctrl + V: pastes with fresh ids. The group's top-left goes to the cursor when it is over the canvas (at is not null), otherwise
@@ -659,6 +672,7 @@ namespace tShader.Editor
 			selectedEdges.Clear();
 			editor.MarkChanged();
 			editor.SetMessage("Pasted " + made.Count + " node(s).", true);
+			Sound?.Play(UiSoundKind.Drop);
 		}
 
 		// P4b4a: a click on one of a node's value rows. Returns true when the click was taken (a field opened, a toggle or step changed, or it landed on the open field).
@@ -884,6 +898,7 @@ namespace tShader.Editor
 				editor.Redo();
 			else
 				editor.Undo();
+			Sound?.Play(redo ? UiSoundKind.Redo : UiSoundKind.Undo);
 			selection.Clear();
 			selectedEdges.Clear();
 			foreach (GraphNode node in graph.Nodes) {
@@ -901,6 +916,7 @@ namespace tShader.Editor
 		// so the wire follows the cursor from its output end. The picked wire is out of the graph until the drop (FinishWire puts it back or leaves it removed).
 		private void StartWire(GraphModel graph, NodeTable table)
 		{
+			Sound?.Play(UiSoundKind.Grab);
 			pickedEdge = null;
 			NodeDef hoverDef = table.Get(hoverNode.Type);
 			GraphEdge existing = hoverIsOutput ? null : editing.EdgeInto(graph, hoverNode.Id, hoverDef.Inputs[hoverIndex].Name);
@@ -936,12 +952,17 @@ namespace tShader.Editor
 				int inIndex = wireFromOutput ? snapIndex : wirePort;
 				editing.Connect(graph, outNode, table.Get(outNode.Type).Outputs[outIndex].Name, inNode, table.Get(inNode.Type).Inputs[inIndex].Name);
 				editor.MarkChanged();
+				Sound?.Play(UiSoundKind.Connect);
 			}
 			else if (pickedEdge != null) {
-				if (snapNode != null || HitNode(graph, table, world) != null)
+				if (snapNode != null || HitNode(graph, table, world) != null) {
 					graph.Edges.Insert(Math.Min(pickedIndex, graph.Edges.Count), pickedEdge);
-				else
+					Sound?.Play(UiSoundKind.Refused);
+				}
+				else {
 					editor.MarkChanged();
+					Sound?.Play(UiSoundKind.Delete);
+				}
 			}
 			else if (overCanvas && snapNode == null && HitNode(graph, table, world) == null) {
 				// a new wire (from an output or a free input) dropped on empty canvas: offer the nodes it can go to; the wire is made when one is picked,
@@ -951,6 +972,8 @@ namespace tShader.Editor
 				searchFromOutput = wireFromOutput;
 				BeginSearch(graph, table, mouse, false, world);
 			}
+			else if (snapNode != null)
+				Sound?.Play(UiSoundKind.Refused);
 			pickedEdge = null;
 		}
 
@@ -1111,6 +1134,7 @@ namespace tShader.Editor
 
 		private void DeleteSelection(EditorSystem editor, GraphModel graph)
 		{
+			Sound?.Play(UiSoundKind.Delete);
 			foreach (GraphNode node in selection.ToList())
 				editing.RemoveNode(graph, node);
 			foreach (GraphEdge edge in selectedEdges.ToList())

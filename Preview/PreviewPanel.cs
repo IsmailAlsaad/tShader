@@ -214,13 +214,17 @@ namespace tShader.Preview
 		{
 			string id = param.NodeId + "#" + c;
 			Rectangle hit = new Rectangle(track.X, track.Y - 3, track.Width, track.Height + 6);
-			if (click && hit.Contains(mouse.ToPoint()))
+			if (click && hit.Contains(mouse.ToPoint())) {
 				activeSlider = id;
+				ModContent.GetInstance<UiSound>()?.Play(UiSoundKind.Click);
+			}
 			if (activeSlider == id && Main.mouseLeft) {
 				float t = MathHelper.Clamp((mouse.X - track.X) / track.Width, 0f, 1f);
 				float value = MathHelper.Lerp(param.Min[c], param.Max[c], t);
-				if (value != param.Value[c])
+				if (value != param.Value[c]) {
 					preview.SetValue(param, c, value);
+					ModContent.GetInstance<UiSound>()?.Play(UiSoundKind.Tick);
+				}
 			}
 			float fill = MathHelper.Clamp((param.Value[c] - param.Min[c]) / Math.Max(0.0001f, param.Max[c] - param.Min[c]), 0f, 1f);
 			int fillWidth = (int)(track.Width * fill);

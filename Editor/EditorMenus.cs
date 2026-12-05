@@ -93,6 +93,7 @@ namespace tShader.Editor
 		// above the bottom-left corner (the + Node button: the list opens upward and never covers the buttons).
 		public void OpenSearch(Vector2 at, bool above, List<NodeDef> nodes)
 		{
+			Terraria.ModLoader.ModContent.GetInstance<UiSound>()?.Play(UiSoundKind.Open);
 			Kind = MenuKind.Search;
 			anchor = at;
 			anchorAbove = above;
@@ -106,6 +107,7 @@ namespace tShader.Editor
 		public void OpenNode(Vector2 at)
 		{
 			input.End();
+			Terraria.ModLoader.ModContent.GetInstance<UiSound>()?.Play(UiSoundKind.Open);
 			Kind = MenuKind.Node;
 			anchor = at;
 			anchorAbove = false;
@@ -114,6 +116,7 @@ namespace tShader.Editor
 
 		public void OpenRename(Vector2 at, string text, string hintText)
 		{
+			Terraria.ModLoader.ModContent.GetInstance<UiSound>()?.Play(UiSoundKind.Open);
 			Kind = MenuKind.Rename;
 			anchor = at;
 			anchorAbove = false;
@@ -127,6 +130,7 @@ namespace tShader.Editor
 		public void OpenSaveAs(Vector2 at, bool above, string text, string hintText)
 		{
 			OpenRename(at, text, hintText);
+			Terraria.ModLoader.ModContent.GetInstance<UiSound>()?.Play(UiSoundKind.Open);
 			Kind = MenuKind.SaveAs;
 			anchorAbove = above;
 		}
@@ -136,6 +140,7 @@ namespace tShader.Editor
 		public void OpenFiles(Vector2 at, bool above, List<GraphFileEntry> files, int keepScroll = 0, string hotPath = null)
 		{
 			input.End();
+			Terraria.ModLoader.ModContent.GetInstance<UiSound>()?.Play(UiSoundKind.Open);
 			Kind = MenuKind.Open;
 			anchor = at;
 			anchorAbove = above;
@@ -160,6 +165,8 @@ namespace tShader.Editor
 
 		public void Close()
 		{
+			if (Kind != MenuKind.None)
+				Terraria.ModLoader.ModContent.GetInstance<UiSound>()?.Play(UiSoundKind.Close);
 			Kind = MenuKind.None;
 			input.End();
 			error = null;
