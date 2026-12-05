@@ -1,0 +1,279 @@
+{
+  "version": 1,
+  "name": "Tutorial",
+  "profile": "ps_3_0",
+  "nodes": [
+    {
+      "id": "n1",
+      "type": "UV",
+      "x": 0,
+      "y": 0,
+      "label": "1 UV: where on the sprite",
+      "values": []
+    },
+    {
+      "id": "n2",
+      "type": "TextureSample",
+      "x": 240,
+      "y": 0,
+      "label": "2 Sprite (texture slot 0)",
+      "values": [
+        {
+          "key": "slot",
+          "numbers": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n3",
+      "type": "Time",
+      "x": 0,
+      "y": 220,
+      "label": "3 Time in seconds",
+      "values": []
+    },
+    {
+      "id": "n4",
+      "type": "Float",
+      "x": 0,
+      "y": 380,
+      "values": [
+        {
+          "key": "name",
+          "text": "Speed"
+        },
+        {
+          "key": "value",
+          "numbers": [
+            2
+          ]
+        },
+        {
+          "key": "exposed",
+          "numbers": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n5",
+      "type": "Multiply",
+      "x": 240,
+      "y": 300,
+      "label": "4 Time x Speed",
+      "values": []
+    },
+    {
+      "id": "n6",
+      "type": "Sine",
+      "x": 480,
+      "y": 300,
+      "label": "5 Sine: a wave from -1 to 1",
+      "values": []
+    },
+    {
+      "id": "n7",
+      "type": "Float",
+      "x": 480,
+      "y": 460,
+      "values": [
+        {
+          "key": "name",
+          "text": "Amount"
+        },
+        {
+          "key": "value",
+          "numbers": [
+            0.25
+          ]
+        },
+        {
+          "key": "exposed",
+          "numbers": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n8",
+      "type": "Multiply",
+      "x": 720,
+      "y": 360,
+      "label": "6 Wave x Amount",
+      "values": []
+    },
+    {
+      "id": "n9",
+      "type": "Float",
+      "x": 720,
+      "y": 520,
+      "values": [
+        {
+          "key": "name",
+          "text": "Base"
+        },
+        {
+          "key": "value",
+          "numbers": [
+            0.75
+          ]
+        },
+        {
+          "key": "exposed",
+          "numbers": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n10",
+      "type": "Add",
+      "x": 960,
+      "y": 420,
+      "label": "7 Pulse: 0.5 to 1",
+      "values": []
+    },
+    {
+      "id": "n11",
+      "type": "Color",
+      "x": 240,
+      "y": -180,
+      "values": [
+        {
+          "key": "name",
+          "text": "Glow"
+        },
+        {
+          "key": "value",
+          "numbers": [
+            1,
+            0.55,
+            0.15,
+            1
+          ]
+        },
+        {
+          "key": "exposed",
+          "numbers": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n12",
+      "type": "Multiply",
+      "x": 720,
+      "y": 0,
+      "label": "8 Sprite x Glow color",
+      "values": []
+    },
+    {
+      "id": "n13",
+      "type": "Multiply",
+      "x": 1200,
+      "y": 160,
+      "label": "9 Sprite alpha x Pulse",
+      "values": []
+    },
+    {
+      "id": "n14",
+      "type": "Output",
+      "x": 1440,
+      "y": 60,
+      "label": "10 Output: color + alpha",
+      "values": []
+    }
+  ],
+  "edges": [
+    {
+      "fromNode": "n1",
+      "fromPort": "Out",
+      "toNode": "n2",
+      "toPort": "UV"
+    },
+    {
+      "fromNode": "n3",
+      "fromPort": "Time",
+      "toNode": "n5",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n4",
+      "fromPort": "Out",
+      "toNode": "n5",
+      "toPort": "B"
+    },
+    {
+      "fromNode": "n5",
+      "fromPort": "Out",
+      "toNode": "n6",
+      "toPort": "In"
+    },
+    {
+      "fromNode": "n6",
+      "fromPort": "Out",
+      "toNode": "n8",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n7",
+      "fromPort": "Out",
+      "toNode": "n8",
+      "toPort": "B"
+    },
+    {
+      "fromNode": "n8",
+      "fromPort": "Out",
+      "toNode": "n10",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n9",
+      "fromPort": "Out",
+      "toNode": "n10",
+      "toPort": "B"
+    },
+    {
+      "fromNode": "n2",
+      "fromPort": "RGBA",
+      "toNode": "n12",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n11",
+      "fromPort": "Out",
+      "toNode": "n12",
+      "toPort": "B"
+    },
+    {
+      "fromNode": "n2",
+      "fromPort": "A",
+      "toNode": "n13",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n10",
+      "fromPort": "Out",
+      "toNode": "n13",
+      "toPort": "B"
+    },
+    {
+      "fromNode": "n12",
+      "fromPort": "Out",
+      "toNode": "n14",
+      "toPort": "Color"
+    },
+    {
+      "fromNode": "n13",
+      "fromPort": "Out",
+      "toNode": "n14",
+      "toPort": "Alpha"
+    }
+  ]
+}
