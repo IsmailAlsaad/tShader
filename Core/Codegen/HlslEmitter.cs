@@ -51,6 +51,8 @@ namespace tShader.Core.Codegen
 		private Dictionary<string, GraphNode> nodes;
 		// Components (1 to 4) at which each emitted node works. Unsupported nodes count as 1.
 		private Dictionary<string, int> widths;
+		// P4b4c: the slot every Texture Sample node really uses (TextureSlots.Assign)
+		private TextureSlotMap slotMap;
 
 		public EmitResult Emit(GraphModel graph, NodeTable nodeTable, string template)
 		{
@@ -90,6 +92,8 @@ namespace tShader.Core.Codegen
 			foreach (GraphNode node in graph.Nodes)
 				nodes.TryAdd(node.Id, node);
 			widths = new Dictionary<string, int>();
+			slotMap = new TextureSlots().Assign(graph, table);
+			result.Errors.AddRange(slotMap.Errors);
 
 			List<string> body = new List<string>();
 			List<string> propertyLines = new List<string>();
@@ -105,6 +109,8 @@ namespace tShader.Core.Codegen
 
 			List<string> samplerLines = new List<string>();
 			foreach (int slot in slots.Where(s => s > 0)) {
+				if (slotMap.FileOf.TryGetValue(slot, out string slotFile))
+					samplerLines.Add("// uImage" + slot + " = " + SafeComment(slotFile));
 				samplerLines.Add("sampler uImage" + slot + " : register(s" + slot + ");");
 				samplerLines.Add("float2 textureSize" + slot + ";");
 			}
@@ -189,6 +195,8 @@ namespace tShader.Core.Codegen
 					tokens.Values[port.Name] = InputExpression(node, def, port, label);
 				foreach (ValueDef valueDef in def.Values)
 					AddValueToken(node, def, valueDef, tokens);
+				if (def.Textures > 0 && tokens.Values.ContainsKey("slot") && slotMap.SlotOf.TryGetValue(node.Id, out int assignedSlot))
+					tokens.Values["slot"] = assignedSlot.ToString(CultureInfo.InvariantCulture);
 				string description = def.IsProperty ? PropertyToken(node, def, tokens, propertyLines, label) : ValuesComment(node, def);
 				body.Add("// " + node.Id + " " + SafeComment(def.DisplayName) + description);
 
@@ -203,9 +211,8 @@ namespace tShader.Core.Codegen
 
 				estimate.Add(def);
 				result.NodesEmitted++;
-				ValueDef slotDef = def.Values.FirstOrDefault(v => v.Key == "slot");
-				if (slotDef != null && def.Textures > 0)
-					slots.Add((int)Math.Round(Numbers(node, def, "slot")[0]));
+				if (def.Textures > 0 && slotMap.SlotOf.TryGetValue(node.Id, out int usedSlot))
+					slots.Add(usedSlot);
 			}
 		}
 
@@ -296,6 +303,8 @@ namespace tShader.Core.Codegen
 			List<string> parts = new List<string>();
 			foreach (ValueDef valueDef in def.Values) {
 				string text = valueDef.IsText ? SafeComment(Text(node, def, valueDef.Key)) : string.Join(" ", Numbers(node, def, valueDef.Key).Select(v => v.ToString("R", CultureInfo.InvariantCulture)));
+				if (valueDef.Key == "slot" && slotMap.SlotOf.TryGetValue(node.Id, out int effectiveSlot))
+					text = effectiveSlot.ToString(CultureInfo.InvariantCulture);
 				parts.Add(valueDef.Key + "=" + text);
 			}
 			return " (" + string.Join(", ", parts) + ")";

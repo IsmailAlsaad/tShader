@@ -72,6 +72,9 @@ namespace tShader.Editor
 		// P4b4b: the color picker popup of the Color node's value, and the reader that writes the live numbers into the node
 		private readonly EditorColorPicker colorPicker;
 		private readonly NodeValueReader colorReader = new NodeValueReader();
+		private readonly TextureSlots textureSlots = new TextureSlots();
+		// P4b4c: the slots of the graph being drawn (cached in EditorSystem), for the automatic slot rows
+		private TextureSlotMap slotMap;
 		private readonly HashSet<GraphEdge> selectedEdges = new HashSet<GraphEdge>();
 		private bool previousRight;
 		// what the open popup is for: the world point a picked node goes to (searchCentered: the middle of the canvas instead), the wire that opened the
@@ -119,6 +122,7 @@ namespace tShader.Editor
 
 			GraphModel graph = editor.Graph;
 			NodeTable table = ModContent.GetInstance<NodeTableSystem>().Table;
+			slotMap = editor.Visible && graph != null && table != null ? editor.GetTextureSlots(table) : null;
 			if (!editor.Visible || !DevToolGuard.Allowed || Main.gameMenu || graph == null) {
 				movingPanel = false;
 				resizing = false;
@@ -658,8 +662,15 @@ namespace tShader.Editor
 				selection.Add(node);
 			}
 			selectedEdges.Clear();
-			if (valueEdit.HasLoadButton(def, value) && valueEdit.LoadButton(node, def, row).Contains((int)world.X, (int)world.Y)) {
-				LoadTextureFile(editor, node, def);
+			if (kind == ValueEditKind.File) {
+				if (valueEdit.ClearButton(node, def, row).Contains((int)world.X, (int)world.Y))
+					editor.SetTextureFile(node, null);
+				else
+					LoadTextureFile(editor, node);
+				return true;
+			}
+			if (kind == ValueEditKind.Step && value.Key == "slot" && textureSlots.HasFile(colorReader.Text(node, def, "file"))) {
+				editor.SetMessage(node.Id + ": the slot is automatic while a file is set. Clear the file (x) to pick a slot by hand.", false);
 				return true;
 			}
 			if (kind == ValueEditKind.Toggle || kind == ValueEditKind.Step) {
@@ -681,49 +692,44 @@ namespace tShader.Editor
 			return true;
 		}
 
-		// P4b4c: the Load... button on a Texture Sample node. Picks a png / jpg with the game's native file dialog and gives it to the preview slot
-		// the node uses. The path is not stored in the graph (the generated shader must not depend on tShader), it stays in the preview slot,
-		// so this is no undo step and does not touch the Compile button. A cancelled dialog does nothing.
-		private void LoadTextureFile(EditorSystem editor, GraphNode node, NodeDef def)
+		// P4b4c: a click on a Texture Sample node's file row (not on the x). Picks a png / jpg with the game's native file dialog and stores it in the node
+		// (EditorSystem.SetTextureFile). A cancelled dialog does nothing.
+		private void LoadTextureFile(EditorSystem editor, GraphNode node)
 		{
-			List<float> slotValue = colorReader.Numbers(node, def, "slot");
-			int slot = slotValue.Count > 0 ? (int)Math.Round(slotValue[0]) : 0;
-			if (slot < 0 || slot > 3) {
-				editor.SetMessage(node.Id + ": slot must be 0 to 3 before a texture can be loaded.", false);
-				return;
-			}
 			string path;
 			try {
 				ExtensionFilter[] filters = new ExtensionFilter[] { new ExtensionFilter("Image files", "png", "jpg", "jpeg") };
 				path = FileBrowser.OpenFilePanel("Load texture", filters);
 			}
 			catch (Exception e) {
-				editor.SetMessage("The file dialog is not available here (" + e.GetType().Name + "). Use /tshader preview tex " + slot + " <png path> instead.", false);
+				editor.SetMessage("The file dialog is not available here (" + e.GetType().Name + ").", false);
 				return;
 			}
-			if (string.IsNullOrEmpty(path))
-				return;
-			PreviewSystem preview = ModContent.GetInstance<PreviewSystem>();
-			string reply = preview.SetSlot(slot, path);
-			bool ok = reply.StartsWith("Preview slot");
-			editor.SetMessage(ok && !preview.Visible ? reply + " Open the preview to see it." : reply, ok);
+			if (!string.IsNullOrEmpty(path))
+				editor.SetTextureFile(node, path);
 		}
 
-		// P4b4c: "slot: 1 (noise)" with a Load... button at the right end of the row.
-		private void DrawSlotRow(SpriteBatch spriteBatch, GraphNode node, NodeDef def, ValueDef value, int index, Vector2 pos, Vector2 nodeSize, ValueEditKind kind)
+		// P4b4c: "file: noise.png" with a Load... button and, when a file is set, an x button that clears it.
+		private void DrawFileRow(SpriteBatch spriteBatch, GraphNode node, NodeDef def, int index, Vector2 pos, Vector2 nodeSize)
 		{
 			EditorControls c = Controls;
 			float top = layout.ValueTop(node, def, index);
-			List<float> n = colorReader.Numbers(node, def, value.Key);
-			int slot = n.Count > 0 ? (int)Math.Round(n[0]) : 0;
-			string source = slot >= 0 && slot <= 3 ? ModContent.GetInstance<PreviewSystem>().SlotLabel(slot) : "?";
-			string label = value.Key + ": " + valueEdit.Display(node, def, value, kind) + " (" + source + ")";
-			UiDraw.Text(spriteBatch, UiDraw.Fit(label, c.ValueTextScale, (int)(nodeSize.X - 16f - c.LoadButtonWidth)), new Vector2(pos.X + 8f, top + c.TextTopOffset), c.ValueText, c.ValueTextScale);
-			Vector2 at = new Vector2(pos.X + nodeSize.X - 4f - c.LoadButtonWidth, top + 2f);
-			Vector2 size = new Vector2(c.LoadButtonWidth - 4f, c.ValueRowHeight - 4f);
-			UiDraw.FillF(spriteBatch, at, size, c.LoadButtonColor);
+			string file = colorReader.Text(node, def, "file");
+			bool has = textureSlots.HasFile(file);
+			string shown = has ? file.Substring(file.LastIndexOfAny(new char[] { '/', '\\' }) + 1) : "(none)";
+			UiDraw.Text(spriteBatch, UiDraw.Fit("file: " + shown, c.ValueTextScale, (int)(nodeSize.X - 16f - c.LoadButtonWidth - c.ClearButtonWidth)), new Vector2(pos.X + 8f, top + c.TextTopOffset), c.ValueText, c.ValueTextScale);
+			float right = pos.X + nodeSize.X - 6f;
+			Vector2 loadAt = new Vector2(right - c.ClearButtonWidth - c.LoadButtonWidth + 2f, top + 2f);
+			Vector2 loadSize = new Vector2(c.LoadButtonWidth - 4f, c.ValueRowHeight - 4f);
+			UiDraw.FillF(spriteBatch, loadAt, loadSize, c.LoadButtonColor);
 			string caption = "Load...";
-			UiDraw.Text(spriteBatch, caption, new Vector2(at.X + (size.X - UiDraw.TextWidth(caption, c.ValueTextScale)) / 2f, top + c.TextTopOffset), Color.White, c.ValueTextScale);
+			UiDraw.Text(spriteBatch, caption, new Vector2(loadAt.X + (loadSize.X - UiDraw.TextWidth(caption, c.ValueTextScale)) / 2f, top + c.TextTopOffset), Color.White, c.ValueTextScale);
+			if (!has)
+				return;
+			Vector2 clearAt = new Vector2(right - c.ClearButtonWidth + 2f, top + 2f);
+			Vector2 clearSize = new Vector2(c.ClearButtonWidth - 4f, c.ValueRowHeight - 4f);
+			UiDraw.FillF(spriteBatch, clearAt, clearSize, c.ClearButtonColor);
+			UiDraw.Text(spriteBatch, "x", new Vector2(clearAt.X + (clearSize.X - UiDraw.TextWidth("x", c.ValueTextScale)) / 2f, top + c.TextTopOffset), Color.White, c.ValueTextScale);
 		}
 
 		// P4b4b: writes the picker's live color into the node and the preview (no undo step yet).
@@ -1200,8 +1206,12 @@ namespace tShader.Editor
 						DrawColorRow(spriteBatch, node, def, value, i, pos, nodeSize);
 						continue;
 					}
-					if (valueEdit.HasLoadButton(def, value)) {
-						DrawSlotRow(spriteBatch, node, def, value, i, pos, nodeSize, kind);
+					if (kind == ValueEditKind.File) {
+						DrawFileRow(spriteBatch, node, def, i, pos, nodeSize);
+						continue;
+					}
+					if (kind == ValueEditKind.Step && value.Key == "slot" && slotMap != null && slotMap.SlotOf.TryGetValue(node.Id, out int autoSlot) && textureSlots.HasFile(colorReader.Text(node, def, "file"))) {
+						UiDraw.Text(spriteBatch, "slot: " + autoSlot + " (automatic)", new Vector2(pos.X + 8f, layout.ValueTop(node, def, i) + c.TextTopOffset), c.MenuDim, c.ValueTextScale);
 						continue;
 					}
 					string shown = valueEdit.Display(node, def, value, kind);

@@ -32,6 +32,16 @@ namespace tShader.Core.Codegen
 			return numbers.Count > 0 && numbers[0] >= 0.5f;
 		}
 
+		public void SetText(GraphNode node, string key, string text)
+		{
+			NodeValue found = node.Values.FirstOrDefault(v => v.Key == key);
+			if (found == null) {
+				node.Values.Add(new NodeValue { Key = key, Text = text });
+				return;
+			}
+			found.Text = text;
+		}
+
 		public void SetNumbers(GraphNode node, string key, List<float> numbers)
 		{
 			NodeValue found = node.Values.FirstOrDefault(v => v.Key == key);

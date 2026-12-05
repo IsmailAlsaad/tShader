@@ -45,7 +45,7 @@ namespace tShader.Core.Codegen
 			Add(new NodeDef {
 				Type = "TextureSample", DisplayName = "Texture Sample", Category = "Texture", Textures = 1,
 				Inputs = { In("UV", PortType.Vec2, "coords") },
-				Values = { NumVal("slot", 0, 3, 0) },
+				Values = { TextVal("file", TextureSlots.NoFile), NumVal("slot", 0, 3, 0) },
 				Pre = { "float4 {id}_s = tex2D(uImage{slot}, {UV});" },
 				Outputs = {
 					Out("RGBA", PortType.Vec4, "{id}_s"), Out("R", PortType.Float, "{id}_s.r"), Out("G", PortType.Float, "{id}_s.g"),

@@ -1,10 +1,10 @@
 # CODEBASE INDEX - tShader
-generated 2026-12-05 | 44 .cs files | regenerate: `python index_codebase.py` (project root)
+generated 2026-12-05 | 45 .cs files | regenerate: `python index_codebase.py` (project root)
 
 Legend: `+` public `#` protected `~` internal | s=static ab=abstract v=virtual ov=override c=const | `Name(Types)` method, `Name:Type` field/prop | `uses:` other project types used in file | `ns!=X` namespace differs from folder path (matters for `using`) | no line numbers: grep the name | private members and SetDefaults/SetStaticDefaults omitted
 
 ## Most-referenced types (files referencing them)
-GraphModel(17) NodeDef(16) NodeTable(15) GraphNode(15) ValueDef(8) PortType(8) NodeValue(8) GraphEdge(8) DevToolGuard(8) PortDef(6) NodeTableSystem(6) UiDraw(5) PortRules(5) NodeValueReader(5) NameRules(5) EditorControls(5) TextInputResult(4) PreviewSystem(4) ModSourceFinder(4) GraphLoader(4)
+GraphModel(18) NodeDef(17) NodeTable(16) GraphNode(16) NodeValue(9) ValueDef(8) PortType(8) GraphEdge(8) DevToolGuard(8) NodeValueReader(7) PortDef(6) NodeTableSystem(6) UiDraw(5) TextureSlots(5) PortRules(5) NameRules(5) EditorControls(5) TextureSlotMap(4) TextInputResult(4) ModSourceFinder(4)
 
 ## Inheritance
 Project bases -> derived:
@@ -68,7 +68,7 @@ tModLoader/other bases -> project types:
     +Errors:List<string> +Warnings:List<string>
   class GraphTypeChecker
     +Check(GraphModel,NodeTable)
-**HlslEmitter.cs** uses: GraphEdge, GraphModel, GraphNode, GraphSorter, GraphTypeChecker, GraphValidator, InstructionEstimate, NameRules, NodeDef, NodeTable, NodeValue, PortDef, PortRules, PortType, SortResult, TypeCheckResult, ValueDef
+**HlslEmitter.cs** uses: GraphEdge, GraphModel, GraphNode, GraphSorter, GraphTypeChecker, GraphValidator, InstructionEstimate, NameRules, NodeDef, NodeTable, NodeValue, PortDef, PortRules, PortType, SortResult, TextureSlotMap, TextureSlots, TypeCheckResult, ValueDef
   class EmitResult
     +Hlsl:string +Ok:bool +Errors:List<string> +Warnings:List<string> +Parameters:List<string> +Slots:List<int> +NodesEmitted:int +Estimate:InstructionEstimate
   class TokenSet
@@ -85,7 +85,7 @@ tModLoader/other bases -> project types:
     +Key:string +IsText:bool +TextDefault:string +NumberDefaults:List<float> +Min:float +Max:float
   class NodeDef
     +Type:string +DisplayName:string +Category:string +Inputs:List<PortDef> +Outputs:List<PortDef> +Values:List<ValueDef> +Pre:List<string> +IsProperty:bool +IsOutput:bool +Arithmetic:int +Textures:int
-**NodeTable.cs** uses: NodeDef, PortDef, PortType, ValueDef
+**NodeTable.cs** uses: NodeDef, PortDef, PortType, TextureSlots, ValueDef
   class NodeTable
     +All:IReadOnlyList<NodeDef> +Get(string)
 **NodeTableCheck.cs** uses: NameRules, NodeDef, NodeTable, PortDef, PortType, ValueDef
@@ -96,7 +96,12 @@ tModLoader/other bases -> project types:
     +Table:NodeTable +Load()[ov] +Unload()[ov] +Describe()
 **NodeValueReader.cs** uses: GraphNode, NodeDef, NodeValue, ValueDef
   class NodeValueReader
-    +Text(GraphNode,NodeDef,string) +Numbers(GraphNode,NodeDef,string) +Exposed(GraphNode,NodeDef) +SetNumbers(GraphNode,string,List<float>)
+    +Text(GraphNode,NodeDef,string) +Numbers(GraphNode,NodeDef,string) +Exposed(GraphNode,NodeDef) +SetText(GraphNode,string,string) +SetNumbers(GraphNode,string,List<float>)
+**TextureSlots.cs** uses: GraphModel, GraphNode, NodeDef, NodeTable, NodeValueReader
+  class TextureSlotMap
+    +SlotOf:Dictionary<string, int> +FileOf:SortedDictionary<int, string> +Errors:List<string>
+  class TextureSlots
+    +NoFile:string[c] +HasFile(string) +Assign(GraphModel,NodeTable) +Store(string,string) +Resolve(string,string)
 
 ### Core/Compile/
 **FxcRunner.cs** uses: DevToolGuard, TShaderConfig
@@ -164,7 +169,7 @@ tModLoader/other bases -> project types:
     +Active:bool +Node:GraphNode +Key:string +Changed:bool +Dragging:bool +Open(GraphNode,string,List<float>,Vector2,Rectangle) +Close() +Covers(Vector2) +Numbers() +Original() +Update(Vector2,bool,bool,bool,Rectangle) +Draw(SpriteBatch,Vector2)
 **EditorControls.cs** uses: NodeDef, PortType
   class EditorControls
-    +PanWithMiddleMouse:bool +PanModifierKey:Keys +FitKey:Keys +CompileKey:Keys +CompileModifierKey:Keys +CompileModifierKeyAlt:Keys +DeleteKey:Keys +DeleteKeyAlt:Keys +AddModifierKey:Keys +AddModifierKeyAlt:Keys +CopyKey:Keys +PasteKey:Keys +UndoKey:Keys +RedoKey:Keys +HistoryLimit:int +ZoomStart:float +ZoomMin:float +ZoomMax:float +ZoomStep:float +TextHideZoom:float +FitPadding:float +PortHitPixels:float +SnapPixels:float +WireHitPixels:float +MarqueeStartPixels:float +PasteOffset:float +PanelStartPosition:Vector2 +PanelStartSize:Vector2 +PanelMinSize:Vector2 +TitleHeight:int +StatusHeight:int +GripSize:int +TitleButtonWidth:int +TitleButtonGap:int +CanvasButtonHeight:int +CanvasButtonMargin:int +CompileButtonWidth:int +NodeButtonWidth:int +CanvasButtonGap:int +BudgetNearFraction:float +MenuItemHeight:int +MenuPadding:int +SearchWidth:int +SearchFieldHeight:int +SearchMaxRows:int +SearchMaxLength:int +NodeMenuWidth:int +RenameWidth:int +NameMaxLength:int +NodeWidth:float +HeaderHeight:float +RowHeight:float +ValueRowHeight:float +LoadButtonWidth:float +LoadButtonColor:Color +ColorPickerWidth:int +ColorPickerRowHeight:int +NodeBottomPad:float +PortRadius:float +BorderWidth:float +TextScale:float +ValueTextScale:float +HeaderTextScale:float +TextTopOffset:float +GridSize:float +GridMajorEvery:int +GridMinPixels:float +WireThickness:float +WireSegments:int +SelectedWireScale:float +PanelColor:Color +PanelBorder:Color +TitleColor:Color +CanvasColor:Color +GridColor:Color +GridMajorColor:Color +NodeBody:Color +NodeBorder:Color +SelectedBorder:Color +ValueText:Color +UnknownHeader:Color +SnapValid:Color +SnapInvalid:Color +DirtyButton:Color +MenuColor:Color +MenuHover:Color +FieldColor:Color +MenuDim:Color +ErrorText:Color +MarqueeFill:Color +MarqueeBorder:Color +BudgetOk:Color +BudgetNear:Color +BudgetOver:Color +BudgetUnknown:Color +HeaderColor(NodeDef) +PortColor(PortType)
+    +PanWithMiddleMouse:bool +PanModifierKey:Keys +FitKey:Keys +CompileKey:Keys +CompileModifierKey:Keys +CompileModifierKeyAlt:Keys +DeleteKey:Keys +DeleteKeyAlt:Keys +AddModifierKey:Keys +AddModifierKeyAlt:Keys +CopyKey:Keys +PasteKey:Keys +UndoKey:Keys +RedoKey:Keys +HistoryLimit:int +ZoomStart:float +ZoomMin:float +ZoomMax:float +ZoomStep:float +TextHideZoom:float +FitPadding:float +PortHitPixels:float +SnapPixels:float +WireHitPixels:float +MarqueeStartPixels:float +PasteOffset:float +PanelStartPosition:Vector2 +PanelStartSize:Vector2 +PanelMinSize:Vector2 +TitleHeight:int +StatusHeight:int +GripSize:int +TitleButtonWidth:int +TitleButtonGap:int +CanvasButtonHeight:int +CanvasButtonMargin:int +CompileButtonWidth:int +NodeButtonWidth:int +CanvasButtonGap:int +BudgetNearFraction:float +MenuItemHeight:int +MenuPadding:int +SearchWidth:int +SearchFieldHeight:int +SearchMaxRows:int +SearchMaxLength:int +NodeMenuWidth:int +RenameWidth:int +NameMaxLength:int +NodeWidth:float +HeaderHeight:float +RowHeight:float +ValueRowHeight:float +LoadButtonWidth:float +ClearButtonWidth:float +ClearButtonColor:Color +LoadButtonColor:Color +ColorPickerWidth:int +ColorPickerRowHeight:int +NodeBottomPad:float +PortRadius:float +BorderWidth:float +TextScale:float +ValueTextScale:float +HeaderTextScale:float +TextTopOffset:float +GridSize:float +GridMajorEvery:int +GridMinPixels:float +WireThickness:float +WireSegments:int +SelectedWireScale:float +PanelColor:Color +PanelBorder:Color +TitleColor:Color +CanvasColor:Color +GridColor:Color +GridMajorColor:Color +NodeBody:Color +NodeBorder:Color +SelectedBorder:Color +ValueText:Color +UnknownHeader:Color +SnapValid:Color +SnapInvalid:Color +DirtyButton:Color +MenuColor:Color +MenuHover:Color +FieldColor:Color +MenuDim:Color +ErrorText:Color +MarqueeFill:Color +MarqueeBorder:Color +BudgetOk:Color +BudgetNear:Color +BudgetOver:Color +BudgetUnknown:Color +HeaderColor(NodeDef) +PortColor(PortType)
 **EditorHistory.cs** uses: GraphJson, GraphModel
   class EditorHistory
     +UndoCount:int +RedoCount:int +Reset(GraphModel) +Commit(GraphModel,int) +TryUndo(out GraphModel) +TryRedo(out GraphModel)
@@ -180,17 +185,17 @@ tModLoader/other bases -> project types:
     +Kind:MenuResultKind +Def:NodeDef +Text:string
   class EditorMenus
     +Kind:MenuKind +TextActive:bool +Anchor:Vector2 +Covers(Vector2) +OpenSearch(Vector2,bool,List<NodeDef>) +OpenNode(Vector2) +OpenRename(Vector2,string,string) +Close() +SetError(string) +HandleInput(Vector2,ref bool,ref bool,Rectangle) +Draw(SpriteBatch,Vector2)
-**EditorPanel.cs** uses: ColorPickResult, DevToolGuard, EditorClipboard, EditorColorPicker, EditorControls, EditorLayout, EditorMenus, EditorSystem, EditorValueEdit, GraphCostResult, GraphEdge, GraphEditing, GraphModel, GraphNode, MenuKind, MenuResult, MenuResultKind, NodeDef, NodeTable, NodeTableSystem, NodeValueReader, PortDef, PortRules, PortType, PreviewSystem, TextInputResult, UiDraw, UiOcclusion, UiSpace, ValueDef, ValueEditKind
+**EditorPanel.cs** uses: ColorPickResult, DevToolGuard, EditorClipboard, EditorColorPicker, EditorControls, EditorLayout, EditorMenus, EditorSystem, EditorValueEdit, GraphCostResult, GraphEdge, GraphEditing, GraphModel, GraphNode, MenuKind, MenuResult, MenuResultKind, NodeDef, NodeTable, NodeTableSystem, NodeValueReader, PortDef, PortRules, PortType, TextInputResult, TextureSlotMap, TextureSlots, UiDraw, UiOcclusion, UiSpace, ValueDef, ValueEditKind
   class EditorPanel
     +Controls:EditorControls +Draw(EditorSystem,SpriteBatch)
-**EditorSystem.cs** uses: DevToolGuard, EditorClipboard, EditorHistory, EditorPanel, GraphCost, GraphCostResult, GraphLoadResult, GraphLoader, GraphModel, GraphNode, GraphSignature, ModSourceFinder, NodeTable, NodeTableSystem, PreviewSystem
+**EditorSystem.cs** uses: DevToolGuard, EditorClipboard, EditorHistory, EditorPanel, GraphCost, GraphCostResult, GraphLoadResult, GraphLoader, GraphModel, GraphNode, GraphSignature, ModSourceFinder, NodeTable, NodeTableSystem, NodeValue, NodeValueReader, PreviewSystem, TextureSlotMap, TextureSlots
   class EditorSystem : ModSystem
-    +Visible:bool +Graph:GraphModel +SourceName:string +LastMessage:string +LastOk:bool +TextCaptured:bool +Clipboard:EditorClipboard +History:EditorHistory +Show() +Hide() +RunCommand(string) +MarkChanged() +RefreshPreview() +NoteMoved() +CommitHistory() +Undo() +Redo() +SetMessage(string,bool) +IsDirty(NodeTable) +GetCost(NodeTable) +Compile() +PostUpdateInput()[ov] +ModifyInterfaceLayers(List<GameInterfaceLayer>)[ov]
+    +Visible:bool +Graph:GraphModel +SourceName:string +LastMessage:string +LastOk:bool +TextCaptured:bool +Clipboard:EditorClipboard +History:EditorHistory +Show() +Hide() +RunCommand(string) +MarkChanged() +RefreshPreview() +NoteMoved() +CommitHistory() +Undo() +Redo() +SetMessage(string,bool) +IsDirty(NodeTable) +GetCost(NodeTable) +GetTextureSlots(NodeTable) +SetTextureFile(GraphNode,string) +Compile() +PostUpdateInput()[ov] +ModifyInterfaceLayers(List<GameInterfaceLayer>)[ov]
 **EditorValueEdit.cs** uses: EditorControls, EditorLayout, GraphEditing, GraphModel, GraphNode, NodeDef, NodeTable, NodeValueReader, TextInputResult, UiTextInput, ValueDef
   enum ValueEditKind
-    {None, Text, Number, Toggle, Step, Color}
+    {None, Text, Number, Toggle, Step, Color, File}
   class EditorValueEdit
-    +Active:bool +Node:GraphNode +Key:string +Kind:ValueEditKind +Summary:string +KindOf(NodeDef,ValueDef,bool) +Field(GraphNode,NodeDef,int) +HasLoadButton(NodeDef,ValueDef) +LoadButton(GraphNode,NodeDef,int) +ActiveField(NodeTable) +RowAt(GraphNode,NodeDef,Vector2) +Display(GraphNode,NodeDef,ValueDef,ValueEditKind) +Begin(GraphNode,NodeDef,ValueDef,ValueEditKind) +Cycle(GraphNode,NodeDef,ValueDef,ValueEditKind) +Cancel() +Update() +DrawField(SpriteBatch,Rectangle,float) +Finish(GraphModel,NodeTable,GraphEditing,out bool)
+    +Active:bool +Node:GraphNode +Key:string +Kind:ValueEditKind +Summary:string +KindOf(NodeDef,ValueDef,bool) +Field(GraphNode,NodeDef,int) +LoadButton(GraphNode,NodeDef,int) +ClearButton(GraphNode,NodeDef,int) +ActiveField(NodeTable) +RowAt(GraphNode,NodeDef,Vector2) +Display(GraphNode,NodeDef,ValueDef,ValueEditKind) +Begin(GraphNode,NodeDef,ValueDef,ValueEditKind) +Cycle(GraphNode,NodeDef,ValueDef,ValueEditKind) +Cancel() +Update() +DrawField(SpriteBatch,Rectangle,float) +Finish(GraphModel,NodeTable,GraphEditing,out bool)
 **GraphEditing.cs** uses: ClipEdge, ClipNode, EditorClipboard, GraphEdge, GraphModel, GraphNode, NameRules, NodeDef, NodeTable, NodeValue, NodeValueReader, PortRules, ValueDef
   class GraphEditing
     +EdgeInto(GraphModel,string,string) +CanConnect(GraphModel,NodeTable,GraphNode,int,GraphNode,int) +Connect(GraphModel,GraphNode,string,GraphNode,string) +RemoveNode(GraphModel,GraphNode) +HasPropertyName(NodeDef) +Rename(GraphModel,NodeTable,GraphNode,string) +Copy(GraphModel,NodeTable,IEnumerable<GraphNode>,out int) +Paste(GraphModel,NodeTable,EditorClipboard,Vector2) +AddNode(GraphModel,NodeTable,NodeDef,Vector2)
@@ -202,9 +207,9 @@ tModLoader/other bases -> project types:
 **PreviewParam.cs**
   class PreviewParam
     +NodeId:string +Label:string +Parameter:string +IsColor:bool +Value:float +Min:float +Max:float
-**PreviewSystem.cs** uses: DevToolGuard, GenOutcome, GraphGen, GraphLoadResult, GraphLoader, GraphModel, GraphNode, GraphSignature, ModSourceFinder, NodeDef, NodeTable, NodeTableSystem, NodeValueReader, PortRules, PreviewPanel, PreviewParam, PreviewTextures, ShaderHelper, ShaderWatcher
+**PreviewSystem.cs** uses: DevToolGuard, GenOutcome, GraphGen, GraphLoadResult, GraphLoader, GraphModel, GraphNode, GraphSignature, ModSourceFinder, NodeDef, NodeTable, NodeTableSystem, NodeValueReader, PortRules, PreviewPanel, PreviewParam, PreviewTextures, ShaderHelper, ShaderWatcher, TextureSlotMap, TextureSlots
   class PreviewSystem : ModSystem
-    +Visible:bool +Graph:GraphModel +Params:List<PreviewParam> +Slots:List<int> +Additive:bool +BlackBackdrop:bool +Message:string +Show() +Hide() +RunCommand(string) +Submit(GraphModel,string,string,bool) +Detach() +CheckAttached(ShaderWatcher) +SetValue(PreviewParam,int,float) +RefreshValues() +SlotLabel(int) +TextureFor(int) +CycleTexture(int) +ApplyTextures(ShaderHelper) +SetSlot(int,string) +ModifyInterfaceLayers(List<GameInterfaceLayer>)[ov] +Unload()[ov]
+    +Visible:bool +Graph:GraphModel +Params:List<PreviewParam> +Slots:List<int> +Additive:bool +BlackBackdrop:bool +Message:string +TextureWarning:string +Show() +Hide() +RunCommand(string) +Submit(GraphModel,string,string,bool) +Detach() +CheckAttached(ShaderWatcher) +SetValue(PreviewParam,int,float) +RefreshValues() +SlotLabel(int) +TextureFor(int) +CycleTexture(int) +ApplyTextures(ShaderHelper) +SetSlot(int,string) +ModifyInterfaceLayers(List<GameInterfaceLayer>)[ov] +Unload()[ov]
 **PreviewTextures.cs**
   class PreviewTextures
     +Names:string +Has(string) +Get(string) +LoadFile(string,out string) +Dispose()

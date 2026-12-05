@@ -38,6 +38,11 @@ namespace tShader.Preview
 		private NodeValueReader reader = new NodeValueReader();
 		private string[] slotName = { "white", "noise", "noise", "noise" };
 		private Texture2D[] fileTextures = new Texture2D[4];
+		// P4b4c: the file (full path) each slot was last loaded from because a Texture Sample node names it; null for a slot no node file feeds
+		private string[] fileKey = new string[4];
+		private string sourceRoot;
+		// The first problem the last SyncFiles met (a slot error or an unreadable file), or null.
+		public string TextureWarning { get; private set; }
 		private bool texturesDirty = true;
 		private string lastSignature;
 		private string lastFx;
@@ -137,9 +142,12 @@ namespace tShader.Preview
 
 			Message = "";
 			Graph = graph;
+			sourceRoot = root;
+			fileKey = new string[4];
 			RebuildParams(table);
 			PushParams(watcher.Helper);
 			texturesDirty = true;
+			SyncFiles(table);
 			if (show)
 				Show();
 			return "Preview " + graph.Name + ": " + how + " (" + Params.Count + " parameter(s)).";
@@ -171,16 +179,13 @@ namespace tShader.Preview
 			Params.Clear();
 			Slots.Clear();
 			Slots.Add(0);
+			TextureSlotMap slotMap = new TextureSlots().Assign(Graph, table);
 			foreach (GraphNode node in Graph.Nodes) {
 				NodeDef def = table.Get(node.Type);
 				if (def == null)
 					continue;
-				if (node.Type == "TextureSample") {
-					List<float> slotValue = reader.Numbers(node, def, "slot");
-					int slot = slotValue.Count > 0 ? (int)Math.Round(slotValue[0]) : 0;
-					if (slot >= 0 && slot <= 3 && !Slots.Contains(slot))
-						Slots.Add(slot);
-				}
+				if (slotMap.SlotOf.TryGetValue(node.Id, out int slot) && slot >= 0 && slot <= 3 && !Slots.Contains(slot))
+					Slots.Add(slot);
 				if (!def.IsProperty || def.Outputs.Count != 1 || !reader.Exposed(node, def))
 					continue;
 				int count = PortRules.Components(def.Outputs[0].Type);
@@ -268,6 +273,33 @@ namespace tShader.Preview
 				}
 				PushParam(helper, param);
 			}
+			SyncFiles(table);
+		}
+
+		// P4b4c: loads the files Texture Sample nodes name into the slots TextureSlots gave them, so the preview shows what an export would use. A slot is only
+		// reloaded when its file changed (Submit forces a reload). A file that cannot be loaded keeps the slot's old texture and sets TextureWarning.
+		private void SyncFiles(NodeTable table)
+		{
+			TextureWarning = null;
+			if (Graph == null || sourceRoot == null)
+				return;
+			TextureSlots rule = new TextureSlots();
+			TextureSlotMap map = rule.Assign(Graph, table);
+			if (map.Errors.Count > 0)
+				TextureWarning = map.Errors[0];
+			for (int slot = 1; slot <= 3; slot++) {
+				if (!map.FileOf.TryGetValue(slot, out string file)) {
+					fileKey[slot] = null;
+					continue;
+				}
+				string full = rule.Resolve(file, sourceRoot);
+				if (string.Equals(fileKey[slot], full, StringComparison.OrdinalIgnoreCase))
+					continue;
+				fileKey[slot] = full;
+				string reply = SetSlot(slot, full);
+				if (!reply.StartsWith("Preview slot") && TextureWarning == null)
+					TextureWarning = reply;
+			}
 		}
 
 		// ---- textures ----
@@ -285,6 +317,8 @@ namespace tShader.Preview
 		// Click on a slot button: next built-in texture (then the loaded file, if there is one), then back to the first.
 		public void CycleTexture(int slot)
 		{
+			if (fileKey[slot] != null)
+				return;
 			List<string> choices = textures.Names.ToList();
 			if (fileTextures[slot] != null)
 				choices.Add("file");

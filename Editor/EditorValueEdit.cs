@@ -22,7 +22,9 @@ namespace tShader.Editor
 		// a small whole number that steps up on each click and wraps (the Texture Sample slot)
 		Step,
 		// four numbers (the Color node's value), edited in the color picker popup (EditorColorPicker)
-		Color
+		Color,
+		// P4b4c: the Texture Sample node's texture file, picked with the file dialog (Load... button) or cleared (x button)
+		File
 	}
 
 	// P4b4a: editing the values shown inside a node. Pure editing logic and the one text field; EditorPanel decides when a click reaches it.
@@ -51,8 +53,11 @@ namespace tShader.Editor
 
 		public ValueEditKind KindOf(NodeDef def, ValueDef value, bool propertyName)
 		{
-			if (value.IsText)
+			if (value.IsText) {
+				if (value.Key == "file" && def != null && def.Type == "TextureSample")
+					return ValueEditKind.File;
 				return propertyName && value.Key == "name" ? ValueEditKind.Text : ValueEditKind.None;
+			}
 			if (value.NumberDefaults != null && value.NumberDefaults.Count == 4 && value.Key == "value")
 				return ValueEditKind.Color;
 			if (value.NumberDefaults == null || value.NumberDefaults.Count != 1)
@@ -70,17 +75,18 @@ namespace tShader.Editor
 			return new Rectangle((int)(node.X + 6f), (int)layout.ValueTop(node, def, index), (int)(controls.NodeWidth - 12f), (int)controls.ValueRowHeight);
 		}
 
-		// P4b4c: the slot row of a Texture Sample node carries a Load... button at its right end.
-		public bool HasLoadButton(NodeDef def, ValueDef value)
-		{
-			return def != null && def.Type == "TextureSample" && value.Key == "slot";
-		}
-
-		// The button's click area in canvas units: the right end of the row's field.
+		// P4b4c: the file row of a Texture Sample node ends in a Load... button and an x button (clear). Both are click areas in canvas units.
 		public Rectangle LoadButton(GraphNode node, NodeDef def, int index)
 		{
 			Rectangle field = Field(node, def, index);
 			int width = (int)controls.LoadButtonWidth;
+			return new Rectangle(field.Right - (int)controls.ClearButtonWidth - width, field.Y, width, field.Height);
+		}
+
+		public Rectangle ClearButton(GraphNode node, NodeDef def, int index)
+		{
+			Rectangle field = Field(node, def, index);
+			int width = (int)controls.ClearButtonWidth;
 			return new Rectangle(field.Right - width, field.Y, width, field.Height);
 		}
 

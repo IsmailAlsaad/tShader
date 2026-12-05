@@ -199,6 +199,45 @@ namespace tShader.Editor
 			return cost;
 		}
 
+		private int slotsVersion = -1;
+		private TextureSlotMap slotMap;
+
+		// P4b4c: the slot each Texture Sample node really uses (see TextureSlots). Recomputed only after MarkChanged or a graph load.
+		public TextureSlotMap GetTextureSlots(NodeTable table)
+		{
+			if (slotsVersion != version || slotMap == null) {
+				slotMap = new TextureSlots().Assign(Graph, table);
+				slotsVersion = version;
+			}
+			return slotMap;
+		}
+
+		// P4b4c: stores the texture file a Texture Sample node uses (null clears it). The path is kept relative to the mod source folder when the file is inside it.
+		// One undo step, and Compile turns orange (the slot assignment can change the HLSL). The preview loads the file at once when it shows this graph.
+		public void SetTextureFile(GraphNode node, string fullPath)
+		{
+			TextureSlots slots = new TextureSlots();
+			string text = TextureSlots.NoFile;
+			if (fullPath != null) {
+				string folder = ModSourceFinder.Find(Mod);
+				text = folder == null ? fullPath.Replace('\\', '/') : slots.Store(fullPath, folder);
+			}
+			NodeValue current = node.Values.FirstOrDefault(v => v.Key == "file");
+			string before = current == null || string.IsNullOrWhiteSpace(current.Text) ? TextureSlots.NoFile : current.Text;
+			if (string.Equals(before, text, System.StringComparison.Ordinal))
+				return;
+			new NodeValueReader().SetText(node, "file", text);
+			MarkChanged();
+			PreviewSystem preview = ModContent.GetInstance<PreviewSystem>();
+			bool showing = preview.Graph != null && preview.Graph == Graph;
+			if (text == TextureSlots.NoFile)
+				SetMessage(node.Id + ": file cleared.", true);
+			else if (showing && preview.TextureWarning != null)
+				SetMessage(preview.TextureWarning, false);
+			else
+				SetMessage(node.Id + ": file = " + Path.GetFileName(text) + (showing ? ". Press Compile to give it a slot in the shader." : ". Compile to see it in the preview."), true);
+		}
+
 		// The Compile button: hands the graph to the preview (which regenerates the HLSL, recompiles with fxc and shows the result).
 		public string Compile()
 		{
