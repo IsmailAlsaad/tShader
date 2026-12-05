@@ -59,14 +59,13 @@ namespace tShader.Editor
 		public int TitleHeight => 26;
 		public int StatusHeight => 36;
 		public int GripSize => 14;
-		// title bar full-screen button, and the + Node / Compile buttons in the bottom-right of the canvas
+		// title bar full-screen button, and the buttons in the bottom-right of the canvas
 		public int TitleButtonWidth => 84;
 		public int TitleButtonGap => 4;
 		public int CanvasButtonHeight => 24;
 		public int CanvasButtonMargin => 8;
 		public int CompileButtonWidth => 80;
-		public int NodeButtonWidth => 70;
-		// P4b4d: Save and Open sit left of + Node
+		// P4b4d: Save and Open sit left of Compile
 		public int SaveButtonWidth => 52;
 		public int OpenButtonWidth => 52;
 		// P5a: Export sits left of Save

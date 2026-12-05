@@ -22,4 +22,10 @@ Configs: {
 			Tooltip: Namespace of the exported C# stub. Empty uses the target mod's name followed by .Shaders.
 		}
 	}
+
+	Keybinds: {
+		ToggleEditor: {
+			DisplayName: Toggle tShader Editor
+		}
+	}
 }

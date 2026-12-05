@@ -1,6 +1,7 @@
 ﻿using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Microsoft.Xna.Framework.Input;
 using Terraria;
 using Terraria.GameInput;
 using Terraria.ModLoader;
@@ -29,6 +30,8 @@ namespace tShader.Editor
 		public bool LastOk { get; private set; }
 		// Set by the panel on every draw: a popup text field (search menu, rename box) is being edited. Read in PostUpdateInput.
 		public bool TextCaptured { get; set; }
+		// P6a: the keybind that opens and closes the editor (Settings > Controls > Mod Controls; default: the period key)
+		private ModKeybind toggleKeybind;
 		// Internal clipboard for Ctrl + C / Ctrl + V. It survives switching graphs, not the game.
 		public EditorClipboard Clipboard { get; set; }
 		// Undo/redo snapshots of the graph being edited; reset whenever another graph is opened or created.
@@ -61,6 +64,29 @@ namespace tShader.Editor
 		private readonly CrashGuard guard = new CrashGuard("editor");
 		public CrashGuard Guard => guard;
 
+		public override void Load()
+		{
+			toggleKeybind = KeybindLoader.RegisterKeybind(Mod, "ToggleEditor", Keys.OemPeriod);
+		}
+
+		public override void Unload()
+		{
+			toggleKeybind = null;
+		}
+
+		// Shows the editor (creating a new graph when none is open) or hides it. Used by "/tshader editor" with no argument and by the keybind.
+		public string Toggle()
+		{
+			if (Visible) {
+				Hide();
+				return "Editor hidden.";
+			}
+			if (Graph == null)
+				NewGraph();
+			Show();
+			return "Editor shown: " + Graph.Name + ".";
+		}
+
 		public void Show()
 		{
 			Visible = true;
@@ -77,16 +103,8 @@ namespace tShader.Editor
 		{
 			if (!DevToolGuard.Allowed)
 				return "tShader editor only runs in singleplayer.";
-			if (args.Length == 0) {
-				if (Visible) {
-					Hide();
-					return "Editor hidden.";
-				}
-				if (Graph == null)
-					NewGraph();
-				Show();
-				return "Editor shown: " + Graph.Name + ".";
-			}
+			if (args.Length == 0)
+				return Toggle();
 			string verb = args[0].ToLowerInvariant();
 			if (verb == "new")
 				return New();
@@ -516,6 +534,24 @@ namespace tShader.Editor
 		{
 			if (TextCaptured && Visible && DevToolGuard.Allowed && !Main.gameMenu)
 				Main.chatRelease = false;
+			CheckToggleKey();
+		}
+
+		// P6a: UiOcclusion switches off every trigger while the cursor is over the editor, and that includes this keybind, so the key is read from the keyboard
+		// state directly (the way the editor's own hotkeys are): a press this frame of any key the player assigned. It is ignored while any text field is
+		// being typed in (the editor's popups, value fields and color picker, the vanilla chat, a sign), in the main menu and outside singleplayer.
+		private void CheckToggleKey()
+		{
+			if (toggleKeybind == null || !DevToolGuard.Allowed || Main.gameMenu)
+				return;
+			if (TextCaptured || PlayerInput.WritingText || Main.drawingPlayerChat || Main.editSign)
+				return;
+			foreach (string name in toggleKeybind.GetAssignedKeys()) {
+				if (System.Enum.TryParse(name, out Keys key) && Main.keyState.IsKeyDown(key) && !Main.oldKeyState.IsKeyDown(key)) {
+					Toggle();
+					return;
+				}
+			}
 		}
 
 		// P5b: the editor failed three frames in a row. Close it and keep the work: an unsaved graph goes to Graphs\_recovery.json.

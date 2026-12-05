@@ -77,10 +77,9 @@ namespace tShader.Editor
 		private TextureSlotMap slotMap;
 		private readonly HashSet<GraphEdge> selectedEdges = new HashSet<GraphEdge>();
 		private bool previousRight;
-		// what the open popup is for: the world point a picked node goes to (searchCentered: the middle of the canvas instead), the wire that opened the
+		// what the open popup is for: the world point a picked node goes to, the wire that opened the
 		// search menu (searchFromNode is its fixed end: port index and side; null when no wire is involved), and the node the node menu / rename box acts on
 		private Vector2 searchWorld;
-		private bool searchCentered;
 		private GraphNode searchFromNode;
 		private int searchFromPort;
 		private bool searchFromOutput;
@@ -255,15 +254,14 @@ namespace tShader.Editor
 					resizing = false;
 			}
 
-			// The + Node and Compile buttons sit in the bottom-right of the canvas. They are hit-tested here, before the canvas reacts,
+			// The Import, Export, Save, Open and Compile buttons sit in the bottom-right of the canvas. They are hit-tested here, before the canvas reacts,
 			// and drawn after the canvas (the canvas draw would cover them). Ctrl + S compiles while the cursor is over the window.
 			Rectangle compileRect = new Rectangle(canvasRect.Right - c.CanvasButtonMargin - c.CompileButtonWidth, canvasRect.Bottom - c.CanvasButtonMargin - c.CanvasButtonHeight, c.CompileButtonWidth, c.CanvasButtonHeight);
-			Rectangle nodeButtonRect = new Rectangle(compileRect.X - c.CanvasButtonGap - c.NodeButtonWidth, compileRect.Y, c.NodeButtonWidth, c.CanvasButtonHeight);
-			Rectangle openRect = new Rectangle(nodeButtonRect.X - c.CanvasButtonGap - c.OpenButtonWidth, compileRect.Y, c.OpenButtonWidth, c.CanvasButtonHeight);
+			Rectangle openRect = new Rectangle(compileRect.X - c.CanvasButtonGap - c.OpenButtonWidth, compileRect.Y, c.OpenButtonWidth, c.CanvasButtonHeight);
 			Rectangle saveRect = new Rectangle(openRect.X - c.CanvasButtonGap - c.SaveButtonWidth, compileRect.Y, c.SaveButtonWidth, c.CanvasButtonHeight);
 			Rectangle exportRect = new Rectangle(saveRect.X - c.CanvasButtonGap - c.ExportButtonWidth, compileRect.Y, c.ExportButtonWidth, c.CanvasButtonHeight);
 			Rectangle importRect = new Rectangle(exportRect.X - c.CanvasButtonGap - c.ImportButtonWidth, compileRect.Y, c.ImportButtonWidth, c.CanvasButtonHeight);
-			bool overButtons = !movingPanel && !resizing && !colorPicker.Covers(mouse) && (compileRect.Contains(mouse.ToPoint()) || nodeButtonRect.Contains(mouse.ToPoint()) || openRect.Contains(mouse.ToPoint()) || saveRect.Contains(mouse.ToPoint()) || exportRect.Contains(mouse.ToPoint()) || importRect.Contains(mouse.ToPoint()));
+			bool overButtons = !movingPanel && !resizing && !colorPicker.Covers(mouse) && (compileRect.Contains(mouse.ToPoint()) || openRect.Contains(mouse.ToPoint()) || saveRect.Contains(mouse.ToPoint()) || exportRect.Contains(mouse.ToPoint()) || importRect.Contains(mouse.ToPoint()));
 			// P4b4a: the open value field. Enter accepts, Escape cancels, a click anywhere else accepts first, so Compile and every other control see the new value.
 			if (valueEdit.Active) {
 				if (table == null || !graph.Nodes.Contains(valueEdit.Node))
@@ -327,15 +325,6 @@ namespace tShader.Editor
 					menus.Close();
 					if (!wasOpen)
 						menus.OpenFiles(new Vector2(openRect.X, openRect.Y - 4), true, editor.ListGraphFiles());
-				}
-				else if (table != null) {
-					// + Node toggles the search menu; it opens upward from the button and the node goes to the middle of the canvas
-					bool wasOpen = menus.Kind == MenuKind.Search;
-					menus.Close();
-					if (!wasOpen) {
-						searchFromNode = null;
-						BeginSearch(graph, table, new Vector2(nodeButtonRect.X, nodeButtonRect.Y - 4), true, Vector2.Zero, true);
-					}
 				}
 				click = false;
 			}
@@ -475,7 +464,7 @@ namespace tShader.Editor
 				}
 				else {
 					searchFromNode = null;
-					BeginSearch(graph, table, mouse, false, world, false);
+					BeginSearch(graph, table, mouse, false, world);
 				}
 			}
 			if (wiring) {
@@ -574,7 +563,6 @@ namespace tShader.Editor
 			UiDraw.Button(spriteBatch, exportRect, "Export", mouse, false);
 			UiDraw.Button(spriteBatch, saveRect, "Save", mouse, false);
 			UiDraw.Button(spriteBatch, openRect, "Open", mouse, false);
-			UiDraw.Button(spriteBatch, nodeButtonRect, "+ Node", mouse, false);
 			UiDraw.Button(spriteBatch, compileRect, "Compile", mouse, false, dirty ? c.DirtyButton : (Color?)null);
 			menus.Draw(spriteBatch, mouse);
 			colorPicker.Draw(spriteBatch, mouse);
@@ -961,7 +949,7 @@ namespace tShader.Editor
 				searchFromNode = wireNode;
 				searchFromPort = wirePort;
 				searchFromOutput = wireFromOutput;
-				BeginSearch(graph, table, mouse, false, world, false);
+				BeginSearch(graph, table, mouse, false, world);
 			}
 			pickedEdge = null;
 		}
@@ -1039,11 +1027,10 @@ namespace tShader.Editor
 			return def.Outputs.FindIndex(p => PortRules.CanConnect(p.Type, target));
 		}
 
-		// Opens the search menu. world is where a picked node goes (centered: the middle of the visible canvas instead). The caller sets searchFromNode first.
-		private void BeginSearch(GraphModel graph, NodeTable table, Vector2 at, bool above, Vector2 world, bool centered)
+		// Opens the search menu. world is where a picked node goes. The caller sets searchFromNode first.
+		private void BeginSearch(GraphModel graph, NodeTable table, Vector2 at, bool above, Vector2 world)
 		{
 			searchWorld = world;
-			searchCentered = centered;
 			menus.OpenSearch(at, above, SearchCandidates(graph, table));
 		}
 
@@ -1134,8 +1121,8 @@ namespace tShader.Editor
 			editor.MarkChanged();
 		}
 
-		// A node picked in the search menu is added and selected. Free (right-click): its top-left goes to the menu's world point. Centered (+ Node): the middle of the
-		// visible canvas. Both are nudged so a node never lands exactly on another. Wire-drop: the first port the dragged wire can use lands under the drop point
+		// A node picked in the search menu is added and selected. Free (right-click): its top-left goes to the menu's world point.
+		// It is nudged so a node never lands exactly on another. Wire-drop: the first port the dragged wire can use lands under the drop point
 		// and the wire is made.
 		private void CompleteSearch(EditorSystem editor, GraphModel graph, NodeTable table, NodeDef def, Vector2 canvasSize)
 		{
@@ -1144,7 +1131,7 @@ namespace tShader.Editor
 			if (port >= 0)
 				position = searchWorld - (searchFromOutput ? layout.InputPort(new GraphNode(), port) : layout.OutputPort(new GraphNode(), port));
 			else {
-				position = searchCentered ? (canvasSize / 2f - pan) / zoom - layout.Size(def) / 2f : searchWorld;
+				position = searchWorld;
 				position = new Vector2((float)Math.Round(position.X), (float)Math.Round(position.Y));
 				while (graph.Nodes.Any(n => Math.Abs(n.X - position.X) < 8f && Math.Abs(n.Y - position.Y) < 8f))
 					position += new Vector2(24f, 24f);
