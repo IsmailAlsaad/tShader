@@ -139,6 +139,7 @@ namespace tShader.Editor
 		public Color DirtyButton => new Color(190, 110, 40);
 		public Color MenuColor => new Color(24, 28, 42);
 		public Color MenuHover => new Color(70, 90, 140);
+		public Color MenuHeaderColor => new Color(38, 44, 66);
 		public Color FieldColor => new Color(12, 14, 22);
 		public Color MenuDim => new Color(140, 148, 172);
 		public Color ErrorText => new Color(240, 110, 110);

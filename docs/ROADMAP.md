@@ -32,7 +32,7 @@ Legend: `[ ]` not started, `[~]` applied untested, `[x]` tested done. One chat =
 - [ ] P6 Editor additions (planned from Ismail's notes after P5, nothing built yet; see the P6 section)
   - [~] P6a editor open/close keybind (the period key), + Node button removed (applied untested)
   - [~] P6b menu sounds (clicks, drags, buttons, popups; applied untested)
-  - [ ] P6c search menu: collapsible category sub-menus
+  - [~] P6c search menu: collapsible category sub-menus (applied untested)
   - [ ] P6d preview panel: double-click a slider to type a number, hex box for Color
   - [ ] P6e Float node: right-click Properties with a range slider
   - [ ] P6f nodes: Vector2, Remap, Clamp
@@ -429,10 +429,15 @@ fxc source: `fxc.exe` is Microsoft's binary (the copy in the Luminance repo is t
 - Which vanilla sound each kind uses is the `Style` method (all names were found in the public tModLoader source, branch 1.4.4: `MenuTick`, `MenuOpen`, `MenuClose`, `Grab`, `Unlock`, `Tink`, `Dig`, `Coins`). They were chosen without listening to them: change a line in `Style` (pitch and volume with `with { ... }`) to tune. No custom sound files; if wanted later, rule 10 applies (exact path and format given, vanilla sound stays as the fallback).
 - Client config `TShaderConfig`: `MenuSounds` (default on) and `MenuSoundVolume` (0 to 1, default 0.7).
 - Where each kind is played: Click for every `UiDraw.Button` press (editor and preview buttons, title buttons, Compile, Import, Export, Save), value-row clicks, Copy and a preview slider press; Open and Close when a popup opens or closes (search, node menu, rename, Save As, Open list) and when the keybind or command shows or hides the editor; Grab when a node drag really starts (not a plain click), when a wire is started or picked up, and Drop when it ends or a paste lands; Connect when a wire connects; Refused when a wire is dropped on a port or node that does not accept it; Delete for the delete action and a wire dropped on empty canvas; Undo and Redo; Success for a finished compile (the watcher result, not the start), Save and Export; Fail for a failed compile and for every status message that is a refusal (`SetMessage` with ok false); Tick while a color or preview slider changes. No hover sounds; selecting a node, panning, zooming and typing are silent.
+**Design details (decided in P6c):**
+- Rows of the search list are `SearchRow` (a node, or a category header with its node count). With an empty field the candidates are grouped under one header row per category, in the order the categories first appear in the node table; the text shows `[-] Math (7)` open or `[+] Math (7)` collapsed (plain ASCII, the vanilla font may lack arrows). Clicking a header, or Enter while it is highlighted, collapses or expands it (the menu stays open, the highlight stays on the header, the scroll is kept). Up/Down walk every visible row including headers. Enter on a node row picks it as before; the highlight starts on the first node row, not the first header.
+- With text in the field the list is flat and filtered exactly as before, with no headers and the category label on the right of each row; clearing the text brings the headers back in the same collapsed state. The collapsed set is a field of `EditorMenus` (kept while the editor panel lives, not saved to disk).
+- The wire-drop menu needs no extra code: the caller already passes only the compatible node types, so a category with none of them has no header, and the Output category is absent while the graph has an Output node.
+- Colors: `EditorControls.MenuHeaderColor` (header row fill); the header's color stripe is the category's first node's header color. A collapsing category changes the menu height; the menu stays where it was anchored (it grows or shrinks downward, or upward when it was opened above a point).
 **Patches (planned, one per step):**
 1. P6a [~]: `Editor/EditorSystem.cs` (keybind, `Toggle`, `CheckToggleKey`), `EditorPanel.cs` and `EditorControls.cs` (+ Node button and `centered` search option removed), `Localization/en-US_Mods.tShader.hjson` (keybind name).
 2. P6b [~]: `Common/UiSound.cs` (new), `Core/Compile/TShaderConfig.cs` and localization (`MenuSounds`, `MenuSoundVolume`), `Common/UiDraw.cs` (Button), `Editor/EditorPanel.cs`, `EditorMenus.cs`, `EditorSystem.cs`, `Preview/PreviewPanel.cs`, `Core/Compile/ShaderWatcher.cs` (compile result).
-3. P6c [ ]: `EditorMenus.cs` (header rows, collapsed set, flat filtered mode), `EditorControls.cs` (header color and row height).
+3. P6c [~]: `EditorMenus.cs` (header rows, collapsed set, flat filtered mode), `EditorControls.cs` (header color and row height).
 4. P6d [ ]: `Common/HexColor.cs` (new, extracted from `EditorColorPicker`), `Preview/PreviewPanel.cs` (slider click-to-type, hex box, taller layout), `Editor/EditorColorPicker.cs` (uses the extracted helper).
 5. P6e [ ]: `EditorMenus.cs` (Properties block in the node menu), `EditorPanel.cs`, `NodeTable.cs` (optional `min` and `max` on Float), `GraphSignature.cs` and `PreviewParam.cs` (range).
 6. P6f [ ]: files listed under P6f above, test graph `vector_remap_clamp.json`.

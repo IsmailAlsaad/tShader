@@ -57,7 +57,11 @@ namespace tShader.Editor
 		private readonly EditorControls controls;
 		private readonly UiTextInput input = new UiTextInput();
 		private List<NodeDef> candidates = new List<NodeDef>();
-		private List<NodeDef> shown = new List<NodeDef>();
+		private List<SearchRow> shown = new List<SearchRow>();
+		// P6c: category names the user collapsed; kept for the session (not saved), so the menu opens the way it was left
+		private readonly HashSet<string> collapsed = new HashSet<string>();
+		// P6c: true while the filter field is empty: category header rows are shown; with text the list is flat
+		private bool grouped;
 		private Vector2 anchor;
 		private bool anchorAbove;
 		private Rectangle rect;
@@ -230,10 +234,15 @@ namespace tShader.Editor
 						hot = row;
 				}
 				if (typed == TextInputResult.Accepted && shown.Count > 0) {
-					result.Kind = MenuResultKind.Pick;
-					result.Def = shown[Math.Min(hot, shown.Count - 1)];
-					Close();
-					return result;
+					SearchRow chosen = shown[Math.Min(hot, shown.Count - 1)];
+					if (chosen.Def == null)
+						ToggleCategory(chosen.Category);
+					else {
+						result.Kind = MenuResultKind.Pick;
+						result.Def = chosen.Def;
+						Close();
+						return result;
+					}
 				}
 			}
 			else if (Kind == MenuKind.Open) {
@@ -264,9 +273,14 @@ namespace tShader.Editor
 				}
 				if (Kind == MenuKind.Search) {
 					int row = RowAt(mouse);
+					if (row >= 0 && shown[row].Def == null) {
+						ToggleCategory(shown[row].Category);
+						lastMouse = mouse;
+						return result;
+					}
 					if (row >= 0) {
 						result.Kind = MenuResultKind.Pick;
-						result.Def = shown[row];
+						result.Def = shown[row].Def;
 						Close();
 						return result;
 					}
@@ -354,15 +368,27 @@ namespace tShader.Editor
 				UiDraw.Text(spriteBatch, "No matching node", new Vector2(RowRect(0).X + 6, RowRect(0).Y + 2), controls.MenuDim, 0.8f);
 			for (int i = 0; i < rows; i++) {
 				int index = scroll + i;
-				NodeDef def = shown[index];
+				SearchRow item = shown[index];
 				Rectangle row = RowRect(i);
 				if (index == hot)
 					UiDraw.Fill(spriteBatch, row, controls.MenuHover);
+				else if (item.Def == null)
+					UiDraw.Fill(spriteBatch, row, controls.MenuHeaderColor);
+				if (item.Def == null) {
+					UiDraw.Fill(spriteBatch, new Rectangle(row.X, row.Y, 4, row.Height), controls.HeaderColor(item.First));
+					string title = (collapsed.Contains(item.Category) ? "[+] " : "[-] ") + item.Category + " (" + item.Count + ")";
+					UiDraw.Text(spriteBatch, UiDraw.Fit(title, 0.8f, row.Width - 16), new Vector2(row.X + 9, row.Y + 2), Color.White, 0.8f);
+					continue;
+				}
+				NodeDef def = item.Def;
 				UiDraw.Fill(spriteBatch, new Rectangle(row.X, row.Y, 4, row.Height), controls.HeaderColor(def));
-				string category = UiDraw.Fit(def.Category ?? "", 0.7f, 70);
-				float categoryWidth = UiDraw.TextWidth(category, 0.7f);
-				UiDraw.Text(spriteBatch, UiDraw.Fit(def.DisplayName ?? def.Type, 0.8f, (int)(row.Width - 24 - categoryWidth)), new Vector2(row.X + 9, row.Y + 2), Color.White, 0.8f);
-				UiDraw.Text(spriteBatch, category, new Vector2(row.Right - 10 - categoryWidth, row.Y + 3), controls.MenuDim, 0.7f);
+				// with the headers shown the category is already the header, so the right-hand label is only for the flat filtered list
+				string category = grouped ? "" : UiDraw.Fit(def.Category ?? "", 0.7f, 70);
+				float categoryWidth = grouped ? 0f : UiDraw.TextWidth(category, 0.7f);
+				int nameX = grouped ? 18 : 9;
+				UiDraw.Text(spriteBatch, UiDraw.Fit(def.DisplayName ?? def.Type, 0.8f, (int)(row.Width - nameX - 15 - categoryWidth)), new Vector2(row.X + nameX, row.Y + 2), Color.White, 0.8f);
+				if (!grouped)
+					UiDraw.Text(spriteBatch, category, new Vector2(row.Right - 10 - categoryWidth, row.Y + 3), controls.MenuDim, 0.7f);
 			}
 			if (shown.Count > rows) {
 				int trackHeight = rows * controls.MenuItemHeight;
@@ -372,20 +398,50 @@ namespace tShader.Editor
 			}
 		}
 
-		// Types whose name, internal name or category contains the typed text; names that start with it come first, then names that contain it.
+		// P6c: with an empty field the rows are the candidates grouped under one header row per category (in the order the categories first appear; a
+		// collapsed category shows only its header; a category with no candidate has no header). With text the list is flat, as before: types whose name,
+		// internal name or category contains the typed text; names that start with it come first, then names that contain it.
 		private void Refilter()
 		{
 			string needle = input.Text.Trim();
-			if (needle.Length == 0)
-				shown = new List<NodeDef>(candidates);
+			grouped = needle.Length == 0;
+			shown = new List<SearchRow>();
+			if (grouped) {
+				foreach (IGrouping<string, NodeDef> group in candidates.GroupBy(d => d.Category ?? "Other")) {
+					shown.Add(new SearchRow { Category = group.Key, Count = group.Count(), First = group.First() });
+					if (collapsed.Contains(group.Key))
+						continue;
+					foreach (NodeDef def in group)
+						shown.Add(new SearchRow { Def = def, Category = group.Key });
+				}
+			}
 			else {
 				shown = candidates
 					.Where(d => Has(d.DisplayName, needle) || Has(d.Type, needle) || Has(d.Category, needle))
 					.OrderBy(d => (d.DisplayName ?? "").StartsWith(needle, StringComparison.OrdinalIgnoreCase) ? 0 : Has(d.DisplayName, needle) ? 1 : 2)
+					.Select(d => new SearchRow { Def = d, Category = d.Category })
 					.ToList();
 			}
-			hot = 0;
+			// Enter picks the first node, as before, not a header
+			hot = grouped ? Math.Max(0, shown.FindIndex(r => r.Def != null)) : 0;
 			scroll = 0;
+		}
+
+		// P6c: collapses or expands a category (header clicked, or Enter on it). The highlight stays on that header and the list keeps its scroll.
+		private void ToggleCategory(string category)
+		{
+			Terraria.ModLoader.ModContent.GetInstance<UiSound>()?.Play(UiSoundKind.Click);
+			if (!collapsed.Remove(category))
+				collapsed.Add(category);
+			int keepScroll = scroll;
+			Refilter();
+			hot = Math.Max(0, shown.FindIndex(r => r.Def == null && r.Category == category));
+			int rows = Math.Min(shown.Count, controls.SearchMaxRows);
+			scroll = Math.Max(0, Math.Min(keepScroll, shown.Count - rows));
+			if (hot < scroll)
+				scroll = hot;
+			else if (hot >= scroll + rows)
+				scroll = hot - rows + 1;
 		}
 
 		private bool Has(string text, string needle)
@@ -441,6 +497,15 @@ namespace tShader.Editor
 
 		// The rename box and the Save As box are the same box.
 		private bool TextBox => Kind == MenuKind.Rename || Kind == MenuKind.SaveAs;
+
+		// P6c: one row of the search list: a category header (Def is null; Category, Count and First, a node of it for the color stripe) or a node type (Def).
+		private class SearchRow
+		{
+			public NodeDef Def;
+			public string Category;
+			public int Count;
+			public NodeDef First;
+		}
 
 		// One row of the Open list: a heading (Header, not pickable) or a graph file.
 		private class OpenRow
