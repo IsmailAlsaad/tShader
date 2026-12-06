@@ -207,7 +207,12 @@ namespace tShader.Editor
 			UiDraw.Fill(spriteBatch, new Rectangle(x, y, 1, h), c.PanelBorder);
 			UiDraw.Fill(spriteBatch, new Rectangle(x + w - 1, y, 1, h), c.PanelBorder);
 			UiDraw.Fill(spriteBatch, new Rectangle(x + 1, y + 1, w - 2, c.TitleHeight), c.TitleColor);
-			UiDraw.Text(spriteBatch, UiDraw.Fit("tShader editor: " + graph.Name + (editor.IsUnsaved() ? " *" : ""), 0.85f, w - 150), new Vector2(x + 8, y + 5), Color.White, 0.85f);
+			UiDraw.Text(spriteBatch, UiDraw.Fit("tShader editor: " + graph.Name + (editor.IsUnsaved() ? " *" : ""), 0.85f, w - 150 - c.MuteButtonWidth), new Vector2(x + 8 + c.MuteButtonWidth + 4, y + 5), Color.White, 0.85f);
+			UiSound muteSound = ModContent.GetInstance<UiSound>();
+			if (UiDraw.Button(spriteBatch, new Rectangle(x + 4, y + 3, c.MuteButtonWidth, 20), muteSound.Muted ? "Unmute" : "Mute", mouse, click, muteSound.Muted ? c.MuteButtonColor : (Color?)null)) {
+				muteSound.Muted = !muteSound.Muted;
+				click = false;
+			}
 			bool dirty = editor.IsDirty(table);
 			if (UiDraw.Button(spriteBatch, new Rectangle(x + w - 24, y + 3, 20, 20), "x", mouse, click)) {
 				editor.Hide();
@@ -468,7 +473,7 @@ namespace tShader.Editor
 					}
 					selectedEdges.Clear();
 					menuNode = rightHit;
-					menus.OpenNode(mouse);
+					menus.OpenNode(mouse, table.Get(rightHit.Type));
 				}
 				else {
 					searchFromNode = null;
@@ -1119,10 +1124,6 @@ namespace tShader.Editor
 					// unsaved changes: the list comes back (same scroll, same file highlighted) so the same pick can be repeated to discard them
 					if (editor.ConfirmPending)
 						menus.OpenFiles(menus.Anchor, true, editor.ListGraphFiles(), keepScroll, result.Text);
-					break;
-				}
-				case MenuResultKind.Copy: {
-					CopySelection(editor, graph, table);
 					break;
 				}
 				case MenuResultKind.Delete: {

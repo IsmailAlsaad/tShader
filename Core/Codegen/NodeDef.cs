@@ -37,6 +37,8 @@ namespace tShader.Core.Codegen
 		public string Type { get; set; }
 		public string DisplayName { get; set; }
 		public string Category { get; set; }
+		// P6d2: what the node does and how to use it, a short paragraph shown by Info in the node's right-click menu (plain ASCII, no quotes).
+		public string Info { get; set; }
 		public List<PortDef> Inputs { get; } = new List<PortDef>();
 		public List<PortDef> Outputs { get; } = new List<PortDef>();
 		public List<ValueDef> Values { get; } = new List<ValueDef>();

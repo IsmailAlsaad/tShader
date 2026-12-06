@@ -35,7 +35,7 @@ tModLoader/other bases -> project types:
     +IsIdentifier(string,bool)[s]
 **UiDraw.cs** uses: UiSound, UiSoundKind
   static class UiDraw
-    +Fill(SpriteBatch,Rectangle,Color)[s] +FillF(SpriteBatch,Vector2,Vector2,Color)[s] +Line(SpriteBatch,Vector2,Vector2,float,Color)[s] +Text(SpriteBatch,string,Vector2,Color,float)[s] +TextWidth(string,float)[s] +Fit(string,float,int)[s] +Button(SpriteBatch,Rectangle,string,Vector2,bool,Color?)[s]
+    +Fill(SpriteBatch,Rectangle,Color)[s] +FillF(SpriteBatch,Vector2,Vector2,Color)[s] +Line(SpriteBatch,Vector2,Vector2,float,Color)[s] +Text(SpriteBatch,string,Vector2,Color,float)[s] +TextWidth(string,float)[s] +Fit(string,float,int)[s] +Wrap(string,float,int)[s] +Button(SpriteBatch,Rectangle,string,Vector2,bool,Color?)[s]
 **UiOcclusion.cs**
   class UiOcclusion : ModSystem
     +Mark() +Captured:bool +SetPreviewRect(Rectangle) +PreviewCovers(Vector2) +PostUpdateInput()[ov] +ModifyInterfaceLayers(List<GameInterfaceLayer>)[ov]
@@ -43,7 +43,7 @@ tModLoader/other bases -> project types:
   enum UiSoundKind
     {Click, Open, Close, Grab, Drop, Connect, Refused, Delete, Undo, Redo, Success, Fail, Tick}
   class UiSound : ModSystem
-    +Play(UiSoundKind)
+    +Muted:bool +Play(UiSoundKind)
 **UiSpace.cs**
   static class UiSpace
     +VisibleSize()[s]
@@ -100,7 +100,7 @@ tModLoader/other bases -> project types:
   class ValueDef
     +Key:string +IsText:bool +TextDefault:string +NumberDefaults:List<float> +Min:float +Max:float
   class NodeDef
-    +Type:string +DisplayName:string +Category:string +Inputs:List<PortDef> +Outputs:List<PortDef> +Values:List<ValueDef> +Pre:List<string> +IsProperty:bool +IsOutput:bool +Arithmetic:int +Textures:int
+    +Type:string +DisplayName:string +Category:string +Info:string +Inputs:List<PortDef> +Outputs:List<PortDef> +Values:List<ValueDef> +Pre:List<string> +IsProperty:bool +IsOutput:bool +Arithmetic:int +Textures:int
 **NodeTable.cs** uses: NodeDef, PortDef, PortType, TextureSlots, ValueDef
   class NodeTable
     +All:IReadOnlyList<NodeDef> +Get(string)
@@ -200,7 +200,7 @@ tModLoader/other bases -> project types:
     +Active:bool +Node:GraphNode +Key:string +Changed:bool +Dragging:bool +Open(GraphNode,string,List<float>,Vector2,Rectangle) +Close() +Covers(Vector2) +Numbers() +Original() +Update(Vector2,bool,bool,bool,Rectangle) +Draw(SpriteBatch,Vector2)
 **EditorControls.cs** uses: NodeDef, PortType
   class EditorControls
-    +PanWithMiddleMouse:bool +PanModifierKey:Keys +FitKey:Keys +CompileKey:Keys +CompileModifierKey:Keys +CompileModifierKeyAlt:Keys +DeleteKey:Keys +DeleteKeyAlt:Keys +AddModifierKey:Keys +AddModifierKeyAlt:Keys +CopyKey:Keys +PasteKey:Keys +UndoKey:Keys +RedoKey:Keys +HistoryLimit:int +ZoomStart:float +ZoomMin:float +ZoomMax:float +ZoomStep:float +TextHideZoom:float +FitPadding:float +PortHitPixels:float +SnapPixels:float +WireHitPixels:float +MarqueeStartPixels:float +PasteOffset:float +PanelStartPosition:Vector2 +PanelStartSize:Vector2 +PanelMinSize:Vector2 +TitleHeight:int +StatusHeight:int +GripSize:int +TitleButtonWidth:int +TitleButtonGap:int +CanvasButtonHeight:int +CanvasButtonMargin:int +CompileButtonWidth:int +SaveButtonWidth:int +OpenButtonWidth:int +ExportButtonWidth:int +ImportButtonWidth:int +CanvasButtonGap:int +BudgetNearFraction:float +MenuItemHeight:int +MenuPadding:int +SearchWidth:int +SearchFieldHeight:int +SearchMaxRows:int +SearchMaxLength:int +NodeMenuWidth:int +OpenWidth:int +OpenMaxRows:int +RenameWidth:int +NameMaxLength:int +NodeWidth:float +HeaderHeight:float +RowHeight:float +ValueRowHeight:float +LoadButtonWidth:float +ClearButtonWidth:float +ClearButtonColor:Color +LoadButtonColor:Color +ColorPickerWidth:int +ColorPickerRowHeight:int +NodeBottomPad:float +PortRadius:float +BorderWidth:float +TextScale:float +ValueTextScale:float +HeaderTextScale:float +TextTopOffset:float +GridSize:float +GridMajorEvery:int +GridMinPixels:float +WireThickness:float +WireSegments:int +SelectedWireScale:float +PanelColor:Color +PanelBorder:Color +TitleColor:Color +CanvasColor:Color +GridColor:Color +GridMajorColor:Color +NodeBody:Color +NodeBorder:Color +SelectedBorder:Color +ValueText:Color +UnknownHeader:Color +SnapValid:Color +SnapInvalid:Color +DirtyButton:Color +MenuColor:Color +MenuHover:Color +MenuHeaderColor:Color +FieldColor:Color +MenuDim:Color +ErrorText:Color +MarqueeFill:Color +MarqueeBorder:Color +BudgetOk:Color +BudgetNear:Color +BudgetOver:Color +BudgetUnknown:Color +HeaderColor(NodeDef) +PortColor(PortType)
+    +PanWithMiddleMouse:bool +PanModifierKey:Keys +FitKey:Keys +CompileKey:Keys +CompileModifierKey:Keys +CompileModifierKeyAlt:Keys +DeleteKey:Keys +DeleteKeyAlt:Keys +AddModifierKey:Keys +AddModifierKeyAlt:Keys +CopyKey:Keys +PasteKey:Keys +UndoKey:Keys +RedoKey:Keys +HistoryLimit:int +ZoomStart:float +ZoomMin:float +ZoomMax:float +ZoomStep:float +TextHideZoom:float +FitPadding:float +PortHitPixels:float +SnapPixels:float +WireHitPixels:float +MarqueeStartPixels:float +PasteOffset:float +PanelStartPosition:Vector2 +PanelStartSize:Vector2 +PanelMinSize:Vector2 +TitleHeight:int +StatusHeight:int +GripSize:int +TitleButtonWidth:int +TitleButtonGap:int +CanvasButtonHeight:int +CanvasButtonMargin:int +CompileButtonWidth:int +SaveButtonWidth:int +OpenButtonWidth:int +ExportButtonWidth:int +ImportButtonWidth:int +CanvasButtonGap:int +BudgetNearFraction:float +MenuItemHeight:int +MenuPadding:int +SearchWidth:int +SearchFieldHeight:int +SearchMaxRows:int +SearchMaxLength:int +NodeMenuWidth:int +InfoWidth:int +InfoLineHeight:int +InfoTextScale:float +MuteButtonWidth:int +MuteButtonColor:Color +OpenWidth:int +OpenMaxRows:int +RenameWidth:int +NameMaxLength:int +NodeWidth:float +HeaderHeight:float +RowHeight:float +ValueRowHeight:float +LoadButtonWidth:float +ClearButtonWidth:float +ClearButtonColor:Color +LoadButtonColor:Color +ColorPickerWidth:int +ColorPickerRowHeight:int +NodeBottomPad:float +PortRadius:float +BorderWidth:float +TextScale:float +ValueTextScale:float +HeaderTextScale:float +TextTopOffset:float +GridSize:float +GridMajorEvery:int +GridMinPixels:float +WireThickness:float +WireSegments:int +SelectedWireScale:float +PanelColor:Color +PanelBorder:Color +TitleColor:Color +CanvasColor:Color +GridColor:Color +GridMajorColor:Color +NodeBody:Color +NodeBorder:Color +SelectedBorder:Color +ValueText:Color +UnknownHeader:Color +SnapValid:Color +SnapInvalid:Color +DirtyButton:Color +MenuColor:Color +MenuHover:Color +MenuHeaderColor:Color +FieldColor:Color +MenuDim:Color +ErrorText:Color +MarqueeFill:Color +MarqueeBorder:Color +BudgetOk:Color +BudgetNear:Color +BudgetOver:Color +BudgetUnknown:Color +HeaderColor(NodeDef) +PortColor(PortType)
 **EditorHistory.cs** uses: GraphJson, GraphModel
   class EditorHistory
     +UndoCount:int +RedoCount:int +Reset(GraphModel) +Commit(GraphModel,int) +TryUndo(out GraphModel) +TryRedo(out GraphModel)
@@ -209,18 +209,18 @@ tModLoader/other bases -> project types:
     +Rows(NodeDef) +Size(NodeDef) +RowTop(GraphNode,int) +InputPort(GraphNode,int) +OutputPort(GraphNode,int) +ValueTop(GraphNode,NodeDef,int) +Contains(GraphNode,NodeDef,Vector2) +NodesById(GraphModel) +EdgeEnds(Dictionary<string, GraphNode>,NodeTable,GraphEdge,out Vector2,out Vector2,out PortType) +WirePoints(Vector2,Vector2) +FindPort(GraphModel,NodeTable,Vector2,float,bool?,GraphNode,out GraphNode,out int,out bool) +HitEdge(GraphModel,NodeTable,Vector2,float) +EdgesInBox(GraphModel,NodeTable,Vector2,Vector2)
 **EditorMenus.cs** uses: EditorControls, GraphFileEntry, NodeDef, TextInputResult, UiDraw, UiSound, UiSoundKind, UiTextInput
   enum MenuKind
-    {None, Search, Node, Rename, SaveAs, Open}
+    {None, Search, Node, Info, Rename, SaveAs, Open}
   enum MenuResultKind
-    {None, Pick, StartRename, Rename, Copy, Delete, SaveAs, OpenFile}
+    {None, Pick, StartRename, Rename, Delete, SaveAs, OpenFile}
   struct MenuResult
     +Kind:MenuResultKind +Def:NodeDef +Text:string
   class EditorMenus
-    +Kind:MenuKind +TextActive:bool +Anchor:Vector2 +Scroll:int +Covers(Vector2) +OpenSearch(Vector2,bool,List<NodeDef>) +OpenNode(Vector2) +OpenRename(Vector2,string,string) +OpenSaveAs(Vector2,bool,string,string) +OpenFiles(Vector2,bool,List<GraphFileEntry>,int,string) +Close() +SetError(string) +HandleInput(Vector2,ref bool,ref bool,Rectangle) +Draw(SpriteBatch,Vector2)
+    +Kind:MenuKind +TextActive:bool +Anchor:Vector2 +Scroll:int +Covers(Vector2) +OpenSearch(Vector2,bool,List<NodeDef>) +OpenNode(Vector2,NodeDef) +OpenRename(Vector2,string,string) +OpenSaveAs(Vector2,bool,string,string) +OpenFiles(Vector2,bool,List<GraphFileEntry>,int,string) +Close() +SetError(string) +HandleInput(Vector2,ref bool,ref bool,Rectangle) +Draw(SpriteBatch,Vector2)
     class SearchRow
       +Def:NodeDef +Category:string +Count:int +First:NodeDef
     class OpenRow
       +Header:bool +Text:string +RelativePath:string
-**EditorPanel.cs** uses: ColorPickResult, DevToolGuard, EditorClipboard, EditorColorPicker, EditorControls, EditorLayout, EditorMenus, EditorSystem, EditorValueEdit, GraphCostResult, GraphEdge, GraphEditing, GraphModel, GraphNode, MenuKind, MenuResult, MenuResultKind, NodeDef, NodeTable, NodeTableSystem, NodeValueReader, PortDef, PortRules, PortType, PreviewSystem, TextInputResult, TextureSlotMap, TextureSlots, UiDraw, UiOcclusion, UiSound, UiSoundKind, UiSpace, ValueDef, ValueEditKind, tShader
+**EditorPanel.cs** uses: ColorPickResult, DevToolGuard, EditorClipboard, EditorColorPicker, EditorControls, EditorLayout, EditorMenus, EditorSystem, EditorValueEdit, GraphCostResult, GraphEdge, GraphEditing, GraphModel, GraphNode, MenuKind, MenuResult, MenuResultKind, NodeDef, NodeTable, NodeTableSystem, NodeValueReader, PortDef, PortRules, PortType, PreviewSystem, TextInputResult, TextureSlotMap, TextureSlots, UiDraw, UiOcclusion, UiSound, UiSoundKind, UiSpace, ValueDef, ValueEditKind
   class EditorPanel
     +Controls:EditorControls +Draw(EditorSystem,SpriteBatch)
 **EditorSystem.cs** uses: CrashGuard, DevToolGuard, EditorClipboard, EditorHistory, EditorPanel, ExportOutcome, GraphCost, GraphCostResult, GraphEmbed, GraphFileEntry, GraphFolders, GraphJson, GraphLoadResult, GraphLoader, GraphModel, GraphNode, GraphSignature, ModExporter, ModSourceFinder, NodeTable, NodeTableSystem, NodeValue, NodeValueReader, PreviewSystem, ShaderWatcher, TextureSlotMap, TextureSlots, UiSound, UiSoundKind

@@ -30,7 +30,7 @@ namespace tShader.Editor
 		public bool LastOk { get; private set; }
 		// Set by the panel on every draw: a popup text field (search menu, rename box) is being edited. Read in PostUpdateInput.
 		public bool TextCaptured { get; set; }
-		// P6a: the keybind that opens and closes the editor (Settings > Controls > Mod Controls; default: the period key)
+		// P6a: the keybind that opens and closes the editor (Settings > Controls > Mod Controls; default: the comma key)
 		private ModKeybind toggleKeybind;
 		private UiSound Sound => ModContent.GetInstance<UiSound>();
 		// Internal clipboard for Ctrl + C / Ctrl + V. It survives switching graphs, not the game.
@@ -67,7 +67,7 @@ namespace tShader.Editor
 
 		public override void Load()
 		{
-			toggleKeybind = KeybindLoader.RegisterKeybind(Mod, "ToggleEditor", Keys.OemPeriod);
+			toggleKeybind = KeybindLoader.RegisterKeybind(Mod, "ToggleEditor", Keys.OemComma);
 		}
 
 		public override void Unload()

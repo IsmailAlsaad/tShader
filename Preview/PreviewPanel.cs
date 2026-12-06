@@ -27,19 +27,12 @@ namespace tShader.Preview
 		private int titleHeight = 26;
 		private int quadSize = 256;
 		private int maxParams = 8;
-		// P6d: the panel's one text field: a number typed over a slider (double-click) or a hex color typed in the Hex box (fieldChannel -1)
+		// P6d: the Hex box of a Color: its text field (one open at a time; fieldParam is the Color being typed in)
 		private readonly UiTextInput field = new UiTextInput();
 		private readonly HexColor hexColor = new HexColor();
 		private PreviewParam fieldParam;
-		private int fieldChannel;
 		private Rectangle fieldRect;
 		private string fieldProblem;
-		private string lastClickId;
-		private uint lastClickTick;
-		private Vector2 lastClickMouse;
-		// two presses on the same slider within this many game ticks (60 per second) and this many pixels are a double-click
-		private int doubleClickTicks = 20;
-		private float doubleClickPixels = 4f;
 
 		public void Draw(PreviewSystem preview, SpriteBatch spriteBatch)
 		{
@@ -235,21 +228,9 @@ namespace tShader.Preview
 		{
 			string id = param.NodeId + "#" + c;
 			Rectangle hit = new Rectangle(track.X, track.Y - 3, track.Width, track.Height + 6);
-			bool editing = field.Active && fieldParam == param && fieldChannel == c;
-			if (click && !editing && hit.Contains(mouse.ToPoint())) {
-				if (lastClickId == id && Main.GameUpdateCount - lastClickTick <= (uint)doubleClickTicks && (mouse - lastClickMouse).Length() <= doubleClickPixels) {
-					// the second press: no drag, the number field opens with the value as it is now (the first press already set the slider where it landed)
-					lastClickId = null;
-					BeginField(param, c, track, param.Value[c].ToString("0.###", CultureInfo.InvariantCulture));
-					editing = true;
-				}
-				else {
-					lastClickId = id;
-					lastClickTick = Main.GameUpdateCount;
-					lastClickMouse = mouse;
-					activeSlider = id;
-					ModContent.GetInstance<UiSound>()?.Play(UiSoundKind.Click);
-				}
+			if (click && hit.Contains(mouse.ToPoint())) {
+				activeSlider = id;
+				ModContent.GetInstance<UiSound>()?.Play(UiSoundKind.Click);
 			}
 			if (activeSlider == id && Main.mouseLeft) {
 				float t = MathHelper.Clamp((mouse.X - track.X) / track.Width, 0f, 1f);
@@ -268,19 +249,15 @@ namespace tShader.Preview
 				Text(spriteBatch, tag, new Vector2(track.X - 14, track.Y - 4), Color.LightGray, 0.7f);
 				Text(spriteBatch, param.Value[c].ToString("0.00", CultureInfo.InvariantCulture), new Vector2(track.Right - 34, track.Y - 4), Color.LightGray, 0.6f);
 			}
-			if (editing)
-				fieldRect = new Rectangle(track.X, track.Y - 4, track.Width, 18);
 		}
 
-		// P6d: opens the panel's text field over a slider track (channel 0 to 3) or the Hex box (channel -1). rect is where it is drawn (panel space).
-		private void BeginField(PreviewParam param, int channel, Rectangle rect, string text)
+		// P6d: opens the Hex box of a Color for typing. rect is where it is drawn (panel space).
+		private void BeginField(PreviewParam param, Rectangle rect, string text)
 		{
 			fieldParam = param;
-			fieldChannel = channel;
 			fieldRect = rect;
 			fieldProblem = null;
-			activeSlider = null;
-			field.MaxLength = channel < 0 ? 9 : 12;
+			field.MaxLength = 9;
 			field.Begin(text);
 			ModContent.GetInstance<UiSound>()?.Play(UiSoundKind.Open);
 		}
@@ -293,13 +270,13 @@ namespace tShader.Preview
 			preview.TextCaptured = false;
 		}
 
-		// Once per frame while a field is open: Enter accepts, Escape cancels, a click outside the field accepts (and is used up, so nothing under it reacts).
-		// A refused value keeps the field open with a red message; Escape always gets out.
+		// Once per frame while the Hex box is open: Enter accepts, Escape cancels, a click outside the box accepts (and is used up, so nothing under it reacts).
+		// A refused value keeps the box open with a red message; Escape always gets out.
 		private void UpdateField(PreviewSystem preview, Vector2 mouse, ref bool click)
 		{
 			if (!field.Active)
 				return;
-			// the graph was reloaded under the field: the parameter it edited is gone
+			// the graph was reloaded under the box: the Color it edited is gone
 			if (fieldParam == null || !preview.Params.Contains(fieldParam)) {
 				EndField(preview);
 				return;
@@ -322,33 +299,15 @@ namespace tShader.Preview
 			}
 		}
 
-		// Writes the typed value through the same path as a slider drag (SetValue: in-memory graph and the shader parameter, no recompile). A Float outside the
-		// slider's range widens the range; Color channels are clamped to 0 to 1 and rounded to 2 decimals; ',' works as the decimal point.
+		// Writes the typed color through the same path as a slider drag (SetValue: in-memory graph and the shader parameter, no recompile).
 		private bool Commit(PreviewSystem preview)
 		{
-			PreviewParam param = fieldParam;
-			if (fieldChannel < 0) {
-				if (!hexColor.TryParse(field.Text, param.Value[3], out float[] parsed)) {
-					fieldProblem = "Hex needs 6 or 8 digits: RRGGBB or RRGGBBAA.";
-					return false;
-				}
-				for (int i = 0; i < 4; i++)
-					preview.SetValue(param, i, parsed[i]);
-				ModContent.GetInstance<UiSound>()?.Play(UiSoundKind.Click);
-				return true;
-			}
-			string text = field.Text.Trim().Replace(',', '.');
-			if (!float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float value) || float.IsNaN(value) || float.IsInfinity(value)) {
-				fieldProblem = "Type a number, for example 0.5";
+			if (!hexColor.TryParse(field.Text, fieldParam.Value[3], out float[] parsed)) {
+				fieldProblem = "Hex needs 6 or 8 digits: RRGGBB or RRGGBBAA.";
 				return false;
 			}
-			if (param.IsColor)
-				value = (float)Math.Round(MathHelper.Clamp(value, 0f, 1f), 2);
-			else {
-				param.Min[fieldChannel] = Math.Min(param.Min[fieldChannel], value);
-				param.Max[fieldChannel] = Math.Max(param.Max[fieldChannel], value);
-			}
-			preview.SetValue(param, fieldChannel, value);
+			for (int i = 0; i < 4; i++)
+				preview.SetValue(fieldParam, i, parsed[i]);
 			ModContent.GetInstance<UiSound>()?.Play(UiSoundKind.Click);
 			return true;
 		}
@@ -357,9 +316,10 @@ namespace tShader.Preview
 		private void HexBox(SpriteBatch spriteBatch, PreviewParam param, Rectangle box, Vector2 mouse, bool click)
 		{
 			Text(spriteBatch, "Hex", new Vector2(box.X - 30, box.Y + 1), Color.LightGray, 0.7f);
-			if (click && !(field.Active && fieldParam == param && fieldChannel < 0) && box.Contains(mouse.ToPoint()))
-				BeginField(param, -1, box, hexColor.Format(param.Value));
-			if (field.Active && fieldParam == param && fieldChannel < 0) {
+			bool editing = field.Active && fieldParam == param;
+			if (click && !editing && box.Contains(mouse.ToPoint()))
+				BeginField(param, box, hexColor.Format(param.Value));
+			if (field.Active && fieldParam == param) {
 				fieldRect = box;
 				return;
 			}

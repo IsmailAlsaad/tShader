@@ -24,7 +24,7 @@ Configs: {
 
 		MenuSounds: {
 			Label: Menu Sounds
-			Tooltip: Play sounds for clicks, drags, buttons and menus in the tShader editor and preview.
+			Tooltip: Play sounds for clicks, drags, buttons and menus in the tShader editor and preview. The Mute button in the editor title bar switches this option.
 		}
 
 		MenuSoundVolume: {

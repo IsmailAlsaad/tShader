@@ -17,6 +17,8 @@ namespace tShader.Editor
 		None,
 		Search,
 		Node,
+		// P6d2: the Info popup of a node, opened from the node menu
+		Info,
 		Rename,
 		// P4b4d: the name box of Save As (same box as Rename, another result)
 		SaveAs,
@@ -33,7 +35,6 @@ namespace tShader.Editor
 		StartRename,
 		// Enter in the rename box (Text); the box stays open until the panel closes it or reports an error
 		Rename,
-		Copy,
 		Delete,
 		// Enter in the Save As box (Text); like Rename the box stays open until the panel closes it or reports an error
 		SaveAs,
@@ -71,7 +72,11 @@ namespace tShader.Editor
 		private Vector2 lastMouse;
 		private string hint = "";
 		private string error;
-		private readonly string[] nodeItems = { "Rename", "Copy", "Delete" };
+		private readonly string[] nodeItems = { "Rename", "Info", "Delete" };
+		// P6d2: the Info popup: the node's type (null for an unknown type), its wrapped paragraph and a dim line with ports and cost
+		private NodeDef infoDef;
+		private List<string> infoLines = new List<string>();
+		private List<string> infoFooter = new List<string>();
 		private List<OpenRow> openRows = new List<OpenRow>();
 
 		public EditorMenus(EditorControls controls)
@@ -108,14 +113,36 @@ namespace tShader.Editor
 			Refilter();
 		}
 
-		public void OpenNode(Vector2 at)
+		// def is the right-clicked node's type; the Info item shows its description.
+		public void OpenNode(Vector2 at, NodeDef def)
 		{
+			infoDef = def;
 			input.End();
 			Terraria.ModLoader.ModContent.GetInstance<UiSound>()?.Play(UiSoundKind.Open);
 			Kind = MenuKind.Node;
 			anchor = at;
 			anchorAbove = false;
 			error = null;
+		}
+
+		// P6d2: the node menu's Info item: the popup takes the node menu's place, wraps the description to its width and closes on any click or Escape.
+		private void OpenInfo()
+		{
+			Terraria.ModLoader.ModContent.GetInstance<UiSound>()?.Play(UiSoundKind.Open);
+			Kind = MenuKind.Info;
+			int textWidth = controls.InfoWidth - 2 * controls.MenuPadding - 8;
+			string text = string.IsNullOrEmpty(infoDef?.Info) ? "No description has been written for this node yet." : infoDef.Info;
+			infoLines = UiDraw.Wrap(text, controls.InfoTextScale, textWidth);
+			infoFooter = UiDraw.Wrap(InfoPorts(infoDef), 0.7f, textWidth);
+		}
+
+		private string InfoPorts(NodeDef def)
+		{
+			if (def == null)
+				return "";
+			string inputs = def.Inputs.Count == 0 ? "none" : string.Join(", ", def.Inputs.Select(p => p.Name));
+			string outputs = def.Outputs.Count == 0 ? "none" : string.Join(", ", def.Outputs.Select(p => p.Name));
+			return "Inputs: " + inputs + ". Outputs: " + outputs + ". Cost: " + def.Arithmetic + " arithmetic, " + def.Textures + " texture.";
 		}
 
 		public void OpenRename(Vector2 at, string text, string hintText)
@@ -190,7 +217,7 @@ namespace tShader.Editor
 			layoutBounds = bounds;
 			if (Kind == MenuKind.None)
 				return result;
-			TextInputResult typed = Kind == MenuKind.Node || Kind == MenuKind.Open ? TextInputResult.None : input.Update();
+			TextInputResult typed = Kind == MenuKind.Node || Kind == MenuKind.Info || Kind == MenuKind.Open ? TextInputResult.None : input.Update();
 			if (typed == TextInputResult.Cancelled) {
 				Close();
 				return result;
@@ -200,7 +227,7 @@ namespace tShader.Editor
 			Layout(bounds);
 			bool inside = rect.Contains(mouse.ToPoint());
 
-			if ((Kind == MenuKind.Node || Kind == MenuKind.Open) && Pressed(Keys.Escape)) {
+			if ((Kind == MenuKind.Node || Kind == MenuKind.Info || Kind == MenuKind.Open) && Pressed(Keys.Escape)) {
 				Close();
 				return result;
 			}
@@ -271,6 +298,10 @@ namespace tShader.Editor
 					Close();
 					return result;
 				}
+				if (Kind == MenuKind.Info) {
+					Close();
+					return result;
+				}
 				if (Kind == MenuKind.Search) {
 					int row = RowAt(mouse);
 					if (row >= 0 && shown[row].Def == null) {
@@ -297,7 +328,12 @@ namespace tShader.Editor
 				else if (Kind == MenuKind.Node) {
 					for (int i = 0; i < nodeItems.Length; i++) {
 						if (NodeRow(i).Contains(mouse.ToPoint())) {
-							result.Kind = i == 0 ? MenuResultKind.StartRename : i == 1 ? MenuResultKind.Copy : MenuResultKind.Delete;
+							if (i == 1) {
+								OpenInfo();
+								lastMouse = mouse;
+								return result;
+							}
+							result.Kind = i == 0 ? MenuResultKind.StartRename : MenuResultKind.Delete;
 							Close();
 							return result;
 						}
@@ -328,6 +364,24 @@ namespace tShader.Editor
 					if (row.Contains(mouse.ToPoint()))
 						UiDraw.Fill(spriteBatch, row, controls.MenuHover);
 					UiDraw.Text(spriteBatch, nodeItems[i], new Vector2(row.X + 8, row.Y + 2), Color.White, 0.8f);
+				}
+				return;
+			}
+
+			if (Kind == MenuKind.Info) {
+				Rectangle titleRow = new Rectangle(rect.X + pad, rect.Y + pad, rect.Width - 2 * pad, controls.MenuItemHeight);
+				if (infoDef != null)
+					UiDraw.Fill(spriteBatch, new Rectangle(titleRow.X, titleRow.Y, 4, titleRow.Height), controls.HeaderColor(infoDef));
+				UiDraw.Text(spriteBatch, UiDraw.Fit(infoDef?.DisplayName ?? "Unknown node", 0.85f, titleRow.Width - 14), new Vector2(titleRow.X + 9, titleRow.Y + 2), Color.White, 0.85f);
+				int lineY = titleRow.Bottom;
+				foreach (string line in infoLines) {
+					UiDraw.Text(spriteBatch, line, new Vector2(titleRow.X + 4, lineY), Color.LightGray, controls.InfoTextScale);
+					lineY += controls.InfoLineHeight;
+				}
+				lineY += 6;
+				foreach (string line in infoFooter) {
+					UiDraw.Text(spriteBatch, line, new Vector2(titleRow.X + 4, lineY), controls.MenuDim, 0.7f);
+					lineY += controls.InfoLineHeight - 2;
 				}
 				return;
 			}
@@ -467,6 +521,10 @@ namespace tShader.Editor
 			else if (Kind == MenuKind.Node) {
 				width = controls.NodeMenuWidth;
 				height = pad * 2 + nodeItems.Length * controls.MenuItemHeight;
+			}
+			else if (Kind == MenuKind.Info) {
+				width = controls.InfoWidth;
+				height = pad * 2 + controls.MenuItemHeight + infoLines.Count * controls.InfoLineHeight + (infoFooter.Count > 0 ? 6 + infoFooter.Count * (controls.InfoLineHeight - 2) : 0);
 			}
 			else if (Kind == MenuKind.Open) {
 				width = controls.OpenWidth;

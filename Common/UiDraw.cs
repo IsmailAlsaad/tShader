@@ -59,6 +59,30 @@ namespace tShader.Common
 			return result + "...";
 		}
 
+		// P6d2: breaks text into lines that each fit maxWidth (words stay whole; characters the font may not have become '?').
+		public static System.Collections.Generic.List<string> Wrap(string text, float scale, int maxWidth)
+		{
+			System.Collections.Generic.List<string> lines = new System.Collections.Generic.List<string>();
+			StringBuilder clean = new StringBuilder();
+			foreach (char c in text ?? "")
+				clean.Append(c >= ' ' && c <= '~' ? c : '?');
+			string line = "";
+			foreach (string word in clean.ToString().Split(' ')) {
+				if (word.Length == 0)
+					continue;
+				string next = line.Length == 0 ? word : line + " " + word;
+				if (line.Length > 0 && TextWidth(next, scale) > maxWidth) {
+					lines.Add(line);
+					line = word;
+				}
+				else
+					line = next;
+			}
+			if (line.Length > 0)
+				lines.Add(line);
+			return lines;
+		}
+
 		// A flat button. Returns true on the frame it is clicked (hover and click).
 		public static bool Button(SpriteBatch spriteBatch, Rectangle rect, string label, Vector2 mouse, bool click, Color? normal = null)
 		{

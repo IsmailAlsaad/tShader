@@ -32,6 +32,27 @@ namespace tShader.Common
 	// (MenuSounds, MenuSoundVolume) turns everything off or down. Which vanilla sound each kind uses is the Style method: change it there.
 	public class UiSound : ModSystem
 	{
+		// P6d2: the Mute button in the editor's title bar. Muted is the MenuSounds config option turned around, so the button and the config setting are one
+		// switch and the choice is remembered between sessions. Setting it also saves the config file; ConfigManager.Save is internal in tModLoader, so it is
+		// called by reflection (if that ever fails, the choice still holds until the game closes).
+		public bool Muted {
+			get {
+				TShaderConfig config = ModContent.GetInstance<TShaderConfig>();
+				return config != null && !config.MenuSounds;
+			}
+			set {
+				TShaderConfig config = ModContent.GetInstance<TShaderConfig>();
+				if (config == null)
+					return;
+				config.MenuSounds = !value;
+				try {
+					System.Reflection.MethodInfo save = typeof(Terraria.ModLoader.Config.ConfigManager).GetMethod("Save", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic, null, new[] { typeof(Terraria.ModLoader.Config.ModConfig) }, null);
+					save?.Invoke(null, new object[] { config });
+				}
+				catch (System.Exception) {
+				}
+			}
+		}
 		private long lastTick = -1;
 		private readonly Dictionary<UiSoundKind, long> lastByKind = new Dictionary<UiSoundKind, long>();
 

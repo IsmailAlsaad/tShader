@@ -195,7 +195,7 @@ namespace tShader.Editor
 			ValueDef value = def.Values.FirstOrDefault(v => v.Key == Key);
 			if (value == null)
 				return "Unknown value.";
-			string typed = input.Text.Trim().Replace(',', '.');
+			string typed = input.Text.Trim();
 			if (!float.TryParse(typed, NumberStyles.Float, CultureInfo.InvariantCulture, out float number) || float.IsNaN(number) || float.IsInfinity(number))
 				return "Not a number: " + input.Text.Trim();
 			if (value.Max > value.Min)

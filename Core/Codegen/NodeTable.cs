@@ -26,24 +26,29 @@ namespace tShader.Core.Codegen
 		{
 			Add(new NodeDef {
 				Type = "Float", DisplayName = "Float", Category = "Input", IsProperty = true,
+				Info = "A single number. Give it a name and leave Exposed on: the shader then gets a parameter with that name that you can change live in the preview panel and from your mod's code, with no recompile. Turn Exposed off to bake the value into the shader as a constant.",
 				Values = { TextVal("name", "Value"), NumVal("value", 0, 0, 0), NumVal("exposed", 0, 1, 1) },
 				Outputs = { Out("Out", PortType.Float, "{Param}") }
 			});
 			Add(new NodeDef {
 				Type = "Color", DisplayName = "Color", Category = "Input", IsProperty = true,
+				Info = "A color with red, green, blue and alpha, each from 0 to 1. Exposed works like on Float: on gives a live parameter (change it with the sliders or the Hex box in the preview panel), off bakes the color in. Plug Out into a Multiply to tint another value.",
 				Values = { TextVal("name", "Color"), NumVal("value", 0, 0, 1, 1, 1, 1), NumVal("exposed", 0, 1, 1) },
 				Outputs = { Out("Out", PortType.Vec4, "{Param}") }
 			});
 			Add(new NodeDef {
 				Type = "Time", DisplayName = "Time", Category = "Input",
+				Info = "Seconds since the shader started, as one float (the game sets it as globalTime). Use it to animate: multiply it first to change the speed, then feed it into Sine, or into the Rotation of Rotate UV.",
 				Outputs = { Out("Time", PortType.Float, "globalTime") }
 			});
 			Add(new NodeDef {
 				Type = "UV", DisplayName = "UV", Category = "Input",
+				Info = "The position of the pixel being drawn on the sprite, as two numbers from 0 to 1: (0, 0) is the top left corner and (1, 1) the bottom right. Inputs named UV already use it when left unconnected. Run it through Tiling/Offset or Rotate UV before a Texture Sample to move, repeat or spin the texture.",
 				Outputs = { Out("Out", PortType.Vec2, "coords") }
 			});
 			Add(new NodeDef {
 				Type = "TextureSample", DisplayName = "Texture Sample", Category = "Texture", Textures = 1,
+				Info = "Reads the color of a texture at the UV you give it (the sprite's own UV when nothing is connected). Slot 0 is the sprite the shader is drawn on; slots 1 to 3 are extra textures loaded from the File you set. RGBA gives the whole color; R, G, B and A give single channels, handy as masks.",
 				Inputs = { In("UV", PortType.Vec2, "coords") },
 				Values = { TextVal("file", TextureSlots.NoFile), NumVal("slot", 0, 3, 0) },
 				Pre = { "float4 {id}_s = tex2D(uImage{slot}, {UV});" },
@@ -54,39 +59,46 @@ namespace tShader.Core.Codegen
 			});
 			Add(new NodeDef {
 				Type = "Add", DisplayName = "Add", Category = "Math", Arithmetic = 1,
+				Info = "Adds A and B channel by channel. A single float added to a vector is added to every channel. Use it to brighten a color, shift a gradient or combine two masks.",
 				Inputs = { In("A", PortType.Dynamic, "0"), In("B", PortType.Dynamic, "0") },
 				Outputs = { Out("Out", PortType.Dynamic, "{A} + {B}") }
 			});
 			Add(new NodeDef {
 				Type = "Multiply", DisplayName = "Multiply", Category = "Math", Arithmetic = 1,
+				Info = "Multiplies A and B channel by channel. Multiply a color by a float to dim or brighten it, or multiply two masks to keep only the area where both are on.",
 				Inputs = { In("A", PortType.Dynamic, "1"), In("B", PortType.Dynamic, "1") },
 				Outputs = { Out("Out", PortType.Dynamic, "{A} * {B}") }
 			});
 			// T is a scalar in the MVP: per-channel blending needs a vector T, which can come later.
 			Add(new NodeDef {
 				Type = "Lerp", DisplayName = "Lerp", Category = "Math", Arithmetic = 2,
+				Info = "Blends from A to B: T = 0 gives A, T = 1 gives B, and in between mixes them. T is a single float and is not clamped, so values outside 0 to 1 push past A or B. Feed T from Sine, Smoothstep or a Texture Sample channel to animate or mask the blend.",
 				Inputs = { In("A", PortType.Dynamic, "0"), In("B", PortType.Dynamic, "1"), In("T", PortType.Float, "0") },
 				Outputs = { Out("Out", PortType.Dynamic, "lerp({A}, {B}, {T})") }
 			});
 			// sub + sub + rcp + mul (saturated) + mad + mul + mul = 7 slots.
 			Add(new NodeDef {
 				Type = "Smoothstep", DisplayName = "Smoothstep", Category = "Math", Arithmetic = 7,
+				Info = "A smooth 0 to 1 ramp: In below Edge1 gives 0, above Edge2 gives 1, and between them it eases along an S curve. Use it to soften a hard edge or turn a gradient into a clean mask. Keep Edge1 lower than Edge2.",
 				Inputs = { In("Edge1", PortType.Dynamic, "0"), In("Edge2", PortType.Dynamic, "1"), In("In", PortType.Dynamic, "0") },
 				Outputs = { Out("Out", PortType.Dynamic, "smoothstep({Edge1}, {Edge2}, {In})") }
 			});
 			Add(new NodeDef {
 				Type = "Power", DisplayName = "Power", Category = "Math", Arithmetic = 3,
+				Info = "Raises A to the power of B. With B above 1 a 0 to 1 gradient tightens toward its bright end; below 1 it spreads out. Keep A at 0 or higher, because a negative A gives undefined results.",
 				Inputs = { In("A", PortType.Dynamic, "1"), In("B", PortType.Dynamic, "1") },
 				Outputs = { Out("Out", PortType.Dynamic, "pow({A}, {B})") }
 			});
 			// Often folds into the previous instruction as a modifier, so 1 is an upper estimate.
 			Add(new NodeDef {
 				Type = "Saturate", DisplayName = "Saturate", Category = "Math", Arithmetic = 1,
+				Info = "Clamps In to the range 0 to 1. Put it after an Add or Multiply when a value could overshoot, and before the Output so colors stay in range.",
 				Inputs = { In("In", PortType.Dynamic, "0") },
 				Outputs = { Out("Out", PortType.Dynamic, "saturate({In})") }
 			});
 			Add(new NodeDef {
 				Type = "Sine", DisplayName = "Sine", Category = "Math", Arithmetic = 8,
+				Info = "The sine of In (in radians), a smooth wave between -1 and 1. Time into Sine gives a back and forth motion. To turn the wave into 0 to 1, multiply it by 0.5 and add 0.5. This is one of the more expensive nodes, so use it sparingly.",
 				Inputs = { In("In", PortType.Dynamic, "0") },
 				Outputs = { Out("Out", PortType.Dynamic, "sin({In})") }
 			});
@@ -94,18 +106,21 @@ namespace tShader.Core.Codegen
 			// sincos 8 + sub 1 + matrix multiply about 3 + add 1.
 			Add(new NodeDef {
 				Type = "RotateUV", DisplayName = "Rotate UV", Category = "UV", Arithmetic = 13,
+				Info = "Spins UV around Center by Rotation, in radians (6.28 is one full turn). Center defaults to the middle of the sprite, (0.5, 0.5). Connect the result to a Texture Sample UV, and feed Time into Rotation (multiply it to set the speed) to make the texture spin.",
 				Inputs = { In("UV", PortType.Vec2, "coords"), In("Center", PortType.Vec2, "float2(0.5, 0.5)"), In("Rotation", PortType.Float, "0") },
 				Pre = { "float {id}_c = cos({Rotation});", "float {id}_s = sin({Rotation});" },
 				Outputs = { Out("Out", PortType.Vec2, "mul({UV} - {Center}, float2x2({id}_c, -{id}_s, {id}_s, {id}_c)) + {Center}") }
 			});
 			Add(new NodeDef {
 				Type = "TilingOffset", DisplayName = "Tiling/Offset", Category = "UV", Arithmetic = 1,
+				Info = "Multiplies UV by Tiling, then adds Offset. Tiling above 1 repeats the texture and below 1 zooms in; Offset slides it sideways or up and down. Connect the result to a Texture Sample UV.",
 				Inputs = { In("UV", PortType.Vec2, "coords"), In("Tiling", PortType.Vec2, "float2(1, 1)"), In("Offset", PortType.Vec2, "float2(0, 0)") },
 				Outputs = { Out("Out", PortType.Vec2, "{UV} * {Tiling} + {Offset}") }
 			});
 			// The template epilogue (outColor * outAlpha) costs 1 slot; the estimator in P2c adds it once.
 			Add(new NodeDef {
 				Type = "Output", DisplayName = "Output", Category = "Output", IsOutput = true,
+				Info = "The end of the graph, and there is only one. Color and Alpha become the pixel the shader draws, and nothing shows unless it is connected here. The shader contract wants premultiplied alpha, so the generated code multiplies Color by Alpha for you.",
 				Inputs = { In("Color", PortType.Vec3, "float3(1, 1, 1)"), In("Alpha", PortType.Float, "1") },
 				Pre = { "float3 outColor = {Color};", "float outAlpha = {Alpha};" }
 			});

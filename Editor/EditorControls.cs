@@ -83,6 +83,12 @@ namespace tShader.Editor
 		public int SearchMaxRows => 10;
 		public int SearchMaxLength => 24;
 		public int NodeMenuWidth => 120;
+		// P6d2: the node Info popup (width, line height, text scale) and the Mute button in the title bar's top-left corner
+		public int InfoWidth => 300;
+		public int InfoLineHeight => 16;
+		public float InfoTextScale => 0.75f;
+		public int MuteButtonWidth => 56;
+		public Color MuteButtonColor => new Color(120, 60, 60);
 		// P4b4d: the Open list
 		public int OpenWidth => 280;
 		public int OpenMaxRows => 12;
