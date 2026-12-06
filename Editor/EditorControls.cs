@@ -100,6 +100,16 @@ namespace tShader.Editor
 		public float HeaderHeight => 24f;
 		public float RowHeight => 20f;
 		public float ValueRowHeight => 18f;
+		// P6j: the small box left of an input without a wire (canvas units). It reaches InputBoxOverlap into the node, so the node's edge covers its right end;
+		// its width follows its text (at least InputBoxMinWidth) and the text sits InputBoxPad from each side.
+		public float InputBoxHeight => 16f;
+		public float InputBoxMinWidth => 26f;
+		public float InputBoxPad => 6f;
+		public float InputBoxOverlap => 6f;
+		public float InputBoxTextTop => 2f;
+		public Color InputBoxDefaultText => new Color(140, 148, 172);
+		public Color InputBoxTypedText => new Color(240, 214, 140);
+		public Color InputBoxChipText => new Color(110, 116, 140);
 		// P4b4c: the Load... button at the right end of a Texture Sample's slot row (canvas units)
 		public float LoadButtonWidth => 54f;
 		public float ClearButtonWidth => 16f;

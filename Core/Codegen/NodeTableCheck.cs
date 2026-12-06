@@ -9,6 +9,8 @@ namespace tShader.Core.Codegen
 	// a Dynamic output with nothing to resolve from, a duplicate type) before a graph ever hits it. One line per problem.
 	public class NodeTableCheck
 	{
+		private readonly PortDefaults portDefaults = new PortDefaults();
+
 		public List<string> Check(NodeTable table)
 		{
 			List<string> problems = new List<string>();
@@ -72,6 +74,9 @@ namespace tShader.Core.Codegen
 					tokens.Add(port.Name);
 				if (string.IsNullOrWhiteSpace(port.Default) || port.Default.Contains("{") || port.Default.Contains("}"))
 					problems.Add(label + " input '" + port.Name + "' needs a default HLSL expression without tokens.");
+			// P6j: a default that is a number (or floatN of numbers) must have one number per component, because the editor shows it in a box
+			if (portDefaults.TryLiteral(port, out List<float> literal) && literal.Count != PortRules.Components(port.Type))
+				problems.Add(label + " input '" + port.Name + "' has a default with " + literal.Count + " number(s) but the port is " + port.Type + ".");
 			}
 
 			HashSet<string> outputNames = new HashSet<string>();

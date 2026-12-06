@@ -55,6 +55,7 @@ namespace tShader.Core.Codegen
 		private readonly Regex atomPattern = new Regex(@"^[A-Za-z_][A-Za-z0-9_]*$|^-?[0-9]+(\.[0-9]+)?$");
 		private readonly Regex integerPattern = new Regex(@"^-?[0-9]+$");
 		private readonly Regex samplerNamePattern = new Regex(@"^uImage[0-3]$");
+		private readonly PortDefaults portDefaults = new PortDefaults();
 
 		private NodeTable table;
 		private SortResult sorted;
@@ -264,7 +265,12 @@ namespace tShader.Core.Codegen
 			}
 			else {
 				// A default is a scalar on a Dynamic port and as wide as the port otherwise. Whole numbers get a decimal point.
-				expression = integerPattern.IsMatch(port.Default) ? port.Default + ".0" : port.Default;
+				// P6j: a value typed into the input's box (in.<Port>) takes the place of the table default.
+				List<float> typed = portDefaults.Typed(node, port);
+				if (typed != null)
+					expression = VectorLiteral(typed);
+				else
+					expression = integerPattern.IsMatch(port.Default) ? port.Default + ".0" : port.Default;
 				have = port.Type == PortType.Dynamic ? 1 : PortRules.Components(port.Type);
 			}
 
@@ -316,8 +322,6 @@ namespace tShader.Core.Codegen
 
 		private string ValuesComment(GraphNode node, NodeDef def)
 		{
-			if (def.Values.Count == 0)
-				return "";
 			List<string> parts = new List<string>();
 			foreach (ValueDef valueDef in def.Values) {
 				string text = valueDef.IsText ? SafeComment(Text(node, def, valueDef.Key)) : string.Join(" ", Numbers(node, def, valueDef.Key).Select(v => v.ToString("R", CultureInfo.InvariantCulture)));
@@ -325,7 +329,13 @@ namespace tShader.Core.Codegen
 					text = effectiveSlot.ToString(CultureInfo.InvariantCulture);
 				parts.Add(valueDef.Key + "=" + text);
 			}
-			return " (" + string.Join(", ", parts) + ")";
+			// P6j: a number typed into an input that has no wire
+			foreach (PortDef port in def.Inputs) {
+				List<float> typed = portDefaults.Typed(node, port);
+				if (typed != null && !sorted.Incoming.ContainsKey(node.Id + "." + port.Name))
+					parts.Add(port.Name + "=" + string.Join(" ", typed.Select(v => v.ToString("R", CultureInfo.InvariantCulture))));
+			}
+			return parts.Count == 0 ? "" : " (" + string.Join(", ", parts) + ")";
 		}
 
 		// Fills in the {key} token of one value. A text value is only checked when a template uses it (an unexposed property's name

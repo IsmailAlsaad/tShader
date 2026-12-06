@@ -24,7 +24,9 @@ namespace tShader.Editor
 		// four numbers (the Color node's value), edited in the color picker popup (EditorColorPicker)
 		Color,
 		// P4b4c: the Texture Sample node's texture file, picked with the file dialog (Load... button) or cleared (x button)
-		File
+		File,
+		// P6j: the numbers typed into the box next to an input that has no wire (key in.<Port>); the box is not a row of the node
+		InputDefault
 	}
 
 	// P4b4a: editing the values shown inside a node. Pure editing logic and the one text field; EditorPanel decides when a click reaches it.
@@ -36,6 +38,9 @@ namespace tShader.Editor
 		private readonly EditorLayout layout;
 		private readonly NodeValueReader reader = new NodeValueReader();
 		private readonly UiTextInput input = new UiTextInput();
+		private readonly PortDefaults portDefaults = new PortDefaults();
+		// P6j: the text the open input box started with, so accepting it unchanged writes nothing
+		private string beginText = "";
 
 		public bool Active => input.Active;
 		public GraphNode Node { get; private set; }
@@ -94,6 +99,10 @@ namespace tShader.Editor
 		public Rectangle ActiveField(NodeTable table)
 		{
 			NodeDef def = Node == null ? null : table.Get(Node.Type);
+			if (Kind == ValueEditKind.InputDefault) {
+				int portIndex = def == null ? -1 : def.Inputs.FindIndex(p => portDefaults.KeyOf(p) == Key);
+				return portIndex < 0 ? Rectangle.Empty : InputBox(Node, def, portIndex, input.Text);
+			}
 			int index = def == null ? -1 : def.Values.FindIndex(v => v.Key == Key);
 			return index < 0 ? Rectangle.Empty : Field(Node, def, index);
 		}
@@ -192,6 +201,33 @@ namespace tShader.Editor
 				Summary = Node.Id + ": name = " + after + ".";
 				return null;
 			}
+			if (Kind == ValueEditKind.InputDefault) {
+				PortDef port = def.Inputs.FirstOrDefault(p => portDefaults.KeyOf(p) == Key);
+				if (port == null)
+					return "Unknown input.";
+				string text = input.Text.Trim();
+				if (text == beginText)
+					return null;
+				List<float> before = portDefaults.Typed(Node, port);
+				if (text.Length == 0) {
+					changed = portDefaults.Clear(Node, port);
+					Summary = Node.Id + ": " + port.Name + " back to its default.";
+					return null;
+				}
+				string problem = portDefaults.Parse(text, PortRules.Components(port.Type), out List<float> numbers);
+				if (problem != null)
+					return problem;
+				// typing the table default itself stores nothing
+				if (portDefaults.TryLiteral(port, out List<float> fallback) && portDefaults.Same(numbers, fallback))
+					changed = portDefaults.Clear(Node, port);
+				else {
+					changed = !portDefaults.Same(before, numbers);
+					if (changed)
+						portDefaults.Set(Node, port, numbers);
+				}
+				Summary = Node.Id + ": " + port.Name + " = " + string.Join(", ", numbers.Select(n => n.ToString("0.###", CultureInfo.InvariantCulture))) + ".";
+				return null;
+			}
 			ValueDef value = def.Values.FirstOrDefault(v => v.Key == Key);
 			if (value == null)
 				return "Unknown value.";
@@ -206,6 +242,94 @@ namespace tShader.Editor
 				reader.SetNumbers(Node, Key, new List<float> { number });
 			Summary = Node.Id + ": " + Key + " = " + Format(number) + ".";
 			return null;
+		}
+
+		// P6j: the small box left of an input that has no wire. It shows the number(s) the input will use (the table default, or what was typed) and can be
+		// typed into; an input whose default is not a number (the UV inputs use the pixel's coords) shows a dim chip instead and cannot be edited.
+		// The box is as wide as its text and reaches InputBoxOverlap into the node, so the node's edge covers its right end.
+		public Rectangle InputBox(GraphNode node, NodeDef def, int index, string text)
+		{
+			Vector2 port = layout.InputPort(node, index);
+			int width = (int)Math.Max(controls.InputBoxMinWidth, UiDraw.TextWidth(text ?? "", controls.ValueTextScale) + controls.InputBoxPad * 2f);
+			int right = (int)(node.X + controls.InputBoxOverlap);
+			return new Rectangle(right - width, (int)(port.Y - controls.InputBoxHeight / 2f), width, (int)controls.InputBoxHeight);
+		}
+
+		public bool IsWired(GraphModel graph, GraphNode node, PortDef port)
+		{
+			return graph.Edges.Any(e => e != null && e.ToNode == node.Id && e.ToPort == port.Name);
+		}
+
+		public bool CanEditInput(PortDef port)
+		{
+			return portDefaults.TryLiteral(port, out _);
+		}
+
+		// The chip text of an input that falls back to something that is not a number.
+		public string ChipText(PortDef port)
+		{
+			return port.Default == "coords" ? "UV" : port.Default;
+		}
+
+		// The numbers the box shows, or null when the input falls back to something that is not a number (the box is then a chip). typed: they were typed by the player.
+		public string InputText(GraphNode node, PortDef port, out bool typed)
+		{
+			List<float> numbers = portDefaults.Typed(node, port);
+			typed = numbers != null;
+			if (numbers == null && !portDefaults.TryLiteral(port, out numbers))
+				return null;
+			return string.Join(", ", numbers.Select(n => n.ToString("0.###", CultureInfo.InvariantCulture)));
+		}
+
+		public bool IsEditingInput(GraphNode node, PortDef port)
+		{
+			return Active && Kind == ValueEditKind.InputDefault && Node == node && Key == portDefaults.KeyOf(port);
+		}
+
+		// The topmost node whose input box (or chip) is under a canvas point, and which input. bodyHit is the node whose body is under the point, if any:
+		// a box hidden behind another node is not reachable. A box on an input that has a wire does not exist.
+		public GraphNode InputBoxHit(GraphModel graph, NodeTable table, Vector2 world, GraphNode bodyHit, out int index)
+		{
+			index = -1;
+			Point point = world.ToPoint();
+			for (int n = graph.Nodes.Count - 1; n >= 0; n--) {
+				GraphNode node = graph.Nodes[n];
+				NodeDef def = table.Get(node.Type);
+				if (def == null || (bodyHit != null && bodyHit != node))
+					continue;
+				for (int i = 0; i < def.Inputs.Count; i++) {
+					PortDef port = def.Inputs[i];
+					if (IsWired(graph, node, port))
+						continue;
+					string shown = IsEditingInput(node, port) ? input.Text : InputText(node, port, out _) ?? ChipText(port);
+					if (InputBox(node, def, i, shown).Contains(point)) {
+						index = i;
+						return node;
+					}
+				}
+			}
+			return null;
+		}
+
+		// Opens the text field on an input box, filled with the numbers the input uses now.
+		public void BeginInput(GraphNode node, NodeDef def, PortDef port)
+		{
+			Node = node;
+			Key = portDefaults.KeyOf(port);
+			Kind = ValueEditKind.InputDefault;
+			List<float> numbers = portDefaults.Effective(node, port) ?? new List<float>();
+			beginText = string.Join(", ", numbers.Select(n => n.ToString("0.######", CultureInfo.InvariantCulture)));
+			input.Begin(beginText);
+		}
+
+		// Right-click on the box: back to the table default. True when a typed value was removed (the caller calls MarkChanged).
+		public bool ResetInput(GraphNode node, PortDef port)
+		{
+			if (IsEditingInput(node, port))
+				Cancel();
+			bool removed = portDefaults.Clear(node, port);
+			Summary = removed ? node.Id + ": " + port.Name + " back to its default." : "";
+			return removed;
 		}
 
 		private string Format(float number)

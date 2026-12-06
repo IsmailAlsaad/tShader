@@ -1,10 +1,10 @@
 # CODEBASE INDEX - tShader
-generated 2026-12-06 | 53 .cs files | regenerate: `python index_codebase.py` (project root)
+generated 2026-12-06 | 54 .cs files | regenerate: `python index_codebase.py` (project root)
 
 Legend: `+` public `#` protected `~` internal | s=static ab=abstract v=virtual ov=override c=const | `Name(Types)` method, `Name:Type` field/prop | `uses:` other project types used in file | `ns!=X` namespace differs from folder path (matters for `using`) | no line numbers: grep the name | private members and SetDefaults/SetStaticDefaults omitted
 
 ## Most-referenced types (files referencing them)
-GraphModel(20) GraphNode(18) NodeDef(17) NodeTable(16) DevToolGuard(10) NodeValue(9) ValueDef(8) PortType(8) GraphEdge(8) NodeValueReader(7) UiSoundKind(6) UiSound(6) UiDraw(6) TextInputResult(6) PortDef(6) NodeTableSystem(6) NameRules(6) GraphJson(6) EditorControls(6) UiTextInput(5)
+GraphModel(20) GraphNode(19) NodeDef(17) NodeTable(16) NodeValue(10) DevToolGuard(10) ValueDef(8) PortType(8) PortRules(8) PortDef(8) NodeValueReader(8) GraphEdge(8) UiDraw(7) UiSoundKind(6) UiSound(6) TextInputResult(6) NodeTableSystem(6) NameRules(6) GraphJson(6) EditorControls(6)
 
 ## Inheritance
 Project bases -> derived:
@@ -67,7 +67,7 @@ tModLoader/other bases -> project types:
     +Error:string +Emitted:EmitResult +FileName:string +Unchanged:bool +Summary:string +WarningsText:string
   class GraphGen
     +Run(Mod,string) +EmitFor(Mod,GraphModel,string,string,out string) +Generate(Mod,GraphModel,string,string)
-**GraphSignature.cs** uses: GraphModel, GraphNode, NodeDef, NodeTable, NodeValue, NodeValueReader
+**GraphSignature.cs** uses: GraphModel, GraphNode, NodeDef, NodeTable, NodeValue, NodeValueReader, PortDefaults
   class GraphSignature
     +Of(GraphModel,NodeTable)
 **GraphSorter.cs** uses: GraphEdge, GraphModel, GraphNode, NodeDef, NodeTable, PortDef
@@ -77,12 +77,12 @@ tModLoader/other bases -> project types:
     +Sort(GraphModel,NodeTable)
     class Frame
       +Node:GraphNode +Def:NodeDef +Next:int
-**GraphTypeChecker.cs** uses: GraphEdge, GraphModel, GraphNode, NameRules, NodeDef, NodeTable, NodeValue, PortDef, PortRules, PortType, ValueDef
+**GraphTypeChecker.cs** uses: GraphEdge, GraphModel, GraphNode, NameRules, NodeDef, NodeTable, NodeValue, PortDef, PortDefaults, PortRules, PortType, ValueDef
   class TypeCheckResult
     +Errors:List<string> +Warnings:List<string>
   class GraphTypeChecker
     +Check(GraphModel,NodeTable)
-**HlslEmitter.cs** uses: GraphEdge, GraphEmbed, GraphModel, GraphNode, GraphSorter, GraphTypeChecker, GraphValidator, InstructionEstimate, NameRules, NodeDef, NodeTable, NodeValue, PortDef, PortRules, PortType, SortResult, TextureSlotMap, TextureSlots, TypeCheckResult, ValueDef
+**HlslEmitter.cs** uses: GraphEdge, GraphEmbed, GraphModel, GraphNode, GraphSorter, GraphTypeChecker, GraphValidator, InstructionEstimate, NameRules, NodeDef, NodeTable, NodeValue, PortDef, PortDefaults, PortRules, PortType, SortResult, TextureSlotMap, TextureSlots, TypeCheckResult, ValueDef
   class EmitResult
     +Hlsl:string +Ok:bool +Errors:List<string> +Warnings:List<string> +Parameters:List<string> +Slots:List<int> +NodesEmitted:int +Estimate:InstructionEstimate +ParameterInfo:List<EmitParameter> +SlotFiles:SortedDictionary<int, string>
   class EmitParameter
@@ -104,7 +104,7 @@ tModLoader/other bases -> project types:
 **NodeTable.cs** uses: NodeDef, PortDef, PortType, TextureSlots, ValueDef
   class NodeTable
     +All:IReadOnlyList<NodeDef> +Get(string)
-**NodeTableCheck.cs** uses: NameRules, NodeDef, NodeTable, PortDef, PortType, ValueDef
+**NodeTableCheck.cs** uses: NameRules, NodeDef, NodeTable, PortDef, PortDefaults, PortRules, PortType, ValueDef
   class NodeTableCheck
     +Check(NodeTable)
 **NodeTableSystem.cs** uses: NodeTable, NodeTableCheck
@@ -113,6 +113,9 @@ tModLoader/other bases -> project types:
 **NodeValueReader.cs** uses: GraphNode, NodeDef, NodeValue, ValueDef
   class NodeValueReader
     +Text(GraphNode,NodeDef,string) +Numbers(GraphNode,NodeDef,string) +Exposed(GraphNode,NodeDef) +Range(GraphNode,NodeDef,out float,out float) +SetRange(GraphNode,float,float) +ClearRange(GraphNode) +SetText(GraphNode,string,string) +SetNumbers(GraphNode,string,List<float>)
+**PortDefaults.cs** uses: GraphNode, NodeValue, NodeValueReader, PortDef, PortRules
+  class PortDefaults
+    +KeyOf(PortDef) +IsKey(string) +PortOf(string) +TryLiteral(PortDef,out List<float>) +Typed(GraphNode,PortDef) +Effective(GraphNode,PortDef) +Set(GraphNode,PortDef,List<float>) +Clear(GraphNode,PortDef) +Same(List<float>,List<float>) +Parse(string,int,out List<float>)
 **TextureSlots.cs** uses: GraphModel, GraphNode, NodeDef, NodeTable, NodeValueReader
   class TextureSlotMap
     +SlotOf:Dictionary<string, int> +FileOf:SortedDictionary<int, string> +Errors:List<string>
@@ -200,7 +203,7 @@ tModLoader/other bases -> project types:
     +Active:bool +Node:GraphNode +Key:string +Changed:bool +Dragging:bool +Open(GraphNode,string,List<float>,Vector2,Rectangle) +Close() +Covers(Vector2) +Numbers() +Original() +Update(Vector2,bool,bool,bool,Rectangle) +Draw(SpriteBatch,Vector2)
 **EditorControls.cs** uses: NodeDef, PortType
   class EditorControls
-    +PanWithMiddleMouse:bool +PanModifierKey:Keys +FitKey:Keys +CompileKey:Keys +CompileModifierKey:Keys +CompileModifierKeyAlt:Keys +DeleteKey:Keys +DeleteKeyAlt:Keys +AddModifierKey:Keys +AddModifierKeyAlt:Keys +CopyKey:Keys +PasteKey:Keys +UndoKey:Keys +RedoKey:Keys +HistoryLimit:int +ZoomStart:float +ZoomMin:float +ZoomMax:float +ZoomStep:float +TextHideZoom:float +FitPadding:float +PortHitPixels:float +SnapPixels:float +WireHitPixels:float +MarqueeStartPixels:float +PasteOffset:float +PanelStartPosition:Vector2 +PanelStartSize:Vector2 +PanelMinSize:Vector2 +TitleHeight:int +StatusHeight:int +GripSize:int +TitleButtonWidth:int +TitleButtonGap:int +CanvasButtonHeight:int +CanvasButtonMargin:int +CompileButtonWidth:int +SaveButtonWidth:int +OpenButtonWidth:int +ExportButtonWidth:int +ImportButtonWidth:int +CanvasButtonGap:int +BudgetNearFraction:float +MenuItemHeight:int +MenuPadding:int +SearchWidth:int +SearchFieldHeight:int +SearchMaxRows:int +SearchMaxLength:int +NodeMenuWidth:int +InfoWidth:int +InfoLineHeight:int +InfoTextScale:float +MuteButtonWidth:int +MuteButtonColor:Color +OpenWidth:int +OpenMaxRows:int +RenameWidth:int +NameMaxLength:int +NodeWidth:float +HeaderHeight:float +RowHeight:float +ValueRowHeight:float +LoadButtonWidth:float +ClearButtonWidth:float +ClearButtonColor:Color +LoadButtonColor:Color +ColorPickerWidth:int +ColorPickerRowHeight:int +PropsWidth:int +PropsHeight:int +PropsLimit:float +NodeBottomPad:float +PortRadius:float +BorderWidth:float +TextScale:float +ValueTextScale:float +HeaderTextScale:float +TextTopOffset:float +GridSize:float +GridMajorEvery:int +GridMinPixels:float +WireThickness:float +WireSegments:int +SelectedWireScale:float +PanelColor:Color +PanelBorder:Color +TitleColor:Color +CanvasColor:Color +GridColor:Color +GridMajorColor:Color +NodeBody:Color +NodeBorder:Color +SelectedBorder:Color +ValueText:Color +UnknownHeader:Color +SnapValid:Color +SnapInvalid:Color +DirtyButton:Color +MenuColor:Color +MenuHover:Color +MenuHeaderColor:Color +FieldColor:Color +MenuDim:Color +ErrorText:Color +MarqueeFill:Color +MarqueeBorder:Color +BudgetOk:Color +BudgetNear:Color +BudgetOver:Color +BudgetUnknown:Color +HeaderColor(NodeDef) +PortColor(PortType)
+    +PanWithMiddleMouse:bool +PanModifierKey:Keys +FitKey:Keys +CompileKey:Keys +CompileModifierKey:Keys +CompileModifierKeyAlt:Keys +DeleteKey:Keys +DeleteKeyAlt:Keys +AddModifierKey:Keys +AddModifierKeyAlt:Keys +CopyKey:Keys +PasteKey:Keys +UndoKey:Keys +RedoKey:Keys +HistoryLimit:int +ZoomStart:float +ZoomMin:float +ZoomMax:float +ZoomStep:float +TextHideZoom:float +FitPadding:float +PortHitPixels:float +SnapPixels:float +WireHitPixels:float +MarqueeStartPixels:float +PasteOffset:float +PanelStartPosition:Vector2 +PanelStartSize:Vector2 +PanelMinSize:Vector2 +TitleHeight:int +StatusHeight:int +GripSize:int +TitleButtonWidth:int +TitleButtonGap:int +CanvasButtonHeight:int +CanvasButtonMargin:int +CompileButtonWidth:int +SaveButtonWidth:int +OpenButtonWidth:int +ExportButtonWidth:int +ImportButtonWidth:int +CanvasButtonGap:int +BudgetNearFraction:float +MenuItemHeight:int +MenuPadding:int +SearchWidth:int +SearchFieldHeight:int +SearchMaxRows:int +SearchMaxLength:int +NodeMenuWidth:int +InfoWidth:int +InfoLineHeight:int +InfoTextScale:float +MuteButtonWidth:int +MuteButtonColor:Color +OpenWidth:int +OpenMaxRows:int +RenameWidth:int +NameMaxLength:int +NodeWidth:float +HeaderHeight:float +RowHeight:float +ValueRowHeight:float +InputBoxHeight:float +InputBoxMinWidth:float +InputBoxPad:float +InputBoxOverlap:float +InputBoxTextTop:float +InputBoxDefaultText:Color +InputBoxTypedText:Color +InputBoxChipText:Color +LoadButtonWidth:float +ClearButtonWidth:float +ClearButtonColor:Color +LoadButtonColor:Color +ColorPickerWidth:int +ColorPickerRowHeight:int +PropsWidth:int +PropsHeight:int +PropsLimit:float +NodeBottomPad:float +PortRadius:float +BorderWidth:float +TextScale:float +ValueTextScale:float +HeaderTextScale:float +TextTopOffset:float +GridSize:float +GridMajorEvery:int +GridMinPixels:float +WireThickness:float +WireSegments:int +SelectedWireScale:float +PanelColor:Color +PanelBorder:Color +TitleColor:Color +CanvasColor:Color +GridColor:Color +GridMajorColor:Color +NodeBody:Color +NodeBorder:Color +SelectedBorder:Color +ValueText:Color +UnknownHeader:Color +SnapValid:Color +SnapInvalid:Color +DirtyButton:Color +MenuColor:Color +MenuHover:Color +MenuHeaderColor:Color +FieldColor:Color +MenuDim:Color +ErrorText:Color +MarqueeFill:Color +MarqueeBorder:Color +BudgetOk:Color +BudgetNear:Color +BudgetOver:Color +BudgetUnknown:Color +HeaderColor(NodeDef) +PortColor(PortType)
 **EditorFloatProps.cs** uses: EditorControls, GraphNode, TextInputResult, UiDraw, UiTextInput
   enum PropsResult
     {None, Live, Accept, Cancel}
@@ -231,11 +234,11 @@ tModLoader/other bases -> project types:
 **EditorSystem.cs** uses: CrashGuard, DevToolGuard, EditorClipboard, EditorHistory, EditorPanel, ExportOutcome, GraphCost, GraphCostResult, GraphEmbed, GraphFileEntry, GraphFolders, GraphJson, GraphLoadResult, GraphLoader, GraphModel, GraphNode, GraphSignature, ModExporter, ModSourceFinder, NodeTable, NodeTableSystem, NodeValue, NodeValueReader, PreviewSystem, ShaderWatcher, TextureSlotMap, TextureSlots, UiSound, UiSoundKind
   class EditorSystem : ModSystem
     +Visible:bool +Graph:GraphModel +SourceName:string +LastMessage:string +LastOk:bool +TextCaptured:bool +Clipboard:EditorClipboard +History:EditorHistory +SavedName:string +ConfirmPending:bool +Guard:CrashGuard +Load()[ov] +Unload()[ov] +Toggle() +Show() +Hide() +RunCommand(string) +New() +Open(string) +IsUnsaved() +DefaultSaveName:string +CheckSaveName(string) +Save(string) +ListGraphFiles() +MarkChanged() +RefreshPreview() +NoteMoved() +CommitHistory() +Undo() +Redo() +SetMessage(string,bool) +IsDirty(NodeTable) +GetCost(NodeTable) +GetTextureSlots(NodeTable) +SetTextureFile(GraphNode,string) +ImportCheck() +Import(string) +Export(string) +Compile() +PostUpdateInput()[ov] +ModifyInterfaceLayers(List<GameInterfaceLayer>)[ov]
-**EditorValueEdit.cs** uses: EditorControls, EditorLayout, GraphEditing, GraphModel, GraphNode, NodeDef, NodeTable, NodeValueReader, TextInputResult, UiTextInput, ValueDef
+**EditorValueEdit.cs** uses: EditorControls, EditorLayout, GraphEditing, GraphModel, GraphNode, NodeDef, NodeTable, NodeValueReader, PortDef, PortDefaults, PortRules, TextInputResult, UiDraw, UiTextInput, ValueDef
   enum ValueEditKind
-    {None, Text, Number, Toggle, Step, Color, File}
+    {None, Text, Number, Toggle, Step, Color, File, InputDefault}
   class EditorValueEdit
-    +Active:bool +Node:GraphNode +Key:string +Kind:ValueEditKind +Summary:string +KindOf(NodeDef,ValueDef,bool) +Field(GraphNode,NodeDef,int) +LoadButton(GraphNode,NodeDef,int) +ClearButton(GraphNode,NodeDef,int) +ActiveField(NodeTable) +RowAt(GraphNode,NodeDef,Vector2) +Display(GraphNode,NodeDef,ValueDef,ValueEditKind) +Begin(GraphNode,NodeDef,ValueDef,ValueEditKind) +Cycle(GraphNode,NodeDef,ValueDef,ValueEditKind) +Cancel() +Update() +DrawField(SpriteBatch,Rectangle,float) +Finish(GraphModel,NodeTable,GraphEditing,out bool)
+    +Active:bool +Node:GraphNode +Key:string +Kind:ValueEditKind +Summary:string +KindOf(NodeDef,ValueDef,bool) +Field(GraphNode,NodeDef,int) +LoadButton(GraphNode,NodeDef,int) +ClearButton(GraphNode,NodeDef,int) +ActiveField(NodeTable) +RowAt(GraphNode,NodeDef,Vector2) +Display(GraphNode,NodeDef,ValueDef,ValueEditKind) +Begin(GraphNode,NodeDef,ValueDef,ValueEditKind) +Cycle(GraphNode,NodeDef,ValueDef,ValueEditKind) +Cancel() +Update() +DrawField(SpriteBatch,Rectangle,float) +Finish(GraphModel,NodeTable,GraphEditing,out bool) +InputBox(GraphNode,NodeDef,int,string) +IsWired(GraphModel,GraphNode,PortDef) +CanEditInput(PortDef) +ChipText(PortDef) +InputText(GraphNode,PortDef,out bool) +IsEditingInput(GraphNode,PortDef) +InputBoxHit(GraphModel,NodeTable,Vector2,GraphNode,out int) +BeginInput(GraphNode,NodeDef,PortDef) +ResetInput(GraphNode,PortDef)
 **GraphEditing.cs** uses: ClipEdge, ClipNode, EditorClipboard, GraphEdge, GraphModel, GraphNode, NameRules, NodeDef, NodeTable, NodeValue, NodeValueReader, PortRules, ValueDef
   class GraphEditing
     +EdgeInto(GraphModel,string,string) +CanConnect(GraphModel,NodeTable,GraphNode,int,GraphNode,int) +Connect(GraphModel,GraphNode,string,GraphNode,string) +RemoveNode(GraphModel,GraphNode) +HasPropertyName(NodeDef) +Rename(GraphModel,NodeTable,GraphNode,string) +Copy(GraphModel,NodeTable,IEnumerable<GraphNode>,out int) +Paste(GraphModel,NodeTable,EditorClipboard,Vector2) +AddNode(GraphModel,NodeTable,NodeDef,Vector2)
@@ -263,5 +266,5 @@ tModLoader/other bases -> project types:
 - Localization/: en-US_Mods.tShader.hjson
 - Properties/: launchSettings.json
 - docs/: ROADMAP.md, SHADER_CONTRACT.md, TUTORIAL.md
-- docs/TestGraphs/: bad_structure.json, bad_types.json, clamp.json, cycle.json, dissolve.json, dissolve_noise.json, kitchen_sink.json, missing_input.json, mixed_width.json, over_budget.json, roundtrip.json, tutorial.json, two_outputs.json, types_ok.json, unsupported_node.json
+- docs/TestGraphs/: bad_structure.json, bad_types.json, clamp.json, cycle.json, dissolve.json, dissolve_noise.json, input_defaults.json, kitchen_sink.json, missing_input.json, mixed_width.json, over_budget.json, roundtrip.json, tutorial.json, two_outputs.json, types_ok.json, unsupported_node.json
 - tools/: patch_engine.ps1

@@ -492,6 +492,11 @@ namespace tShader.Editor
 					}
 				}
 			}
+			// P6j: right-click on an input box puts the table default back (no menu)
+			if (rightClick && overCanvas && table != null && !panning && !wiring && draggedNode == null && !boxPending && zoom >= c.TextHideZoom && TryInputBoxReset(editor, graph, table, world)) {
+				rightClick = false;
+				Sound?.Play(UiSoundKind.Click);
+			}
 			// right-click: on a node its menu (the clicked node joins the selection unless it is already in it), on empty canvas the search menu at the cursor
 			if (rightClick && overCanvas && table != null && !panning && !wiring && draggedNode == null && !boxPending) {
 				GraphNode rightHit = HitNode(graph, table, world);
@@ -591,11 +596,11 @@ namespace tShader.Editor
 				DrawPendingWire(spriteBatch, table);
 				foreach (GraphNode node in graph.Nodes) {
 					if (!selection.Contains(node))
-						DrawNode(spriteBatch, node, table, canvasSize);
+						DrawNode(spriteBatch, graph, node, table, canvasSize);
 				}
 				foreach (GraphNode node in graph.Nodes) {
 					if (selection.Contains(node))
-						DrawNode(spriteBatch, node, table, canvasSize);
+						DrawNode(spriteBatch, graph, node, table, canvasSize);
 				}
 				if (boxActive)
 					DrawBox(spriteBatch);
@@ -711,8 +716,49 @@ namespace tShader.Editor
 		}
 
 		// P4b4a: a click on one of a node's value rows. Returns true when the click was taken (a field opened, a toggle or step changed, or it landed on the open field).
+		// P6j: a click on the small box left of an input that has no wire opens a text field for its numbers. The box sticks out of the node, so it is looked up
+		// before the node's own rows. A chip (an input that falls back to the pixel's UV) does nothing.
+		private bool TryInputBoxClick(GraphModel graph, NodeTable table, Vector2 world)
+		{
+			GraphNode node = valueEdit.InputBoxHit(graph, table, world, HitNode(graph, table, world), out int index);
+			if (node == null)
+				return false;
+			NodeDef def = table.Get(node.Type);
+			PortDef port = def.Inputs[index];
+			if (!valueEdit.CanEditInput(port))
+				return false;
+			if (valueEdit.IsEditingInput(node, port))
+				return true;
+			menus.Close();
+			if (!selection.Contains(node)) {
+				selection.Clear();
+				selection.Add(node);
+			}
+			selectedEdges.Clear();
+			valueEdit.BeginInput(node, def, port);
+			return true;
+		}
+
+		private bool TryInputBoxReset(EditorSystem editor, GraphModel graph, NodeTable table, Vector2 world)
+		{
+			GraphNode node = valueEdit.InputBoxHit(graph, table, world, HitNode(graph, table, world), out int index);
+			if (node == null)
+				return false;
+			PortDef port = table.Get(node.Type).Inputs[index];
+			if (!valueEdit.CanEditInput(port))
+				return false;
+			menus.Close();
+			if (valueEdit.ResetInput(node, port)) {
+				editor.MarkChanged();
+				editor.SetMessage(valueEdit.Summary, true);
+			}
+			return true;
+		}
+
 		private bool TryValueClick(EditorSystem editor, GraphModel graph, NodeTable table, Vector2 world, Vector2 canvasOrigin, Rectangle canvasRect)
 		{
+			if (TryInputBoxClick(graph, table, world))
+				return true;
 			GraphNode node = HitNode(graph, table, world);
 			NodeDef def = node == null ? null : table.Get(node.Type);
 			if (def == null)
@@ -1370,7 +1416,35 @@ namespace tShader.Editor
 			return skipped;
 		}
 
-		private void DrawNode(SpriteBatch spriteBatch, GraphNode node, NodeTable table, Vector2 canvasSize)
+		// P6j: the boxes next to the inputs that have no wire, drawn before the node so its edge covers their right end. The one being typed in is drawn last (DrawInputField).
+		private void DrawInputBoxes(SpriteBatch spriteBatch, GraphModel graph, GraphNode node, NodeDef def)
+		{
+			EditorControls c = Controls;
+			for (int i = 0; i < def.Inputs.Count; i++) {
+				PortDef port = def.Inputs[i];
+				if (valueEdit.IsWired(graph, node, port) || valueEdit.IsEditingInput(node, port))
+					continue;
+				string shown = valueEdit.InputText(node, port, out bool typed);
+				bool chip = shown == null;
+				if (chip)
+					shown = valueEdit.ChipText(port);
+				Rectangle rect = valueEdit.InputBox(node, def, i, shown);
+				UiDraw.Fill(spriteBatch, new Rectangle(rect.X - 1, rect.Y - 1, rect.Width + 2, rect.Height + 2), c.NodeBorder);
+				UiDraw.Fill(spriteBatch, rect, c.FieldColor);
+				UiDraw.Text(spriteBatch, shown, new Vector2(rect.X + c.InputBoxPad, rect.Y + c.InputBoxTextTop), chip ? c.InputBoxChipText : typed ? c.InputBoxTypedText : c.InputBoxDefaultText, c.ValueTextScale);
+			}
+		}
+
+		private void DrawInputField(SpriteBatch spriteBatch, NodeTable table)
+		{
+			EditorControls c = Controls;
+			Rectangle field = valueEdit.ActiveField(table);
+			UiDraw.Fill(spriteBatch, new Rectangle(field.X - 1, field.Y - 1, field.Width + 2, field.Height + 2), Color.White);
+			UiDraw.Fill(spriteBatch, field, c.FieldColor);
+			valueEdit.DrawField(spriteBatch, field, c.ValueTextScale);
+		}
+
+		private void DrawNode(SpriteBatch spriteBatch, GraphModel graph, GraphNode node, NodeTable table, Vector2 canvasSize)
 		{
 			EditorControls c = Controls;
 			NodeDef def = table?.Get(node.Type);
@@ -1383,6 +1457,8 @@ namespace tShader.Editor
 			if (pos.X > max.X || pos.Y > max.Y || pos.X + nodeSize.X < min.X || pos.Y + nodeSize.Y < min.Y)
 				return;
 
+			if (def != null && zoom >= c.TextHideZoom)
+				DrawInputBoxes(spriteBatch, graph, node, def);
 			bool isSelected = selection.Contains(node);
 			Vector2 border = new Vector2(c.BorderWidth);
 			UiDraw.FillF(spriteBatch, pos - border, nodeSize + border * 2f, isSelected ? c.SelectedBorder : c.NodeBorder);
@@ -1441,6 +1517,9 @@ namespace tShader.Editor
 					string shown = valueEdit.Display(node, def, value, kind);
 					UiDraw.Text(spriteBatch, UiDraw.Fit(value.Key + ": " + shown, c.ValueTextScale, (int)(nodeSize.X - 16f)), new Vector2(pos.X + 8f, layout.ValueTop(node, def, i) + c.TextTopOffset), c.ValueText, c.ValueTextScale);
 				}
+				// P6j: the input box being typed in covers the node's edge
+				if (valueEdit.Active && valueEdit.Node == node && valueEdit.Kind == ValueEditKind.InputDefault)
+					DrawInputField(spriteBatch, table);
 			}
 		}
 	}

@@ -1,0 +1,175 @@
+{
+  "version": 1,
+  "name": "InputDefaults",
+  "profile": "ps_3_0",
+  "nodes": [
+    {
+      "id": "n1",
+      "type": "TilingOffset",
+      "x": 0,
+      "y": 0,
+      "values": [
+        {
+          "key": "in.Tiling",
+          "numbers": [
+            2,
+            2
+          ]
+        },
+        {
+          "key": "in.Offset",
+          "numbers": [
+            0.25,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n2",
+      "type": "TextureSample",
+      "x": 260,
+      "y": 0,
+      "values": [
+        {
+          "key": "slot",
+          "numbers": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n3",
+      "type": "Multiply",
+      "x": 520,
+      "y": 0,
+      "values": [
+        {
+          "key": "in.B",
+          "numbers": [
+            0.5
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n4",
+      "type": "Clamp",
+      "x": 780,
+      "y": 0,
+      "values": [
+        {
+          "key": "in.Min",
+          "numbers": [
+            0.1
+          ]
+        },
+        {
+          "key": "in.Max",
+          "numbers": [
+            0.9
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n5",
+      "type": "Time",
+      "x": 0,
+      "y": 260,
+      "values": []
+    },
+    {
+      "id": "n6",
+      "type": "Sine",
+      "x": 260,
+      "y": 260,
+      "values": []
+    },
+    {
+      "id": "n7",
+      "type": "Add",
+      "x": 520,
+      "y": 260,
+      "values": [
+        {
+          "key": "in.A",
+          "numbers": [
+            99
+          ]
+        },
+        {
+          "key": "in.B",
+          "numbers": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n8",
+      "type": "Clamp",
+      "x": 780,
+      "y": 260,
+      "values": []
+    },
+    {
+      "id": "n9",
+      "type": "Output",
+      "x": 1040,
+      "y": 120,
+      "values": []
+    }
+  ],
+  "edges": [
+    {
+      "fromNode": "n1",
+      "fromPort": "Out",
+      "toNode": "n2",
+      "toPort": "UV"
+    },
+    {
+      "fromNode": "n2",
+      "fromPort": "RGBA",
+      "toNode": "n3",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n3",
+      "fromPort": "Out",
+      "toNode": "n4",
+      "toPort": "In"
+    },
+    {
+      "fromNode": "n4",
+      "fromPort": "Out",
+      "toNode": "n9",
+      "toPort": "Color"
+    },
+    {
+      "fromNode": "n5",
+      "fromPort": "Time",
+      "toNode": "n6",
+      "toPort": "In"
+    },
+    {
+      "fromNode": "n6",
+      "fromPort": "Out",
+      "toNode": "n7",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n7",
+      "fromPort": "Out",
+      "toNode": "n8",
+      "toPort": "In"
+    },
+    {
+      "fromNode": "n8",
+      "fromPort": "Out",
+      "toNode": "n9",
+      "toPort": "Alpha"
+    }
+  ]
+}

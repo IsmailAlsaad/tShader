@@ -22,6 +22,7 @@ namespace tShader.Core.Codegen
 		private Dictionary<string, GraphEdge> incoming;
 		private Dictionary<string, PortType> widths;
 		private HashSet<string> resolving;
+		private readonly PortDefaults portDefaults = new PortDefaults();
 
 		public TypeCheckResult Check(GraphModel graph, NodeTable nodeTable)
 		{
@@ -64,6 +65,10 @@ namespace tShader.Core.Codegen
 			foreach (NodeValue value in node.Values) {
 				if (value == null || value.Key == null)
 					continue;
+				if (portDefaults.IsKey(value.Key)) {
+					CheckInputValue(def, value, label, result);
+					continue;
+				}
 				ValueDef valueDef = def.Values.FirstOrDefault(v => v.Key == value.Key);
 				if (valueDef == null) {
 					result.Errors.Add(label + " has an unknown value '" + value.Key + "' (known: " + (def.Values.Count == 0 ? "none" : string.Join(", ", def.Values.Select(v => v.Key))) + ").");
@@ -81,6 +86,24 @@ namespace tShader.Core.Codegen
 				if (valueDef.Max > valueDef.Min && value.Numbers.Any(n => n < valueDef.Min || n > valueDef.Max))
 					result.Errors.Add(label + " value '" + value.Key + "' must be between " + valueDef.Min + " and " + valueDef.Max + ".");
 			}
+		}
+
+		// P6j: a typed default for an input (key in.<Port>): the input must exist, must fall back to a number (not coords), and the count must match its width.
+		private void CheckInputValue(NodeDef def, NodeValue value, string label, TypeCheckResult result)
+		{
+			string name = portDefaults.PortOf(value.Key);
+			PortDef port = def.Inputs.FirstOrDefault(p => p.Name == name);
+			if (port == null) {
+				result.Errors.Add(label + " has a typed input value '" + value.Key + "' but no input named '" + name + "' (inputs: " + PortList(def.Inputs) + ").");
+				return;
+			}
+			if (!portDefaults.TryLiteral(port, out _)) {
+				result.Errors.Add(label + " input '" + name + "' falls back to " + port.Default + ", so it cannot hold a typed value.");
+				return;
+			}
+			int width = PortRules.Components(port.Type);
+			if (value.Numbers == null || value.Numbers.Count != width)
+				result.Errors.Add(label + " value '" + value.Key + "' needs " + width + " number(s).");
 		}
 
 		private void CheckProperty(GraphNode node, NodeDef def, Dictionary<string, string> owners, TypeCheckResult result)
