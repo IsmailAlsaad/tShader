@@ -127,6 +127,7 @@ namespace tShader.Editor
 			GraphModel graph = editor.Graph;
 			NodeTable table = ModContent.GetInstance<NodeTableSystem>().Table;
 			slotMap = editor.Visible && graph != null && table != null ? editor.GetTextureSlots(table) : null;
+			layout.OutputCounts = editor.Visible && graph != null && table != null ? new SplitWidths().Counts(graph, table) : null;
 			if (!editor.Visible || !DevToolGuard.Allowed || Main.gameMenu || graph == null) {
 				movingPanel = false;
 				resizing = false;
@@ -655,7 +656,7 @@ namespace tShader.Editor
 					selection.Add(node);
 			}
 			foreach (GraphNode node in graph.Nodes) {
-				Vector2 nodeSize = layout.Size(table?.Get(node.Type));
+				Vector2 nodeSize = layout.Size(node, table?.Get(node.Type));
 				if (node.X <= max.X && node.X + nodeSize.X >= min.X && node.Y <= max.Y && node.Y + nodeSize.Y >= min.Y)
 					selection.Add(node);
 			}
@@ -1355,7 +1356,7 @@ namespace tShader.Editor
 			}
 			float minX = float.MaxValue, minY = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
 			foreach (GraphNode node in graph.Nodes) {
-				Vector2 nodeSize = layout.Size(table?.Get(node.Type));
+				Vector2 nodeSize = layout.Size(node, table?.Get(node.Type));
 				minX = Math.Min(minX, node.X);
 				minY = Math.Min(minY, node.Y);
 				maxX = Math.Max(maxX, node.X + nodeSize.X);
@@ -1449,7 +1450,7 @@ namespace tShader.Editor
 			EditorControls c = Controls;
 			NodeDef def = table?.Get(node.Type);
 			Vector2 pos = new Vector2(node.X, node.Y);
-			Vector2 nodeSize = layout.Size(def);
+			Vector2 nodeSize = layout.Size(node, def);
 
 			// not visible: skip
 			Vector2 min = -pan / zoom;
@@ -1481,7 +1482,7 @@ namespace tShader.Editor
 				if (text)
 					UiDraw.Text(spriteBatch, UiDraw.Fit(def.Inputs[i].Name, c.TextScale, (int)(nodeSize.X / 2f - 12f)), new Vector2(port.X + c.PortRadius + 4f, layout.RowTop(node, i) + c.TextTopOffset), Color.White, c.TextScale);
 			}
-			for (int i = 0; i < def.Outputs.Count; i++) {
+			for (int i = 0; i < layout.OutputCount(node, def); i++) {
 				Vector2 port = layout.OutputPort(node, i);
 				DrawPort(spriteBatch, node, i, true, port, c.PortColor(def.Outputs[i].Type));
 				if (text) {

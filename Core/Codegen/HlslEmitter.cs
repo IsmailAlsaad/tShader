@@ -224,7 +224,8 @@ namespace tShader.Core.Codegen
 					if (!used.Contains(node.Id + "." + port.Name))
 						continue;
 					int outWidth = port.Type == PortType.Dynamic ? width : PortRules.Components(port.Type);
-					body.Add(TypeName(outWidth) + " " + node.Id + "_" + port.Name + " = " + Substitute(port.Expr, tokens, label) + ";");
+					string expression = def.SplitsInput ? ChannelExpression(def, port, tokens, width) : Substitute(port.Expr, tokens, label);
+					body.Add(TypeName(outWidth) + " " + node.Id + "_" + port.Name + " = " + expression + ";");
 				}
 
 				estimate.Add(def);
@@ -245,6 +246,17 @@ namespace tShader.Core.Codegen
 			if (port == null)
 				return 1;
 			return port.Type == PortType.Dynamic ? widths[source.Id] : PortRules.Components(port.Type);
+		}
+
+		// P6g: one output of a Split is one channel of its input: the input's variable swizzled (n3_Out.y), or the input itself when it is a single float
+		// (an unconnected Split reads its typed default on every channel). The type checker already refused wires from channels the input does not have.
+		private string ChannelExpression(NodeDef def, PortDef port, TokenSet tokens, int width)
+		{
+			string input = tokens.Values[def.Inputs[0].Name];
+			if (width == 1)
+				return input;
+			int index = Math.Min(def.Outputs.IndexOf(port), 3);
+			return Atom(input) + "." + "xyzw"[index];
 		}
 
 		private string InputExpression(GraphNode node, NodeDef def, PortDef port, string label)

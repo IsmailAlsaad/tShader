@@ -163,6 +163,15 @@ namespace tShader.Preview
 					y += 20;
 					y += 6;
 				}
+				else if (param.Value.Length == 2) {
+					y += 18;
+					string[] axis = { "X", "Y" };
+					for (int c = 0; c < 2; c++) {
+						Slider(spriteBatch, preview, param, c, new Rectangle(x + pad + 14, y + 2, width - 2 * pad - 14, 10), axis[c], mouse, click);
+						y += 14;
+					}
+					y += 6;
+				}
 				else {
 					string valueText = param.Value[0].ToString("0.00", CultureInfo.InvariantCulture);
 					Text(spriteBatch, valueText, new Vector2(x + width - pad - TextWidth(valueText, 0.8f), y), Color.LightGray, 0.8f);
@@ -219,7 +228,7 @@ namespace tShader.Preview
 		{
 			int total = 0;
 			for (int i = 0; i < shown; i++)
-				total += preview.Params[i].IsColor ? 100 : 34;
+				total += preview.Params[i].IsColor ? 100 : preview.Params[i].Value.Length == 2 ? 52 : 34;
 			return total;
 		}
 

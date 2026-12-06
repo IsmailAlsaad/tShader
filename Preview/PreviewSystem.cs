@@ -269,6 +269,8 @@ namespace tShader.Preview
 		{
 			if (param.IsColor)
 				helper.TrySetParameter(param.Parameter, new Vector4(param.Value[0], param.Value[1], param.Value[2], param.Value[3]));
+			else if (param.Value.Length == 2)
+				helper.TrySetParameter(param.Parameter, new Vector2(param.Value[0], param.Value[1]));
 			else
 				helper.TrySetParameter(param.Parameter, param.Value[0]);
 		}

@@ -29,6 +29,30 @@ namespace tShader.Editor
 			return new Vector2(controls.NodeWidth, controls.HeaderHeight + Rows(def) * controls.RowHeight + values * controls.ValueRowHeight + controls.NodeBottomPad);
 		}
 
+		// P6g: how many outputs a Split has live, by node id. The panel refills it every frame from SplitWidths; a node that is not in it (every node but a
+		// Split) has all of its outputs. Ports, hit-testing and the node's height all go through OutputCount, so a Split with a Vec2 input is two rows tall.
+		public Dictionary<string, int> OutputCounts { get; set; }
+
+		public int OutputCount(GraphNode node, NodeDef def)
+		{
+			if (def == null)
+				return 0;
+			if (def.SplitsInput && OutputCounts != null && node != null && node.Id != null && OutputCounts.TryGetValue(node.Id, out int live))
+				return Math.Min(live, def.Outputs.Count);
+			return def.Outputs.Count;
+		}
+
+		public int Rows(GraphNode node, NodeDef def)
+		{
+			return def == null ? 1 : Math.Max(1, Math.Max(def.Inputs.Count, OutputCount(node, def)));
+		}
+
+		public Vector2 Size(GraphNode node, NodeDef def)
+		{
+			float values = def == null ? 0 : def.ShownValues;
+			return new Vector2(controls.NodeWidth, controls.HeaderHeight + Rows(node, def) * controls.RowHeight + values * controls.ValueRowHeight + controls.NodeBottomPad);
+		}
+
 		// Top of row i (ports and their labels).
 		public float RowTop(GraphNode node, int row)
 		{
@@ -48,12 +72,12 @@ namespace tShader.Editor
 		// Top of value row i, which sits under the port rows.
 		public float ValueTop(GraphNode node, NodeDef def, int index)
 		{
-			return RowTop(node, Rows(def)) + index * controls.ValueRowHeight;
+			return RowTop(node, Rows(node, def)) + index * controls.ValueRowHeight;
 		}
 
 		public bool Contains(GraphNode node, NodeDef def, Vector2 point)
 		{
-			Vector2 size = Size(def);
+			Vector2 size = Size(node, def);
 			return point.X >= node.X && point.X <= node.X + size.X && point.Y >= node.Y && point.Y <= node.Y + size.Y;
 		}
 
@@ -116,7 +140,7 @@ namespace tShader.Editor
 				if (candidate == exclude || def == null)
 					continue;
 				if (!outputs.HasValue || outputs.Value) {
-					for (int i = 0; i < def.Outputs.Count; i++) {
+					for (int i = 0; i < OutputCount(candidate, def); i++) {
 						float distance = Vector2.Distance(OutputPort(candidate, i), point);
 						if (distance <= best) {
 							best = distance;

@@ -151,6 +151,9 @@ namespace tShader.Core.Codegen
 					continue;
 				NodeDef toDef = table.Get(nodes[edge.ToNode].Type);
 				PortDef inPort = toDef.Inputs.First(p => p.Name == edge.ToPort);
+				string splitProblem = SplitPortProblem(edge);
+				if (splitProblem != null)
+					result.Errors.Add("Edge #" + (i + 1) + " " + splitProblem);
 				PortType sourceType = SourceType(edge);
 				if (!PortRules.CanConnect(sourceType, inPort.Type))
 					result.Errors.Add("Edge #" + (i + 1) + " " + edge.FromNode + "." + edge.FromPort + " (" + sourceType + ") cannot feed " + edge.ToNode + "." + edge.ToPort + " (" + inPort.Type + "): a vector cannot be widened (no Combine node yet).");
@@ -162,6 +165,28 @@ namespace tShader.Core.Codegen
 						result.Errors.Add("Edge #" + (i + 1) + " " + edge.FromNode + "." + edge.FromPort + " (" + sourceType + ") feeds " + edge.ToNode + "." + edge.ToPort + ", but node '" + edge.ToNode + "' works at " + nodeWidth + " (its widest input): a vector cannot be widened (no Combine node yet). Feed that node vectors of one width, or scalars.");
 				}
 			}
+		}
+
+		// P6g: a Split only has as many outputs as its input has components. Null when the wire starts at a live output (or at any other kind of node).
+		private string SplitPortProblem(GraphEdge edge)
+		{
+			GraphNode node = nodes[edge.FromNode];
+			NodeDef def = table.Get(node.Type);
+			if (def == null || !def.SplitsInput || def.Inputs.Count == 0)
+				return null;
+			int index = def.Outputs.FindIndex(p => p.Name == edge.FromPort);
+			if (index < 0)
+				return null;
+			int count = def.Outputs.Count;
+			PortType width = PortType.Float;
+			if (incoming.ContainsKey(node.Id + "." + def.Inputs[0].Name)) {
+				width = NodeWidth(node, def);
+				if (PortRules.Components(width) < count)
+					count = PortRules.Components(width);
+			}
+			if (index < count)
+				return null;
+			return "starts at output '" + edge.FromPort + "', but node '" + node.Id + "' (" + def.Type + ") only has " + string.Join(", ", def.Outputs.Take(count).Select(p => p.Name)) + " because its input carries a " + width + ": remove that wire, or feed the node something wider.";
 		}
 
 		// False when either end is missing or its type is unknown (those are other checks' business).

@@ -36,6 +36,13 @@ namespace tShader.Core.Codegen
 				Values = { TextVal("name", "Color"), NumVal("value", 0, 0, 1, 1, 1, 1), NumVal("exposed", 0, 1, 1) },
 				Outputs = { Out("Out", PortType.Vec4, "{Param}") }
 			});
+			// P6f: the first property node that is not a scalar or a color. Exposed it is a float2 parameter (uName), unexposed the pair is baked in.
+			Add(new NodeDef {
+				Type = "Vector2", DisplayName = "Vector2", Category = "Input", IsProperty = true,
+				Info = "Two numbers, X and Y, in one value. Exposed works like on Float: on gives a live parameter (the preview panel shows an X slider and a Y slider, and your mod code gets a Vector2 field), off bakes the pair into the shader. Click the value row to type both numbers, separated by a comma or a space, for example 0.5, 0.5. Plug Out into a two-number input such as Tiling, Offset, Center or the ranges of Remap.",
+				Values = { TextVal("name", "Vec"), NumVal("value", 0, 0, 0, 0), NumVal("exposed", 0, 1, 1) },
+				Outputs = { Out("Out", PortType.Vec2, "{Param}") }
+			});
 			Add(new NodeDef {
 				Type = "Time", DisplayName = "Time", Category = "Input",
 				Info = "Seconds since the shader started, as one float (the game sets it as globalTime). Use it to animate: multiply it first to change the speed, then feed it into Sine, or into the Rotation of Rotate UV.",
@@ -98,6 +105,15 @@ namespace tShader.Core.Codegen
 				Inputs = { In("In", PortType.Dynamic, "0"), In("Min", PortType.Float, "0"), In("Max", PortType.Float, "1") },
 				Outputs = { Out("Out", PortType.Dynamic, "clamp({In}, {Min}, {Max})") }
 			});
+			// P6f: Unity's Remap, OutMin + (In - InMin) * (OutMax - OutMin) / (InMax - InMin). The scale is worked out once in {id}_k (sub, sub, rcp, mul = 4 slots),
+			// then every channel costs a sub and a mad, counted once: about 5 in all (approximate like every cost). InMin equal to InMax divides by zero and is not guarded.
+			Add(new NodeDef {
+				Type = "Remap", DisplayName = "Remap", Category = "Math", Arithmetic = 5,
+				Info = "Moves a value from one range to another: In = InMin becomes OutMin and In = InMax becomes OutMax, with everything between scaled in step. With the defaults it turns -1 to 1 into 0 to 1, so Sine into Remap gives a wave between 0 and 1 (In 0.5 gives 0.75). The two ranges are two-number inputs, (min, max); wire a Vector2 into them or type them in the boxes. Do not give InMin and InMax the same number, because that divides by zero.",
+				Inputs = { In("In", PortType.Dynamic, "0"), In("InMinMax", PortType.Vec2, "float2(-1, 1)"), In("OutMinMax", PortType.Vec2, "float2(0, 1)") },
+				Pre = { "float2 {id}_i = {InMinMax};", "float2 {id}_o = {OutMinMax};", "float {id}_k = ({id}_o.y - {id}_o.x) / ({id}_i.y - {id}_i.x);" },
+				Outputs = { Out("Out", PortType.Dynamic, "{id}_o.x + ({In} - {id}_i.x) * {id}_k") }
+			});
 			Add(new NodeDef {
 				Type = "Sine", DisplayName = "Sine", Category = "Math", Arithmetic = 8,
 				Info = "The sine of In (in radians), a smooth wave between -1 and 1. Time into Sine gives a back and forth motion. To turn the wave into 0 to 1, multiply it by 0.5 and add 0.5. This is one of the more expensive nodes, so use it sparingly.",
@@ -118,6 +134,14 @@ namespace tShader.Core.Codegen
 				Info = "Multiplies UV by Tiling, then adds Offset. Tiling above 1 repeats the texture and below 1 zooms in; Offset slides it sideways or up and down. Connect the result to a Texture Sample UV.",
 				Inputs = { In("UV", PortType.Vec2, "coords"), In("Tiling", PortType.Vec2, "float2(1, 1)"), In("Offset", PortType.Vec2, "float2(0, 0)") },
 				Outputs = { Out("Out", PortType.Vec2, "{UV} * {Tiling} + {Offset}") }
+			});
+			// P6g: one channel per output. The expressions here only document what is emitted: the emitter swizzles the input itself (HlslEmitter.ChannelExpression),
+			// because the swizzle depends on the input's width. Costs nothing: a swizzle is free.
+			Add(new NodeDef {
+				Type = "Split", DisplayName = "Split", Category = "Channel", SplitsInput = true,
+				Info = "Splits a value into its channels, one float each: R, G, B and A, the same names Texture Sample uses. Only the channels the input really has are shown: a Color or Vec4 gives four, a Vec3 three, a Vec2 two and a Float one; with nothing connected all four show and each reads as the typed default. If you connect something narrower, the wires that left the channels that went away are removed (one Ctrl+Z puts them back). Use it to take the red channel as a mask, or the X of a UV on its own.",
+				Inputs = { In("In", PortType.Dynamic, "0") },
+				Outputs = { Out("R", PortType.Float, "{In}.x"), Out("G", PortType.Float, "{In}.y"), Out("B", PortType.Float, "{In}.z"), Out("A", PortType.Float, "{In}.w") }
 			});
 			// The template epilogue (outColor * outAlpha) costs 1 slot; the estimator in P2c adds it once.
 			Add(new NodeDef {

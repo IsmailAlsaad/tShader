@@ -1,10 +1,10 @@
 # CODEBASE INDEX - tShader
-generated 2026-12-06 | 54 .cs files | regenerate: `python index_codebase.py` (project root)
+generated 2026-12-06 | 55 .cs files | regenerate: `python index_codebase.py` (project root)
 
 Legend: `+` public `#` protected `~` internal | s=static ab=abstract v=virtual ov=override c=const | `Name(Types)` method, `Name:Type` field/prop | `uses:` other project types used in file | `ns!=X` namespace differs from folder path (matters for `using`) | no line numbers: grep the name | private members and SetDefaults/SetStaticDefaults omitted
 
 ## Most-referenced types (files referencing them)
-GraphModel(20) GraphNode(19) NodeDef(17) NodeTable(16) NodeValue(10) DevToolGuard(10) ValueDef(8) PortType(8) PortRules(8) PortDef(8) NodeValueReader(8) GraphEdge(8) UiDraw(7) UiSoundKind(6) UiSound(6) TextInputResult(6) NodeTableSystem(6) NameRules(6) GraphJson(6) EditorControls(6)
+GraphModel(21) GraphNode(20) NodeDef(18) NodeTable(17) NodeValue(10) DevToolGuard(10) PortType(9) PortRules(9) PortDef(9) GraphEdge(9) ValueDef(8) NodeValueReader(8) UiDraw(7) UiSoundKind(6) UiSound(6) TextInputResult(6) NodeTableSystem(6) NameRules(6) GraphJson(6) EditorControls(6)
 
 ## Inheritance
 Project bases -> derived:
@@ -100,7 +100,7 @@ tModLoader/other bases -> project types:
   class ValueDef
     +Key:string +IsText:bool +TextDefault:string +NumberDefaults:List<float> +Min:float +Max:float +Hidden:bool
   class NodeDef
-    +Type:string +DisplayName:string +Category:string +Info:string +Inputs:List<PortDef> +Outputs:List<PortDef> +Values:List<ValueDef> +Pre:List<string> +IsProperty:bool +IsOutput:bool +Arithmetic:int +Textures:int +ShownValues:int
+    +Type:string +DisplayName:string +Category:string +Info:string +Inputs:List<PortDef> +Outputs:List<PortDef> +Values:List<ValueDef> +Pre:List<string> +IsProperty:bool +IsOutput:bool +SplitsInput:bool +Arithmetic:int +Textures:int +ShownValues:int
 **NodeTable.cs** uses: NodeDef, PortDef, PortType, TextureSlots, ValueDef
   class NodeTable
     +All:IReadOnlyList<NodeDef> +Get(string)
@@ -116,6 +116,9 @@ tModLoader/other bases -> project types:
 **PortDefaults.cs** uses: GraphNode, NodeValue, NodeValueReader, PortDef, PortRules
   class PortDefaults
     +KeyOf(PortDef) +IsKey(string) +PortOf(string) +TryLiteral(PortDef,out List<float>) +Typed(GraphNode,PortDef) +Effective(GraphNode,PortDef) +Set(GraphNode,PortDef,List<float>) +Clear(GraphNode,PortDef) +Same(List<float>,List<float>) +Parse(string,int,out List<float>)
+**SplitWidths.cs** uses: GraphEdge, GraphModel, GraphNode, NodeDef, NodeTable, PortDef, PortRules, PortType
+  class SplitWidths
+    +Counts(GraphModel,NodeTable)
 **TextureSlots.cs** uses: GraphModel, GraphNode, NodeDef, NodeTable, NodeValueReader
   class TextureSlotMap
     +SlotOf:Dictionary<string, int> +FileOf:SortedDictionary<int, string> +Errors:List<string>
@@ -214,7 +217,7 @@ tModLoader/other bases -> project types:
     +UndoCount:int +RedoCount:int +Reset(GraphModel) +Commit(GraphModel,int) +TryUndo(out GraphModel) +TryRedo(out GraphModel)
 **EditorLayout.cs** uses: EditorControls, GraphEdge, GraphModel, GraphNode, NodeDef, NodeTable, PortType
   class EditorLayout
-    +Rows(NodeDef) +Size(NodeDef) +RowTop(GraphNode,int) +InputPort(GraphNode,int) +OutputPort(GraphNode,int) +ValueTop(GraphNode,NodeDef,int) +Contains(GraphNode,NodeDef,Vector2) +NodesById(GraphModel) +EdgeEnds(Dictionary<string, GraphNode>,NodeTable,GraphEdge,out Vector2,out Vector2,out PortType) +WirePoints(Vector2,Vector2) +FindPort(GraphModel,NodeTable,Vector2,float,bool?,GraphNode,out GraphNode,out int,out bool) +HitEdge(GraphModel,NodeTable,Vector2,float) +EdgesInBox(GraphModel,NodeTable,Vector2,Vector2)
+    +Rows(NodeDef) +Size(NodeDef) +OutputCounts:Dictionary<string, int> +OutputCount(GraphNode,NodeDef) +Rows(GraphNode,NodeDef) +Size(GraphNode,NodeDef) +RowTop(GraphNode,int) +InputPort(GraphNode,int) +OutputPort(GraphNode,int) +ValueTop(GraphNode,NodeDef,int) +Contains(GraphNode,NodeDef,Vector2) +NodesById(GraphModel) +EdgeEnds(Dictionary<string, GraphNode>,NodeTable,GraphEdge,out Vector2,out Vector2,out PortType) +WirePoints(Vector2,Vector2) +FindPort(GraphModel,NodeTable,Vector2,float,bool?,GraphNode,out GraphNode,out int,out bool) +HitEdge(GraphModel,NodeTable,Vector2,float) +EdgesInBox(GraphModel,NodeTable,Vector2,Vector2)
 **EditorMenus.cs** uses: EditorControls, GraphFileEntry, NodeDef, TextInputResult, UiDraw, UiSound, UiSoundKind, UiTextInput
   enum MenuKind
     {None, Search, Node, Info, Rename, SaveAs, Open}
@@ -228,20 +231,20 @@ tModLoader/other bases -> project types:
       +Def:NodeDef +Category:string +Count:int +First:NodeDef
     class OpenRow
       +Header:bool +Text:string +RelativePath:string
-**EditorPanel.cs** uses: ColorPickResult, DevToolGuard, EditorClipboard, EditorColorPicker, EditorControls, EditorFloatProps, EditorLayout, EditorMenus, EditorSystem, EditorValueEdit, GraphCostResult, GraphEdge, GraphEditing, GraphModel, GraphNode, MenuKind, MenuResult, MenuResultKind, NodeDef, NodeTable, NodeTableSystem, NodeValueReader, PortDef, PortRules, PortType, PreviewSystem, PropsResult, TextInputResult, TextureSlotMap, TextureSlots, UiDraw, UiOcclusion, UiSound, UiSoundKind, UiSpace, ValueDef, ValueEditKind
+**EditorPanel.cs** uses: ColorPickResult, DevToolGuard, EditorClipboard, EditorColorPicker, EditorControls, EditorFloatProps, EditorLayout, EditorMenus, EditorSystem, EditorValueEdit, GraphCostResult, GraphEdge, GraphEditing, GraphModel, GraphNode, MenuKind, MenuResult, MenuResultKind, NodeDef, NodeTable, NodeTableSystem, NodeValueReader, PortDef, PortRules, PortType, PreviewSystem, PropsResult, SplitWidths, TextInputResult, TextureSlotMap, TextureSlots, UiDraw, UiOcclusion, UiSound, UiSoundKind, UiSpace, ValueDef, ValueEditKind
   class EditorPanel
     +Controls:EditorControls +Draw(EditorSystem,SpriteBatch)
-**EditorSystem.cs** uses: CrashGuard, DevToolGuard, EditorClipboard, EditorHistory, EditorPanel, ExportOutcome, GraphCost, GraphCostResult, GraphEmbed, GraphFileEntry, GraphFolders, GraphJson, GraphLoadResult, GraphLoader, GraphModel, GraphNode, GraphSignature, ModExporter, ModSourceFinder, NodeTable, NodeTableSystem, NodeValue, NodeValueReader, PreviewSystem, ShaderWatcher, TextureSlotMap, TextureSlots, UiSound, UiSoundKind
+**EditorSystem.cs** uses: CrashGuard, DevToolGuard, EditorClipboard, EditorHistory, EditorPanel, ExportOutcome, GraphCost, GraphCostResult, GraphEditing, GraphEmbed, GraphFileEntry, GraphFolders, GraphJson, GraphLoadResult, GraphLoader, GraphModel, GraphNode, GraphSignature, ModExporter, ModSourceFinder, NodeTable, NodeTableSystem, NodeValue, NodeValueReader, PreviewSystem, ShaderWatcher, TextureSlotMap, TextureSlots, UiSound, UiSoundKind
   class EditorSystem : ModSystem
     +Visible:bool +Graph:GraphModel +SourceName:string +LastMessage:string +LastOk:bool +TextCaptured:bool +Clipboard:EditorClipboard +History:EditorHistory +SavedName:string +ConfirmPending:bool +Guard:CrashGuard +Load()[ov] +Unload()[ov] +Toggle() +Show() +Hide() +RunCommand(string) +New() +Open(string) +IsUnsaved() +DefaultSaveName:string +CheckSaveName(string) +Save(string) +ListGraphFiles() +MarkChanged() +RefreshPreview() +NoteMoved() +CommitHistory() +Undo() +Redo() +SetMessage(string,bool) +IsDirty(NodeTable) +GetCost(NodeTable) +GetTextureSlots(NodeTable) +SetTextureFile(GraphNode,string) +ImportCheck() +Import(string) +Export(string) +Compile() +PostUpdateInput()[ov] +ModifyInterfaceLayers(List<GameInterfaceLayer>)[ov]
 **EditorValueEdit.cs** uses: EditorControls, EditorLayout, GraphEditing, GraphModel, GraphNode, NodeDef, NodeTable, NodeValueReader, PortDef, PortDefaults, PortRules, TextInputResult, UiDraw, UiTextInput, ValueDef
   enum ValueEditKind
-    {None, Text, Number, Toggle, Step, Color, File, InputDefault}
+    {None, Text, Number, Toggle, Step, Color, File, InputDefault, Vector}
   class EditorValueEdit
     +Active:bool +Node:GraphNode +Key:string +Kind:ValueEditKind +Summary:string +KindOf(NodeDef,ValueDef,bool) +Field(GraphNode,NodeDef,int) +LoadButton(GraphNode,NodeDef,int) +ClearButton(GraphNode,NodeDef,int) +ActiveField(NodeTable) +RowAt(GraphNode,NodeDef,Vector2) +Display(GraphNode,NodeDef,ValueDef,ValueEditKind) +Begin(GraphNode,NodeDef,ValueDef,ValueEditKind) +Cycle(GraphNode,NodeDef,ValueDef,ValueEditKind) +Cancel() +Update() +DrawField(SpriteBatch,Rectangle,float) +Finish(GraphModel,NodeTable,GraphEditing,out bool) +InputBox(GraphNode,NodeDef,int,string) +IsWired(GraphModel,GraphNode,PortDef) +CanEditInput(PortDef) +ChipText(PortDef) +InputText(GraphNode,PortDef,out bool) +IsEditingInput(GraphNode,PortDef) +InputBoxHit(GraphModel,NodeTable,Vector2,GraphNode,out int) +BeginInput(GraphNode,NodeDef,PortDef) +ResetInput(GraphNode,PortDef)
-**GraphEditing.cs** uses: ClipEdge, ClipNode, EditorClipboard, GraphEdge, GraphModel, GraphNode, NameRules, NodeDef, NodeTable, NodeValue, NodeValueReader, PortRules, ValueDef
+**GraphEditing.cs** uses: ClipEdge, ClipNode, EditorClipboard, GraphEdge, GraphModel, GraphNode, NameRules, NodeDef, NodeTable, NodeValue, NodeValueReader, PortRules, SplitWidths, ValueDef
   class GraphEditing
-    +EdgeInto(GraphModel,string,string) +CanConnect(GraphModel,NodeTable,GraphNode,int,GraphNode,int) +Connect(GraphModel,GraphNode,string,GraphNode,string) +RemoveNode(GraphModel,GraphNode) +HasPropertyName(NodeDef) +Rename(GraphModel,NodeTable,GraphNode,string) +Copy(GraphModel,NodeTable,IEnumerable<GraphNode>,out int) +Paste(GraphModel,NodeTable,EditorClipboard,Vector2) +AddNode(GraphModel,NodeTable,NodeDef,Vector2)
+    +EdgeInto(GraphModel,string,string) +CanConnect(GraphModel,NodeTable,GraphNode,int,GraphNode,int) +Connect(GraphModel,GraphNode,string,GraphNode,string) +RemoveNode(GraphModel,GraphNode) +PruneSplitWires(GraphModel,NodeTable) +HasPropertyName(NodeDef) +Rename(GraphModel,NodeTable,GraphNode,string) +Copy(GraphModel,NodeTable,IEnumerable<GraphNode>,out int) +Paste(GraphModel,NodeTable,EditorClipboard,Vector2) +AddNode(GraphModel,NodeTable,NodeDef,Vector2)
 
 ### Preview/
 **PreviewPanel.cs** uses: DevToolGuard, HexColor, PreviewParam, PreviewSystem, ShaderHelper, ShaderWatcher, TextInputResult, UiDraw, UiOcclusion, UiSound, UiSoundKind, UiSpace, UiTextInput
@@ -266,5 +269,5 @@ tModLoader/other bases -> project types:
 - Localization/: en-US_Mods.tShader.hjson
 - Properties/: launchSettings.json
 - docs/: ROADMAP.md, SHADER_CONTRACT.md, TUTORIAL.md
-- docs/TestGraphs/: bad_structure.json, bad_types.json, clamp.json, cycle.json, dissolve.json, dissolve_noise.json, input_defaults.json, kitchen_sink.json, missing_input.json, mixed_width.json, over_budget.json, roundtrip.json, tutorial.json, two_outputs.json, types_ok.json, unsupported_node.json
+- docs/TestGraphs/: bad_structure.json, bad_types.json, clamp.json, cycle.json, dissolve.json, dissolve_noise.json, input_defaults.json, kitchen_sink.json, missing_input.json, mixed_width.json, over_budget.json, roundtrip.json, split.json, tutorial.json, two_outputs.json, types_ok.json, unsupported_node.json, vector_remap.json
 - tools/: patch_engine.ps1

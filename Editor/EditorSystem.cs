@@ -295,10 +295,23 @@ namespace tShader.Editor
 		// Call after any change that can alter the generated shader (wires, nodes). Moving a node is not one.
 		public void MarkChanged()
 		{
+			PruneSplitWires();
 			version++;
 			editCount++;
 			historyPending = true;
 			SyncPreviewValues();
+		}
+
+		// P6g: whatever the edit was, a Split may now have fewer outputs than before. The wires that left the outputs that went away are removed here,
+		// before the undo step is recorded, so the edit and the removal are one step (Ctrl+Z puts both back).
+		private void PruneSplitWires()
+		{
+			NodeTable table = ModContent.GetInstance<NodeTableSystem>().Table;
+			if (Graph == null || table == null)
+				return;
+			int removed = new GraphEditing().PruneSplitWires(Graph, table);
+			if (removed > 0)
+				SetMessage(removed == 1 ? "1 wire was removed: it left a Split output that no longer exists (its input got narrower). Ctrl+Z brings it back." : removed + " wires were removed: they left Split outputs that no longer exist (their input got narrower). Ctrl+Z brings them back.", true);
 		}
 
 		// P4b4b: a value that is still being edited (the color picker while a slider is dragged) reaches the live preview without recording an undo step;

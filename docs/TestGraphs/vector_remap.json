@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "name": "VectorRemapTest",
+  "profile": "ps_3_0",
+  "nodes": [
+    {
+      "id": "n1",
+      "type": "UV",
+      "x": 0,
+      "y": 0,
+      "values": []
+    },
+    {
+      "id": "n2",
+      "type": "Vector2",
+      "x": 0,
+      "y": 120,
+      "values": [
+        {
+          "key": "name",
+          "text": "Tiling"
+        },
+        {
+          "key": "value",
+          "numbers": [
+            2,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n3",
+      "type": "TilingOffset",
+      "x": 220,
+      "y": 40,
+      "values": []
+    },
+    {
+      "id": "n4",
+      "type": "TextureSample",
+      "x": 460,
+      "y": 40,
+      "values": []
+    },
+    {
+      "id": "n5",
+      "type": "Vector2",
+      "x": 460,
+      "y": 330,
+      "values": [
+        {
+          "key": "name",
+          "text": "InRange"
+        },
+        {
+          "key": "value",
+          "numbers": [
+            0.2,
+            0.8
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n6",
+      "type": "Remap",
+      "x": 740,
+      "y": 120,
+      "values": []
+    },
+    {
+      "id": "n8",
+      "type": "Remap",
+      "x": 740,
+      "y": 330,
+      "values": []
+    },
+    {
+      "id": "n7",
+      "type": "Output",
+      "x": 1000,
+      "y": 120,
+      "values": []
+    }
+  ],
+  "edges": [
+    {
+      "fromNode": "n1",
+      "fromPort": "Out",
+      "toNode": "n3",
+      "toPort": "UV"
+    },
+    {
+      "fromNode": "n2",
+      "fromPort": "Out",
+      "toNode": "n3",
+      "toPort": "Tiling"
+    },
+    {
+      "fromNode": "n3",
+      "fromPort": "Out",
+      "toNode": "n4",
+      "toPort": "UV"
+    },
+    {
+      "fromNode": "n4",
+      "fromPort": "RGBA",
+      "toNode": "n6",
+      "toPort": "In"
+    },
+    {
+      "fromNode": "n5",
+      "fromPort": "Out",
+      "toNode": "n6",
+      "toPort": "InMinMax"
+    },
+    {
+      "fromNode": "n6",
+      "fromPort": "Out",
+      "toNode": "n7",
+      "toPort": "Color"
+    },
+    {
+      "fromNode": "n4",
+      "fromPort": "R",
+      "toNode": "n8",
+      "toPort": "In"
+    },
+    {
+      "fromNode": "n8",
+      "fromPort": "Out",
+      "toNode": "n7",
+      "toPort": "Alpha"
+    }
+  ]
+}

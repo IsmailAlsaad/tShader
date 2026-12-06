@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "name": "SplitTest",
+  "profile": "ps_3_0",
+  "nodes": [
+    {
+      "id": "n1",
+      "type": "Color",
+      "x": 0,
+      "y": 0,
+      "values": [
+        {
+          "key": "name",
+          "text": "Tint"
+        },
+        {
+          "key": "value",
+          "numbers": [
+            1,
+            0.5,
+            0.25,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n2",
+      "type": "Split",
+      "x": 260,
+      "y": 0,
+      "values": []
+    },
+    {
+      "id": "n4",
+      "type": "UV",
+      "x": 0,
+      "y": 220,
+      "values": []
+    },
+    {
+      "id": "n3",
+      "type": "Split",
+      "x": 260,
+      "y": 220,
+      "values": []
+    },
+    {
+      "id": "n6",
+      "type": "Multiply",
+      "x": 520,
+      "y": 60,
+      "values": []
+    },
+    {
+      "id": "n5",
+      "type": "Multiply",
+      "x": 520,
+      "y": 240,
+      "values": []
+    },
+    {
+      "id": "n7",
+      "type": "Output",
+      "x": 780,
+      "y": 120,
+      "values": []
+    }
+  ],
+  "edges": [
+    {
+      "fromNode": "n1",
+      "fromPort": "Out",
+      "toNode": "n2",
+      "toPort": "In"
+    },
+    {
+      "fromNode": "n4",
+      "fromPort": "Out",
+      "toNode": "n3",
+      "toPort": "In"
+    },
+    {
+      "fromNode": "n3",
+      "fromPort": "R",
+      "toNode": "n6",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n2",
+      "fromPort": "G",
+      "toNode": "n6",
+      "toPort": "B"
+    },
+    {
+      "fromNode": "n2",
+      "fromPort": "A",
+      "toNode": "n5",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n3",
+      "fromPort": "G",
+      "toNode": "n5",
+      "toPort": "B"
+    },
+    {
+      "fromNode": "n6",
+      "fromPort": "Out",
+      "toNode": "n7",
+      "toPort": "Color"
+    },
+    {
+      "fromNode": "n5",
+      "fromPort": "Out",
+      "toNode": "n7",
+      "toPort": "Alpha"
+    }
+  ]
+}

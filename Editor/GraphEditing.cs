@@ -68,6 +68,34 @@ namespace tShader.Editor
 			graph.Nodes.Remove(node);
 		}
 
+		// P6g: a Split has as many outputs as its input is wide, so wiring in something narrower (or removing a wire further up) can take outputs away.
+		// Removes the wires that start at an output that no longer exists and returns how many. A removed wire can narrow a Split further down the graph,
+		// so it repeats until nothing changes. The caller records the undo step (EditorSystem.MarkChanged does), so the edit and the removal are one step.
+		public int PruneSplitWires(GraphModel graph, NodeTable table)
+		{
+			int removed = 0;
+			for (int pass = 0; pass < 32; pass++) {
+				Dictionary<string, int> counts = new SplitWidths().Counts(graph, table);
+				if (counts.Count == 0)
+					return removed;
+				int before = removed;
+				graph.Edges.RemoveAll(edge => {
+					if (edge == null || edge.FromNode == null || !counts.TryGetValue(edge.FromNode, out int live))
+						return false;
+					GraphNode from = graph.Nodes.FirstOrDefault(n => n != null && n.Id == edge.FromNode);
+					NodeDef def = from == null ? null : table.Get(from.Type);
+					int index = def == null ? -1 : def.Outputs.FindIndex(p => p.Name == edge.FromPort);
+					if (index < live)
+						return false;
+					removed++;
+					return true;
+				});
+				if (removed == before)
+					break;
+			}
+			return removed;
+		}
+
 		// Float and Color nodes carry a property name (their "name" value); Rename edits that. Every other node gets a display label.
 		public bool HasPropertyName(NodeDef def)
 		{

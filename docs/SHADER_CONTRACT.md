@@ -1,4 +1,4 @@
-﻿# tShader Shader Contract v1.1
+﻿# tShader Shader Contract v1.2
 
 Locked in P0c. Generated shaders in other mods rely on this: change it only through a roadmap patch. Based on what P0b proved in game and on Luminance's conventions (study only, no dependency).
 
@@ -30,7 +30,7 @@ Locked in P0c. Generated shaders in other mods rely on this: change it only thro
 | `globalTime` | float | Seconds: `Main.timeForVisualEffects / 60`. Set automatically by `ShaderHelper`. |
 | `textureSizeN` | float2 | Pixel size of the texture in slot N. Set automatically with the texture. |
 | `uImage1` .. `uImage3` | sampler | Extra textures in slots s1..s3 (MVP limit: 3 extra). |
-| `u<Name>` | float / float2 / float4 | One per graph property. Property "Tint" becomes `uTint`. Color properties are float4. |
+| `u<Name>` | float / float2 / float4 | One per graph property. Property "Tint" becomes `uTint`. Color properties are float4. Vector2 properties (v1.2, additive) are float2 and become a `Vector2` field in the exported stub. |
 
 ## Embedded graph (v1.1, P5a)
 - Every generated `.fx` ends with the graph it came from, as comment lines: a note, `// @@TSHADER_GRAPH_BEGIN@@`, the canonical graph JSON (each line after `// `), `// @@TSHADER_GRAPH_END@@`. Comment lines only, so the shader depends on nothing and fxc ignores them. The Import button (P5c) reads it back; a file without the block cannot be imported.

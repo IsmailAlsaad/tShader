@@ -51,6 +51,9 @@ namespace tShader.Core.Codegen
 		public bool IsProperty { get; set; }
 		// The single sink node: no outputs, its Pre lines define outColor and outAlpha.
 		public bool IsOutput { get; set; }
+		// P6g (Split): the node has one Dynamic input and its outputs are the channels of that input, in order. Only as many outputs are live as the
+		// input has components (Vec4 four, Vec3 three, Vec2 two, Float one); an unconnected input keeps all of them. See SplitWidths.
+		public bool SplitsInput { get; set; }
 		// Approximate cost in instruction slots (see the P2 notes in docs/ROADMAP.md).
 		public int Arithmetic { get; set; }
 		public int Textures { get; set; }

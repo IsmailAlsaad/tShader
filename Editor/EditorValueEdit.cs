@@ -26,7 +26,9 @@ namespace tShader.Editor
 		// P4b4c: the Texture Sample node's texture file, picked with the file dialog (Load... button) or cleared (x button)
 		File,
 		// P6j: the numbers typed into the box next to an input that has no wire (key in.<Port>); the box is not a row of the node
-		InputDefault
+		InputDefault,
+		// P6f: the two numbers of the Vector2 node's value, typed in one field as X, Y (comma or space between, the same rule as the input boxes)
+		Vector
 	}
 
 	// P4b4a: editing the values shown inside a node. Pure editing logic and the one text field; EditorPanel decides when a click reaches it.
@@ -65,6 +67,8 @@ namespace tShader.Editor
 			}
 			if (value.NumberDefaults != null && value.NumberDefaults.Count == 4 && value.Key == "value")
 				return ValueEditKind.Color;
+			if (value.NumberDefaults != null && value.NumberDefaults.Count == 2 && value.Key == "value")
+				return ValueEditKind.Vector;
 			if (value.NumberDefaults == null || value.NumberDefaults.Count != 1)
 				return ValueEditKind.None;
 			if (value.Key == "exposed")
@@ -141,7 +145,10 @@ namespace tShader.Editor
 				start = reader.Text(node, def, value.Key);
 			else {
 				List<float> numbers = reader.Numbers(node, def, value.Key);
-				start = numbers.Count > 0 ? Format(numbers[0]) : "0";
+				if (kind == ValueEditKind.Vector)
+					start = string.Join(", ", numbers.Select(n => n.ToString("0.######", CultureInfo.InvariantCulture)));
+				else
+					start = numbers.Count > 0 ? Format(numbers[0]) : "0";
 			}
 			input.Begin(start);
 		}
@@ -231,6 +238,16 @@ namespace tShader.Editor
 			ValueDef value = def.Values.FirstOrDefault(v => v.Key == Key);
 			if (value == null)
 				return "Unknown value.";
+			if (Kind == ValueEditKind.Vector) {
+				string vectorProblem = portDefaults.Parse(input.Text, value.NumberDefaults.Count, out List<float> parsed);
+				if (vectorProblem != null)
+					return vectorProblem;
+				changed = !portDefaults.Same(reader.Numbers(Node, def, Key), parsed);
+				if (changed)
+					reader.SetNumbers(Node, Key, parsed);
+				Summary = Node.Id + ": " + Key + " = " + string.Join(", ", parsed.Select(Format)) + ".";
+				return null;
+			}
 			string typed = input.Text.Trim();
 			if (!float.TryParse(typed, NumberStyles.Float, CultureInfo.InvariantCulture, out float number) || float.IsNaN(number) || float.IsInfinity(number))
 				return "Not a number: " + input.Text.Trim();

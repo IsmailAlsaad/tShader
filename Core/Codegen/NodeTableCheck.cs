@@ -40,6 +40,8 @@ namespace tShader.Core.Codegen
 					problems.Add(label + " has a Dynamic output but no Dynamic input to take its width from.");
 				if (def.IsProperty)
 					CheckPropertyShape(def, label, problems);
+				if (def.SplitsInput)
+					CheckSplitShape(def, label, problems);
 
 				foreach (string line in def.Pre)
 					CheckTemplate(line, def, tokens, label + " Pre", problems);
@@ -121,6 +123,17 @@ namespace tShader.Core.Codegen
 				problems.Add(label + " is a property node and needs values 'name' (text), 'value' (numbers) and 'exposed' (one number).");
 			if (def.Outputs.Count != 1)
 				problems.Add(label + " is a property node and needs exactly one output.");
+		}
+
+		// P6g: a node whose outputs follow its input's width has exactly one input (Dynamic) and one to four Float outputs, the channels in order.
+		private void CheckSplitShape(NodeDef def, string label, List<string> problems)
+		{
+			if (def.Inputs.Count != 1 || def.Inputs[0].Type != PortType.Dynamic)
+				problems.Add(label + " splits its input, so it needs exactly one input and that input must be Dynamic.");
+			if (def.Outputs.Count < 1 || def.Outputs.Count > 4 || def.Outputs.Any(p => p.Type != PortType.Float))
+				problems.Add(label + " splits its input, so it needs one to four Float outputs (the channels, in order).");
+			if (def.IsProperty || def.IsOutput || def.Pre.Count > 0)
+				problems.Add(label + " splits its input, so it cannot be a property node, the Output node or have Pre lines.");
 		}
 
 		// Every {token} must be a known token and every brace must pair up.
