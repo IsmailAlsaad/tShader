@@ -105,7 +105,7 @@ namespace tShader.Editor
 		public float InputBoxHeight => 16f;
 		public float InputBoxMinWidth => 26f;
 		public float InputBoxPad => 6f;
-		public float InputBoxOverlap => 6f;
+		public float InputBoxOverlap => -6f;
 		public float InputBoxTextTop => 2f;
 		public Color InputBoxDefaultText => new Color(140, 148, 172);
 		public Color InputBoxTypedText => new Color(240, 214, 140);

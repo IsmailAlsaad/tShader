@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Terraria;
 using tShader.Common;
 using tShader.Core.Codegen;
 using tShader.Core.Graph;
