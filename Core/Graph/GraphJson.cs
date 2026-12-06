@@ -40,8 +40,13 @@ namespace tShader.Core.Graph
 				graph.Nodes ??= new List<GraphNode>();
 				graph.Edges ??= new List<GraphEdge>();
 				foreach (GraphNode node in graph.Nodes) {
-					if (node != null)
-						node.Values ??= new List<NodeValue>();
+					if (node == null)
+						continue;
+					node.Values ??= new List<NodeValue>();
+					// P6i: Saturate was renamed Clamp. Every way a graph is read (file, Open, Import, undo) comes through here, so old files,
+					// old exported .fx graphs and old history all load as Clamp; its Min and Max fall back to 0 and 1, which is what saturate did.
+					if (node.Type == "Saturate")
+						node.Type = "Clamp";
 				}
 				return graph;
 			}

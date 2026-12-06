@@ -1,0 +1,162 @@
+{
+  "version": 1,
+  "name": "ClampTest",
+  "profile": "ps_3_0",
+  "nodes": [
+    {
+      "id": "n1",
+      "type": "UV",
+      "x": 0,
+      "y": 0,
+      "values": []
+    },
+    {
+      "id": "n2",
+      "type": "Float",
+      "x": 0,
+      "y": 140,
+      "values": [
+        {
+          "key": "name",
+          "text": "ClampMin"
+        },
+        {
+          "key": "value",
+          "numbers": [
+            0.25
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n3",
+      "type": "Float",
+      "x": 0,
+      "y": 280,
+      "values": [
+        {
+          "key": "name",
+          "text": "ClampMax"
+        },
+        {
+          "key": "value",
+          "numbers": [
+            0.75
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n4",
+      "type": "Clamp",
+      "x": 280,
+      "y": 60,
+      "values": []
+    },
+    {
+      "id": "n5",
+      "type": "TextureSample",
+      "x": 560,
+      "y": 60,
+      "values": [
+        {
+          "key": "slot",
+          "numbers": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n6",
+      "type": "Clamp",
+      "x": 840,
+      "y": 60,
+      "values": []
+    },
+    {
+      "id": "n7",
+      "type": "Time",
+      "x": 0,
+      "y": 440,
+      "values": []
+    },
+    {
+      "id": "n8",
+      "type": "Sine",
+      "x": 280,
+      "y": 440,
+      "values": []
+    },
+    {
+      "id": "n9",
+      "type": "Clamp",
+      "x": 560,
+      "y": 440,
+      "values": []
+    },
+    {
+      "id": "n10",
+      "type": "Output",
+      "x": 1120,
+      "y": 160,
+      "values": []
+    }
+  ],
+  "edges": [
+    {
+      "fromNode": "n1",
+      "fromPort": "Out",
+      "toNode": "n4",
+      "toPort": "In"
+    },
+    {
+      "fromNode": "n2",
+      "fromPort": "Out",
+      "toNode": "n4",
+      "toPort": "Min"
+    },
+    {
+      "fromNode": "n3",
+      "fromPort": "Out",
+      "toNode": "n4",
+      "toPort": "Max"
+    },
+    {
+      "fromNode": "n4",
+      "fromPort": "Out",
+      "toNode": "n5",
+      "toPort": "UV"
+    },
+    {
+      "fromNode": "n5",
+      "fromPort": "RGBA",
+      "toNode": "n6",
+      "toPort": "In"
+    },
+    {
+      "fromNode": "n6",
+      "fromPort": "Out",
+      "toNode": "n10",
+      "toPort": "Color"
+    },
+    {
+      "fromNode": "n7",
+      "fromPort": "Time",
+      "toNode": "n8",
+      "toPort": "In"
+    },
+    {
+      "fromNode": "n8",
+      "fromPort": "Out",
+      "toNode": "n9",
+      "toPort": "In"
+    },
+    {
+      "fromNode": "n9",
+      "fromPort": "Out",
+      "toNode": "n10",
+      "toPort": "Alpha"
+    }
+  ]
+}

@@ -107,7 +107,7 @@
     },
     {
       "id": "n11",
-      "type": "Saturate",
+      "type": "Clamp",
       "x": 720,
       "y": 300,
       "values": []
@@ -160,7 +160,7 @@
     },
     {
       "id": "n17",
-      "type": "Saturate",
+      "type": "Clamp",
       "x": 1680,
       "y": 360,
       "values": []

@@ -263,5 +263,5 @@ tModLoader/other bases -> project types:
 - Localization/: en-US_Mods.tShader.hjson
 - Properties/: launchSettings.json
 - docs/: ROADMAP.md, SHADER_CONTRACT.md, TUTORIAL.md
-- docs/TestGraphs/: bad_structure.json, bad_types.json, cycle.json, dissolve.json, dissolve_noise.json, kitchen_sink.json, missing_input.json, mixed_width.json, over_budget.json, roundtrip.json, tutorial.json, two_outputs.json, types_ok.json, unsupported_node.json
+- docs/TestGraphs/: bad_structure.json, bad_types.json, clamp.json, cycle.json, dissolve.json, dissolve_noise.json, kitchen_sink.json, missing_input.json, mixed_width.json, over_budget.json, roundtrip.json, tutorial.json, two_outputs.json, types_ok.json, unsupported_node.json
 - tools/: patch_engine.ps1

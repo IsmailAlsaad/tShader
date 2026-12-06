@@ -78,7 +78,7 @@
     },
     {
       "id": "n8",
-      "type": "Saturate",
+      "type": "Clamp",
       "x": 480,
       "y": 260,
       "values": []

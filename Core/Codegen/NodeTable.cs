@@ -89,12 +89,14 @@ namespace tShader.Core.Codegen
 				Inputs = { In("A", PortType.Dynamic, "1"), In("B", PortType.Dynamic, "1") },
 				Outputs = { Out("Out", PortType.Dynamic, "pow({A}, {B})") }
 			});
-			// Often folds into the previous instruction as a modifier, so 1 is an upper estimate.
+			// P6i: the old Saturate, now with a range. max + min = 2 slots (Saturate was counted 1 because it often folds into the
+			// previous instruction as a modifier; clamp(x, 0, 1) is always emitted as written, so a graph pays about 1 slot more per node).
+			// Min and Max are scalars, so they apply to every channel of In and no Dynamic width mixing arises.
 			Add(new NodeDef {
-				Type = "Saturate", DisplayName = "Saturate", Category = "Math", Arithmetic = 1,
-				Info = "Clamps In to the range 0 to 1. Put it after an Add or Multiply when a value could overshoot, and before the Output so colors stay in range.",
-				Inputs = { In("In", PortType.Dynamic, "0") },
-				Outputs = { Out("Out", PortType.Dynamic, "saturate({In})") }
+				Type = "Clamp", DisplayName = "Clamp", Category = "Math", Arithmetic = 2,
+				Info = "Limits In to the range from Min to Max: anything below Min becomes Min and anything above Max becomes Max. With the defaults, 0 and 1, it keeps a value inside 0 to 1, so put it after an Add or Multiply that could overshoot, and before the Output so colors stay in range. Min and Max are single floats that apply to every channel. Keep Min below Max. This node was called Saturate before, and old graphs that used it load as Clamp.",
+				Inputs = { In("In", PortType.Dynamic, "0"), In("Min", PortType.Float, "0"), In("Max", PortType.Float, "1") },
+				Outputs = { Out("Out", PortType.Dynamic, "clamp({In}, {Min}, {Max})") }
 			});
 			Add(new NodeDef {
 				Type = "Sine", DisplayName = "Sine", Category = "Math", Arithmetic = 8,
