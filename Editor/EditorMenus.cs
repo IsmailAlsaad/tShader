@@ -33,6 +33,8 @@ namespace tShader.Editor
 		Pick,
 		// "Rename" was chosen in the node menu: the panel opens the rename box
 		StartRename,
+		// P6e: "Properties" was chosen in a Float node's menu: the panel opens the Properties popup
+		Properties,
 		// Enter in the rename box (Text); the box stays open until the panel closes it or reports an error
 		Rename,
 		Delete,
@@ -73,6 +75,9 @@ namespace tShader.Editor
 		private string hint = "";
 		private string error;
 		private readonly string[] nodeItems = { "Rename", "Info", "Delete" };
+		// P6e: a node with a slider range (Float) also gets Properties
+		private readonly string[] nodeItemsRanged = { "Rename", "Properties", "Info", "Delete" };
+		private string[] Items => infoDef != null && infoDef.Values.Exists(v => v.Hidden && v.Key == "min") ? nodeItemsRanged : nodeItems;
 		// P6d2: the Info popup: the node's type (null for an unknown type), its wrapped paragraph and a dim line with ports and cost
 		private NodeDef infoDef;
 		private List<string> infoLines = new List<string>();
@@ -326,14 +331,15 @@ namespace tShader.Editor
 					}
 				}
 				else if (Kind == MenuKind.Node) {
-					for (int i = 0; i < nodeItems.Length; i++) {
+					string[] items = Items;
+					for (int i = 0; i < items.Length; i++) {
 						if (NodeRow(i).Contains(mouse.ToPoint())) {
-							if (i == 1) {
+							if (items[i] == "Info") {
 								OpenInfo();
 								lastMouse = mouse;
 								return result;
 							}
-							result.Kind = i == 0 ? MenuResultKind.StartRename : MenuResultKind.Delete;
+							result.Kind = items[i] == "Rename" ? MenuResultKind.StartRename : items[i] == "Properties" ? MenuResultKind.Properties : MenuResultKind.Delete;
 							Close();
 							return result;
 						}
@@ -359,11 +365,12 @@ namespace tShader.Editor
 			UiDraw.Fill(spriteBatch, new Rectangle(rect.X - 1, rect.Y - 1, rect.Width + 2, rect.Height + 2), controls.PanelBorder);
 			UiDraw.Fill(spriteBatch, rect, controls.MenuColor);
 			if (Kind == MenuKind.Node) {
-				for (int i = 0; i < nodeItems.Length; i++) {
+				string[] items = Items;
+				for (int i = 0; i < items.Length; i++) {
 					Rectangle row = NodeRow(i);
 					if (row.Contains(mouse.ToPoint()))
 						UiDraw.Fill(spriteBatch, row, controls.MenuHover);
-					UiDraw.Text(spriteBatch, nodeItems[i], new Vector2(row.X + 8, row.Y + 2), Color.White, 0.8f);
+					UiDraw.Text(spriteBatch, items[i], new Vector2(row.X + 8, row.Y + 2), Color.White, 0.8f);
 				}
 				return;
 			}
@@ -520,7 +527,7 @@ namespace tShader.Editor
 			}
 			else if (Kind == MenuKind.Node) {
 				width = controls.NodeMenuWidth;
-				height = pad * 2 + nodeItems.Length * controls.MenuItemHeight;
+				height = pad * 2 + Items.Length * controls.MenuItemHeight;
 			}
 			else if (Kind == MenuKind.Info) {
 				width = controls.InfoWidth;

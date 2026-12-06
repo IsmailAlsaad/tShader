@@ -12,5 +12,7 @@
 		public float[] Value;
 		public float[] Min;
 		public float[] Max;
+		// P6e: the range came from the node's own min and max (Properties), not from the automatic rule
+		public bool Ranged;
 	}
 }

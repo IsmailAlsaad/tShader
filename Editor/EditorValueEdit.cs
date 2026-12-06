@@ -103,7 +103,7 @@ namespace tShader.Editor
 		{
 			if (world.X < node.X || world.X > node.X + controls.NodeWidth)
 				return -1;
-			for (int i = 0; i < def.Values.Count; i++) {
+			for (int i = 0; i < def.ShownValues; i++) {
 				float top = layout.ValueTop(node, def, i);
 				if (world.Y >= top && world.Y < top + controls.ValueRowHeight)
 					return i;

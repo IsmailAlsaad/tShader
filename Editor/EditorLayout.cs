@@ -25,7 +25,7 @@ namespace tShader.Editor
 
 		public Vector2 Size(NodeDef def)
 		{
-			float values = def == null ? 0 : def.Values.Count;
+			float values = def == null ? 0 : def.ShownValues;
 			return new Vector2(controls.NodeWidth, controls.HeaderHeight + Rows(def) * controls.RowHeight + values * controls.ValueRowHeight + controls.NodeBottomPad);
 		}
 

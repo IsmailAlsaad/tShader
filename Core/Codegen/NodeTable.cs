@@ -26,8 +26,8 @@ namespace tShader.Core.Codegen
 		{
 			Add(new NodeDef {
 				Type = "Float", DisplayName = "Float", Category = "Input", IsProperty = true,
-				Info = "A single number. Give it a name and leave Exposed on: the shader then gets a parameter with that name that you can change live in the preview panel and from your mod's code, with no recompile. Turn Exposed off to bake the value into the shader as a constant.",
-				Values = { TextVal("name", "Value"), NumVal("value", 0, 0, 0), NumVal("exposed", 0, 1, 1) },
+				Info = "A single number. Give it a name and leave Exposed on: the shader then gets a parameter with that name that you can change live in the preview panel and from your mod's code, with no recompile. Turn Exposed off to bake the value into the shader as a constant. Right-click the node and choose Properties to set the range of its slider (this never changes the shader).",
+				Values = { TextVal("name", "Value"), NumVal("value", 0, 0, 0), NumVal("exposed", 0, 1, 1), HiddenNum("min", 0), HiddenNum("max", 0) },
 				Outputs = { Out("Out", PortType.Float, "{Param}") }
 			});
 			Add(new NodeDef {
@@ -151,6 +151,12 @@ namespace tShader.Core.Codegen
 		private ValueDef NumVal(string key, float min, float max, params float[] defaults)
 		{
 			return new ValueDef { Key = key, Min = min, Max = max, NumberDefaults = new List<float>(defaults) };
+		}
+
+		// P6e: an editor-only number (not drawn in the node, ignored by GraphSignature)
+		private ValueDef HiddenNum(string key, float defaultValue)
+		{
+			return new ValueDef { Key = key, Hidden = true, NumberDefaults = new List<float> { defaultValue } };
 		}
 	}
 }

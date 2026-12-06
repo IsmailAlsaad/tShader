@@ -72,6 +72,9 @@ namespace tShader.Editor
 		// P4b4b: the color picker popup of the Color node's value, and the reader that writes the live numbers into the node
 		private readonly EditorColorPicker colorPicker;
 		private readonly NodeValueReader colorReader = new NodeValueReader();
+		// P6e: the Float Properties popup, and the canvas rectangle of the last frame (so a popup opened from a menu result can place itself)
+		private readonly EditorFloatProps floatProps;
+		private Rectangle lastCanvasRect;
 		private readonly TextureSlots textureSlots = new TextureSlots();
 		// P4b4c: the slots of the graph being drawn (cached in EditorSystem), for the automatic slot rows
 		private TextureSlotMap slotMap;
@@ -106,6 +109,7 @@ namespace tShader.Editor
 			menus = new EditorMenus(Controls);
 			valueEdit = new EditorValueEdit(Controls, layout);
 			colorPicker = new EditorColorPicker(Controls);
+			floatProps = new EditorFloatProps(Controls);
 		}
 
 		public void Draw(EditorSystem editor, SpriteBatch spriteBatch)
@@ -135,6 +139,7 @@ namespace tShader.Editor
 				menus.Close();
 				valueEdit.Cancel();
 				AbortColorPicker(editor);
+				AbortFloatProps(editor);
 				editor.TextCaptured = false;
 				return;
 			}
@@ -163,13 +168,14 @@ namespace tShader.Editor
 			int h = (int)size.Y;
 			Rectangle panelRect = new Rectangle(x, y, w, h);
 			Rectangle canvasRect = new Rectangle(x + 1, y + 1 + c.TitleHeight, w - 2, h - 2 - c.TitleHeight - c.StatusHeight);
+			lastCanvasRect = canvasRect;
 			Rectangle statusRect = new Rectangle(x + 1, canvasRect.Bottom, w - 2, c.StatusHeight);
 			Vector2 canvasOrigin = new Vector2(canvasRect.X, canvasRect.Y);
 			Vector2 canvasSize = new Vector2(canvasRect.Width, canvasRect.Height);
 			Vector2 mouse = new Vector2(Main.mouseX, Main.mouseY);
 			// The preview panel draws above this window. While the cursor is over it this window sees no cursor and no click (a drag, a wire, a box or a color
 			// slider that already started goes on).
-			bool gestureRunning = movingPanel || resizing || panning || draggedNode != null || boxPending || boxActive || wiring || colorPicker.Dragging;
+			bool gestureRunning = movingPanel || resizing || panning || draggedNode != null || boxPending || boxActive || wiring || colorPicker.Dragging || floatProps.Dragging;
 			if (!gestureRunning && ModContent.GetInstance<UiOcclusion>().PreviewCovers(mouse)) {
 				mouse = new Vector2(-10000f, -10000f);
 				click = false;
@@ -180,6 +186,7 @@ namespace tShader.Editor
 			if (graph != shownGraph) {
 				shownGraph = graph;
 				AbortColorPicker(editor);
+				AbortFloatProps(editor);
 				selection.Clear();
 				selectedEdges.Clear();
 				draggedNode = null;
@@ -267,7 +274,7 @@ namespace tShader.Editor
 			Rectangle saveRect = new Rectangle(openRect.X - c.CanvasButtonGap - c.SaveButtonWidth, compileRect.Y, c.SaveButtonWidth, c.CanvasButtonHeight);
 			Rectangle exportRect = new Rectangle(saveRect.X - c.CanvasButtonGap - c.ExportButtonWidth, compileRect.Y, c.ExportButtonWidth, c.CanvasButtonHeight);
 			Rectangle importRect = new Rectangle(exportRect.X - c.CanvasButtonGap - c.ImportButtonWidth, compileRect.Y, c.ImportButtonWidth, c.CanvasButtonHeight);
-			bool overButtons = !movingPanel && !resizing && !colorPicker.Covers(mouse) && (compileRect.Contains(mouse.ToPoint()) || openRect.Contains(mouse.ToPoint()) || saveRect.Contains(mouse.ToPoint()) || exportRect.Contains(mouse.ToPoint()) || importRect.Contains(mouse.ToPoint()));
+			bool overButtons = !movingPanel && !resizing && !colorPicker.Covers(mouse) && !floatProps.Covers(mouse) && (compileRect.Contains(mouse.ToPoint()) || openRect.Contains(mouse.ToPoint()) || saveRect.Contains(mouse.ToPoint()) || exportRect.Contains(mouse.ToPoint()) || importRect.Contains(mouse.ToPoint()));
 			// P4b4a: the open value field. Enter accepts, Escape cancels, a click anywhere else accepts first, so Compile and every other control see the new value.
 			if (valueEdit.Active) {
 				if (table == null || !graph.Nodes.Contains(valueEdit.Node))
@@ -310,6 +317,28 @@ namespace tShader.Editor
 					}
 				}
 			}
+			// P6e: the open Properties popup (EditorFloatProps), handled like the color picker above: live edits, Enter or a click elsewhere accepts
+			// (one undo step), Escape restores. A click inside it never reaches the canvas.
+			if (floatProps.Active) {
+				if (!graph.Nodes.Contains(floatProps.Node))
+					floatProps.Close();
+				else {
+					PropsResult propsResult = floatProps.Update(mouse, left, click, rightClick, canvasRect);
+					if (propsResult == PropsResult.Live) {
+						WriteProps(editor);
+						Sound?.Play(UiSoundKind.Tick);
+					}
+					else if (propsResult == PropsResult.Accept)
+						FinishFloatProps(editor, true);
+					else if (propsResult == PropsResult.Cancel)
+						FinishFloatProps(editor, false);
+					if (floatProps.Active && floatProps.Covers(mouse)) {
+						click = false;
+						rightClick = false;
+						middleClick = false;
+					}
+				}
+			}
 			if (click && overButtons) {
 				// the Open button's own sound is the list opening
 				if (!openRect.Contains(mouse.ToPoint()))
@@ -341,7 +370,7 @@ namespace tShader.Editor
 			}
 			bool ctrlDown = Main.keyState.IsKeyDown(c.CompileModifierKey) || Main.keyState.IsKeyDown(c.CompileModifierKeyAlt);
 			// while a popup text field is open every editor hotkey is off (the typed letters, Backspace and Ctrl + V belong to the field)
-			bool typing = menus.TextActive || valueEdit.Active || colorPicker.Active || Terraria.ModLoader.ModContent.GetInstance<PreviewSystem>().TextCaptured;
+			bool typing = menus.TextActive || valueEdit.Active || colorPicker.Active || floatProps.Active || Terraria.ModLoader.ModContent.GetInstance<PreviewSystem>().TextCaptured;
 			// Ctrl + S compiles; Ctrl + Shift + S opens the Save As box (P4b4d)
 			bool shiftHeld = Main.keyState.IsKeyDown(c.AddModifierKey) || Main.keyState.IsKeyDown(c.AddModifierKeyAlt);
 			if (ctrlDown && !typing && Pressed(c.CompileKey) && panelRect.Contains(mouse.ToPoint()) && !Main.drawingPlayerChat) {
@@ -373,8 +402,8 @@ namespace tShader.Editor
 				if (picked.Kind != MenuResultKind.None)
 					RunMenuResult(editor, graph, table, picked, canvasSize);
 			}
-			editor.TextCaptured = menus.TextActive || valueEdit.Active || colorPicker.Active || Terraria.ModLoader.ModContent.GetInstance<PreviewSystem>().TextCaptured;
-			bool overCanvas = canvasRect.Contains(mouse.ToPoint()) && !movingPanel && !resizing && !overButtons && !menus.Covers(mouse) && !colorPicker.Covers(mouse);
+			editor.TextCaptured = menus.TextActive || valueEdit.Active || colorPicker.Active || floatProps.Active || Terraria.ModLoader.ModContent.GetInstance<PreviewSystem>().TextCaptured;
+			bool overCanvas = canvasRect.Contains(mouse.ToPoint()) && !movingPanel && !resizing && !overButtons && !menus.Covers(mouse) && !colorPicker.Covers(mouse) && !floatProps.Covers(mouse);
 			if (overCanvas) {
 				PlayerInput.LockVanillaMouseScroll("tShader/Editor");
 				float notches = PlayerInput.ScrollWheelDeltaForUI / 120f;
@@ -583,6 +612,7 @@ namespace tShader.Editor
 			UiDraw.Button(spriteBatch, compileRect, "Compile", mouse, false, dirty ? c.DirtyButton : (Color?)null);
 			menus.Draw(spriteBatch, mouse);
 			colorPicker.Draw(spriteBatch, mouse);
+			floatProps.Draw(spriteBatch, mouse);
 
 			UiDraw.Fill(spriteBatch, statusRect, c.TitleColor);
 			GraphCostResult cost = editor.GetCost(table);
@@ -849,6 +879,66 @@ namespace tShader.Editor
 			}
 		}
 
+		// P6e: "Properties" in a Float node's menu. The popup opens where the menu was. A node with no range of its own shows the automatic range the
+		// preview slider would use, so the boxes always hold the numbers the slider really runs over.
+		private void OpenFloatProps(EditorSystem editor, GraphModel graph, NodeTable table)
+		{
+			NodeDef def = menuNode == null ? null : table.Get(menuNode.Type);
+			if (def == null || !graph.Nodes.Contains(menuNode))
+				return;
+			List<float> numbers = colorReader.Numbers(menuNode, def, "value");
+			if (numbers.Count < 1)
+				return;
+			bool stored = colorReader.Range(menuNode, def, out float low, out float high);
+			if (!stored)
+				ModContent.GetInstance<PreviewSystem>().AutoRange(numbers[0], out low, out high);
+			floatProps.Open(menuNode, colorReader.Text(menuNode, def, "name"), numbers[0], stored, low, high, menus.Anchor, lastCanvasRect);
+		}
+
+		// Writes the popup's live value (and its range once the user typed one) into the node and the preview. No undo step yet.
+		private void WriteProps(EditorSystem editor)
+		{
+			colorReader.SetNumbers(floatProps.Node, "value", new List<float> { floatProps.Value });
+			if (floatProps.RangeEdited)
+				colorReader.SetRange(floatProps.Node, floatProps.Min, floatProps.Max);
+			editor.RefreshPreview();
+		}
+
+		// Closes the popup. accept keeps what was written (one MarkChanged, only when something really differs from how the popup opened);
+		// otherwise the old value and range come back and nothing is recorded.
+		private void FinishFloatProps(EditorSystem editor, bool accept)
+		{
+			if (!floatProps.Active)
+				return;
+			GraphNode node = floatProps.Node;
+			bool rangeChanged = floatProps.RangeEdited && (!floatProps.OriginalHadRange || floatProps.Min != floatProps.OriginalMin || floatProps.Max != floatProps.OriginalMax);
+			bool changed = accept && floatProps.Changed && (floatProps.Value != floatProps.OriginalValue || rangeChanged);
+			if (changed)
+				WriteProps(editor);
+			else if (floatProps.Changed) {
+				colorReader.SetNumbers(node, "value", new List<float> { floatProps.OriginalValue });
+				if (floatProps.OriginalHadRange)
+					colorReader.SetRange(node, floatProps.OriginalMin, floatProps.OriginalMax);
+				else
+					colorReader.ClearRange(node);
+				editor.RefreshPreview();
+			}
+			string summary = node.Id + ": value = " + floatProps.Value.ToString("0.###", CultureInfo.InvariantCulture)
+				+ (floatProps.RangeEdited ? ", range " + floatProps.Min.ToString("0.###", CultureInfo.InvariantCulture) + " to " + floatProps.Max.ToString("0.###", CultureInfo.InvariantCulture) : "") + ".";
+			floatProps.Close();
+			if (changed) {
+				editor.MarkChanged();
+				editor.SetMessage(summary, true);
+			}
+		}
+
+		// The popup is dropped without a step (editor hidden, another graph opened): the node gets its old value and range back.
+		private void AbortFloatProps(EditorSystem editor)
+		{
+			if (floatProps.Active)
+				FinishFloatProps(editor, false);
+		}
+
 		// The picker is dropped without a step (editor hidden, another graph opened): the node gets its old color back.
 		private void AbortColorPicker(EditorSystem editor)
 		{
@@ -1093,6 +1183,10 @@ namespace tShader.Editor
 					}
 					break;
 				}
+				case MenuResultKind.Properties: {
+					OpenFloatProps(editor, graph, table);
+					break;
+				}
 				case MenuResultKind.Rename: {
 					if (menuNode == null || !graph.Nodes.Contains(menuNode)) {
 						menus.Close();
@@ -1323,7 +1417,7 @@ namespace tShader.Editor
 			// the node's own values: a dark box marks the ones that can be edited (click to type, toggle or step); the field being typed in replaces its row
 			if (text) {
 				bool propertyName = editing.HasPropertyName(def);
-				for (int i = 0; i < def.Values.Count; i++) {
+				for (int i = 0; i < def.ShownValues; i++) {
 					ValueDef value = def.Values[i];
 					ValueEditKind kind = valueEdit.KindOf(def, value, propertyName);
 					if (kind != ValueEditKind.None)

@@ -200,6 +200,8 @@ namespace tShader.Preview
 					continue;
 				string label = reader.Text(node, def, "name");
 				PreviewParam previous = old.FirstOrDefault(p => p.NodeId == node.Id && p.Value.Length == count);
+				if (previous != null && previous.Ranged)
+					previous = null;
 				PreviewParam param = new PreviewParam {
 					NodeId = node.Id, Label = label, Parameter = "u" + label, IsColor = count == 4,
 					Value = new float[count], Min = new float[count], Max = new float[count]
@@ -208,6 +210,7 @@ namespace tShader.Preview
 					param.Value[i] = value[i];
 					ChooseRange(param, i, previous);
 				}
+				ApplyRange(node, def, param);
 				Params.Add(param);
 			}
 			Slots.Sort();
@@ -227,9 +230,33 @@ namespace tShader.Preview
 				param.Max[i] = Math.Max(1f, (float)Math.Ceiling(v));
 				return;
 			}
+			AutoRange(v, out param.Min[i], out param.Max[i]);
+		}
+
+		// The automatic Float range: 0 (or minus the limit when the value is negative) to about twice the value, at least 1. Also used by the editor's
+		// Properties popup to show what the slider runs over when the node has no range of its own.
+		public void AutoRange(float v, out float min, out float max)
+		{
 			float limit = Math.Max(1f, (float)Math.Ceiling(Math.Abs(v) * 2f));
-			param.Max[i] = limit;
-			param.Min[i] = v < 0f ? -limit : 0f;
+			max = limit;
+			min = v < 0f ? -limit : 0f;
+		}
+
+		// P6e: a Float node with its own range (min and max, set in its Properties) uses it instead of the automatic one; a value outside it still
+		// widens it. When the node's range was removed again the automatic range comes back.
+		private void ApplyRange(GraphNode node, NodeDef def, PreviewParam param)
+		{
+			if (param.IsColor)
+				return;
+			if (reader.Range(node, def, out float low, out float high)) {
+				param.Min[0] = Math.Min(low, param.Value[0]);
+				param.Max[0] = Math.Max(high, param.Value[0]);
+				param.Ranged = true;
+			}
+			else if (param.Ranged) {
+				param.Ranged = false;
+				ChooseRange(param, 0, null);
+			}
 		}
 
 		private void PushParams(ShaderHelper helper)
@@ -277,6 +304,7 @@ namespace tShader.Preview
 					param.Min[i] = Math.Min(param.Min[i], value[i]);
 					param.Max[i] = Math.Max(param.Max[i], value[i]);
 				}
+				ApplyRange(node, def, param);
 				PushParam(helper, param);
 			}
 			SyncFiles(table);

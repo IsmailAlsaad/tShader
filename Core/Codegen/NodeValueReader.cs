@@ -32,6 +32,35 @@ namespace tShader.Core.Codegen
 			return numbers.Count > 0 && numbers[0] >= 0.5f;
 		}
 
+		// P6e: the slider range stored on a Float node (hidden values min and max). False when the node has none (both 0, the default)
+		// or the pair is not usable (not finite, or max not above min).
+		public bool Range(GraphNode node, NodeDef def, out float min, out float max)
+		{
+			min = 0f;
+			max = 0f;
+			if (!def.Values.Exists(v => v.Key == "min") || !def.Values.Exists(v => v.Key == "max"))
+				return false;
+			List<float> low = Numbers(node, def, "min");
+			List<float> high = Numbers(node, def, "max");
+			if (low.Count < 1 || high.Count < 1)
+				return false;
+			min = low[0];
+			max = high[0];
+			return !float.IsNaN(min) && !float.IsNaN(max) && !float.IsInfinity(min) && !float.IsInfinity(max) && max > min;
+		}
+
+		public void SetRange(GraphNode node, float min, float max)
+		{
+			SetNumbers(node, "min", new List<float> { min });
+			SetNumbers(node, "max", new List<float> { max });
+		}
+
+		// Back to the default: no range stored on the node.
+		public void ClearRange(GraphNode node)
+		{
+			node.Values.RemoveAll(v => v.Key == "min" || v.Key == "max");
+		}
+
 		public void SetText(GraphNode node, string key, string text)
 		{
 			NodeValue found = node.Values.FirstOrDefault(v => v.Key == key);

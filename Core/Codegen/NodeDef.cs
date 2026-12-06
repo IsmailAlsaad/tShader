@@ -29,6 +29,9 @@ namespace tShader.Core.Codegen
 		// A range is enforced only when Max > Min.
 		public float Min { get; set; }
 		public float Max { get; set; }
+		// P6e: editor-only data (a Float's slider range): not drawn as a row in the node and not part of GraphSignature, so changing it never
+		// turns Compile orange. Hidden values must be listed after the shown ones (the row index of a shown value is its index in Values).
+		public bool Hidden { get; set; }
 	}
 
 	public class NodeDef
@@ -51,5 +54,16 @@ namespace tShader.Core.Codegen
 		// Approximate cost in instruction slots (see the P2 notes in docs/ROADMAP.md).
 		public int Arithmetic { get; set; }
 		public int Textures { get; set; }
+		// P6e: how many values are drawn as rows in the node (all but the Hidden ones)
+		public int ShownValues {
+			get {
+				int count = 0;
+				foreach (ValueDef value in Values) {
+					if (!value.Hidden)
+						count++;
+				}
+				return count;
+			}
+		}
 	}
 }

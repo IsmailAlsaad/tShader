@@ -108,6 +108,10 @@ namespace tShader.Editor
 		// P4b4b: the color picker popup (width, and the height of one slider row)
 		public int ColorPickerWidth => 200;
 		public int ColorPickerRowHeight => 20;
+		// P6e: the Float Properties popup (size, and the largest number a range box accepts)
+		public int PropsWidth => 220;
+		public int PropsHeight => 100;
+		public float PropsLimit => 100000f;
 		public float NodeBottomPad => 6f;
 		public float PortRadius => 5f;
 		public float BorderWidth => 1.5f;

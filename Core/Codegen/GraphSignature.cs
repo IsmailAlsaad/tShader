@@ -25,6 +25,8 @@ namespace tShader.Core.Codegen
 				foreach (NodeValue value in node.Values) {
 					if (skipValue && value.Key == "value")
 						continue;
+					if (def != null && def.Values.Exists(v => v.Hidden && v.Key == value.Key))
+						continue;
 					text.Append('|').Append(value.Key).Append('=').Append(value.Text ?? "");
 					if (value.Numbers != null) {
 						foreach (float number in value.Numbers)
