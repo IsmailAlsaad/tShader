@@ -18,12 +18,12 @@
       "values": [
         {
           "key": "name",
-          "text": "Speed"
+          "text": "Speed1"
         },
         {
           "key": "value",
           "numbers": [
-            0.20652173
+            0.072463766
           ]
         }
       ]
@@ -63,8 +63,8 @@
     {
       "id": "n7",
       "type": "Color",
-      "x": 715.91284,
-      "y": 302.25394,
+      "x": 732.2765,
+      "y": -97.74604,
       "values": [
         {
           "key": "name",
@@ -73,10 +73,10 @@
         {
           "key": "value",
           "numbers": [
-            0.3129771,
-            0,
-            0,
-            0
+            1,
+            1,
+            1,
+            1
           ]
         }
       ]
@@ -84,15 +84,15 @@
     {
       "id": "n8",
       "type": "Multiply",
-      "x": 960,
-      "y": 36.672375,
+      "x": 1202.7273,
+      "y": 23.03601,
       "values": []
     },
     {
       "id": "n9",
       "type": "Output",
-      "x": 1200,
-      "y": 120,
+      "x": 1423.6364,
+      "y": 119.09091,
       "values": []
     },
     {
@@ -105,8 +105,8 @@
     {
       "id": "n12",
       "type": "Float",
-      "x": 792.6055,
-      "y": 430.1087,
+      "x": 764.4237,
+      "y": 483.74506,
       "values": [
         {
           "key": "name",
@@ -115,7 +115,7 @@
         {
           "key": "value",
           "numbers": [
-            0.38043478
+            0
           ]
         }
       ]
@@ -123,9 +123,105 @@
     {
       "id": "n13",
       "type": "Add",
-      "x": 961.2835,
-      "y": 246.06824,
+      "x": 1215.8289,
+      "y": 376.06827,
       "values": []
+    },
+    {
+      "id": "n14",
+      "type": "TextureSample",
+      "x": 723.66797,
+      "y": 276.61682,
+      "values": [
+        {
+          "key": "slot",
+          "numbers": [
+            0
+          ]
+        },
+        {
+          "key": "file",
+          "text": "C:/Users/ismai/OneDrive/Documents/My Games/Terraria/tModLoader/ModReader/Luminance/Assets/Noise/DendriticNoiseZoomedOut.png"
+        }
+      ]
+    },
+    {
+      "id": "n16",
+      "type": "UV",
+      "x": 246.78358,
+      "y": 293.60474,
+      "values": []
+    },
+    {
+      "id": "n17",
+      "type": "Time",
+      "x": -38.015785,
+      "y": 410.09018,
+      "values": []
+    },
+    {
+      "id": "n18",
+      "type": "Multiply",
+      "x": 966.09094,
+      "y": 126.545456,
+      "values": []
+    },
+    {
+      "id": "n19",
+      "type": "Add",
+      "x": 996,
+      "y": 290.54544,
+      "values": []
+    },
+    {
+      "id": "n20",
+      "type": "Multiply",
+      "x": 205.90907,
+      "y": 512.6829,
+      "values": []
+    },
+    {
+      "id": "n21",
+      "type": "TilingOffset",
+      "x": 459.94366,
+      "y": 306.45456,
+      "values": []
+    },
+    {
+      "id": "n22",
+      "type": "Float",
+      "x": 209.63638,
+      "y": 366.72726,
+      "values": [
+        {
+          "key": "name",
+          "text": "Tiling"
+        },
+        {
+          "key": "value",
+          "numbers": [
+            0.41304347
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n23",
+      "type": "Float",
+      "x": -40.272724,
+      "y": 552.4545,
+      "values": [
+        {
+          "key": "name",
+          "text": "Speed2"
+        },
+        {
+          "key": "value",
+          "numbers": [
+            0.07608695
+          ]
+        }
+      ]
     }
   ],
   "edges": [
@@ -154,18 +250,6 @@
       "toPort": "UV"
     },
     {
-      "fromNode": "n6",
-      "fromPort": "RGBA",
-      "toNode": "n8",
-      "toPort": "A"
-    },
-    {
-      "fromNode": "n7",
-      "fromPort": "Out",
-      "toNode": "n8",
-      "toPort": "B"
-    },
-    {
       "fromNode": "n8",
       "fromPort": "Out",
       "toNode": "n9",
@@ -184,16 +268,88 @@
       "toPort": "B"
     },
     {
-      "fromNode": "n6",
-      "fromPort": "R",
-      "toNode": "n13",
-      "toPort": "A"
-    },
-    {
       "fromNode": "n13",
       "fromPort": "Out",
       "toNode": "n9",
       "toPort": "Alpha"
+    },
+    {
+      "fromNode": "n7",
+      "fromPort": "Out",
+      "toNode": "n8",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n14",
+      "fromPort": "RGBA",
+      "toNode": "n18",
+      "toPort": "B"
+    },
+    {
+      "fromNode": "n6",
+      "fromPort": "RGBA",
+      "toNode": "n18",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n18",
+      "fromPort": "Out",
+      "toNode": "n8",
+      "toPort": "B"
+    },
+    {
+      "fromNode": "n14",
+      "fromPort": "R",
+      "toNode": "n19",
+      "toPort": "B"
+    },
+    {
+      "fromNode": "n6",
+      "fromPort": "R",
+      "toNode": "n19",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n19",
+      "fromPort": "Out",
+      "toNode": "n13",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n20",
+      "fromPort": "Out",
+      "toNode": "n21",
+      "toPort": "Offset"
+    },
+    {
+      "fromNode": "n21",
+      "fromPort": "Out",
+      "toNode": "n14",
+      "toPort": "UV"
+    },
+    {
+      "fromNode": "n16",
+      "fromPort": "Out",
+      "toNode": "n21",
+      "toPort": "UV"
+    },
+    {
+      "fromNode": "n17",
+      "fromPort": "Time",
+      "toNode": "n20",
+      "toPort": "A"
+    },
+    {
+      "fromNode": "n22",
+      "fromPort": "Out",
+      "toNode": "n21",
+      "toPort": "Tiling"
+    },
+    {
+      "fromNode": "n23",
+      "fromPort": "Out",
+      "toNode": "n20",
+      "toPort": "B"
     }
   ]
 }

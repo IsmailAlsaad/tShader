@@ -33,7 +33,7 @@ Legend: `[ ]` not started, `[~]` applied untested, `[x]` tested done. One chat =
   - [~] P6a editor open/close keybind (the period key), + Node button removed (applied untested)
   - [~] P6b menu sounds (clicks, drags, buttons, popups; applied untested)
   - [~] P6c search menu: collapsible category sub-menus (applied untested)
-  - [ ] P6d preview panel: double-click a slider to type a number, hex box for Color
+  - [~] P6d preview panel: double-click a slider to type a number, hex box for Color (applied untested)
   - [ ] P6e Float node: right-click Properties with a range slider
   - [ ] P6f nodes: Vector2, Remap, Clamp
   - [ ] P6g node: Split (outputs follow the input type)
@@ -434,11 +434,18 @@ fxc source: `fxc.exe` is Microsoft's binary (the copy in the Luminance repo is t
 - With text in the field the list is flat and filtered exactly as before, with no headers and the category label on the right of each row; clearing the text brings the headers back in the same collapsed state. The collapsed set is a field of `EditorMenus` (kept while the editor panel lives, not saved to disk).
 - The wire-drop menu needs no extra code: the caller already passes only the compatible node types, so a category with none of them has no header, and the Output category is absent while the graph has an Output node.
 - Colors: `EditorControls.MenuHeaderColor` (header row fill); the header's color stripe is the category's first node's header color. A collapsing category changes the menu height; the menu stays where it was anchored (it grows or shrinks downward, or upward when it was opened above a point).
+**Design details (decided in P6d):**
+- The panel owns one text field (`UiTextInput`) at a time: over a slider track (channel 0 to 3) or the Hex box (channel -1). Double-click = two left presses on the same slider within 20 game ticks and 4 pixels (`doubleClickTicks`, `doubleClickPixels` in `PreviewPanel`). The first press behaves as before (sets the slider, starts a drag); the second does not drag and opens the field with the current value.
+- Enter accepts, Escape cancels, a click outside the field accepts and is used up (nothing under it reacts). A refused value (not a number, bad hex) keeps the field open with a red message in the panel's message line; Escape always gets out. If the graph is reloaded under the field (the parameter no longer exists) the field closes.
+- A Float outside the slider's range widens the range; Color channels clamp to 0 to 1 and round to 2 decimals; `,` works as the decimal point. A typed value goes through `PreviewSystem.SetValue` like a drag (in-memory graph and the shader parameter, no recompile).
+- The Hex box sits under the four sliders of every shown Color (`RRGGBBAA`, shown always; click it to type; `RRGGBB`, `RRGGBBAA` and a leading `#` are accepted, a 6-digit value keeps the alpha). Each Color block is 20 pixels taller; the cap of 8 shown properties is unchanged.
+- `Common/HexColor.cs` (`Format`, `TryParse`) was extracted from `EditorColorPicker`, which now uses it.
+- Quiet while typing: `PreviewSystem.TextCaptured` is set while a field is open. It switches off the editor keybind (`CheckToggleKey`), the editor's own hotkeys (`typing` in `EditorPanel`) and, through `PreviewSystem.PostUpdateInput`, stops Enter from opening the chat (`Main.chatRelease`), also when the editor is closed.
 **Patches (planned, one per step):**
 1. P6a [~]: `Editor/EditorSystem.cs` (keybind, `Toggle`, `CheckToggleKey`), `EditorPanel.cs` and `EditorControls.cs` (+ Node button and `centered` search option removed), `Localization/en-US_Mods.tShader.hjson` (keybind name).
 2. P6b [~]: `Common/UiSound.cs` (new), `Core/Compile/TShaderConfig.cs` and localization (`MenuSounds`, `MenuSoundVolume`), `Common/UiDraw.cs` (Button), `Editor/EditorPanel.cs`, `EditorMenus.cs`, `EditorSystem.cs`, `Preview/PreviewPanel.cs`, `Core/Compile/ShaderWatcher.cs` (compile result).
 3. P6c [~]: `EditorMenus.cs` (header rows, collapsed set, flat filtered mode), `EditorControls.cs` (header color and row height).
-4. P6d [ ]: `Common/HexColor.cs` (new, extracted from `EditorColorPicker`), `Preview/PreviewPanel.cs` (slider click-to-type, hex box, taller layout), `Editor/EditorColorPicker.cs` (uses the extracted helper).
+4. P6d [~]: `Common/HexColor.cs` (new, extracted from `EditorColorPicker`), `Preview/PreviewPanel.cs` (slider click-to-type, hex box, taller layout), `Editor/EditorColorPicker.cs` (uses the extracted helper).
 5. P6e [ ]: `EditorMenus.cs` (Properties block in the node menu), `EditorPanel.cs`, `NodeTable.cs` (optional `min` and `max` on Float), `GraphSignature.cs` and `PreviewParam.cs` (range).
 6. P6f [ ]: files listed under P6f above, test graph `vector_remap_clamp.json`.
 7. P6g [ ]: files listed under P6g above, test graph `split.json`.

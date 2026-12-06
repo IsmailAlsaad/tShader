@@ -1,10 +1,10 @@
 # CODEBASE INDEX - tShader
-generated 2026-12-05 | 51 .cs files | regenerate: `python index_codebase.py` (project root)
+generated 2026-12-06 | 52 .cs files | regenerate: `python index_codebase.py` (project root)
 
 Legend: `+` public `#` protected `~` internal | s=static ab=abstract v=virtual ov=override c=const | `Name(Types)` method, `Name:Type` field/prop | `uses:` other project types used in file | `ns!=X` namespace differs from folder path (matters for `using`) | no line numbers: grep the name | private members and SetDefaults/SetStaticDefaults omitted
 
 ## Most-referenced types (files referencing them)
-GraphModel(20) NodeDef(17) GraphNode(17) NodeTable(16) DevToolGuard(10) NodeValue(9) ValueDef(8) PortType(8) GraphEdge(8) NodeValueReader(7) UiSoundKind(6) UiSound(6) PortDef(6) NodeTableSystem(6) NameRules(6) GraphJson(6) UiDraw(5) TextureSlots(5) PortRules(5) EditorControls(5)
+GraphModel(20) NodeDef(17) GraphNode(17) NodeTable(16) DevToolGuard(10) NodeValue(9) ValueDef(8) PortType(8) GraphEdge(8) NodeValueReader(7) UiSoundKind(6) UiSound(6) PortDef(6) NodeTableSystem(6) NameRules(6) GraphJson(6) UiDraw(5) TextureSlots(5) TextInputResult(5) PortRules(5)
 
 ## Inheritance
 Project bases -> derived:
@@ -27,6 +27,9 @@ tModLoader/other bases -> project types:
 **DevToolGuard.cs**
   static class DevToolGuard
     +Allowed:bool[s]
+**HexColor.cs**
+  class HexColor
+    +Format(float) +TryParse(string,float,out float)
 **NameRules.cs**
   static class NameRules
     +IsIdentifier(string,bool)[s]
@@ -190,7 +193,7 @@ tModLoader/other bases -> project types:
     +Type:string +Label:string +Offset:Vector2 +Values:List<NodeValue>
   class ClipEdge
     +From:int +FromPort:string +To:int +ToPort:string
-**EditorColorPicker.cs** uses: EditorControls, GraphNode, TextInputResult, UiDraw, UiTextInput
+**EditorColorPicker.cs** uses: EditorControls, GraphNode, HexColor, TextInputResult, UiDraw, UiTextInput
   enum ColorPickResult
     {None, Live, Accept, Cancel}
   class EditorColorPicker
@@ -217,7 +220,7 @@ tModLoader/other bases -> project types:
       +Def:NodeDef +Category:string +Count:int +First:NodeDef
     class OpenRow
       +Header:bool +Text:string +RelativePath:string
-**EditorPanel.cs** uses: ColorPickResult, DevToolGuard, EditorClipboard, EditorColorPicker, EditorControls, EditorLayout, EditorMenus, EditorSystem, EditorValueEdit, GraphCostResult, GraphEdge, GraphEditing, GraphModel, GraphNode, MenuKind, MenuResult, MenuResultKind, NodeDef, NodeTable, NodeTableSystem, NodeValueReader, PortDef, PortRules, PortType, TextInputResult, TextureSlotMap, TextureSlots, UiDraw, UiOcclusion, UiSound, UiSoundKind, UiSpace, ValueDef, ValueEditKind
+**EditorPanel.cs** uses: ColorPickResult, DevToolGuard, EditorClipboard, EditorColorPicker, EditorControls, EditorLayout, EditorMenus, EditorSystem, EditorValueEdit, GraphCostResult, GraphEdge, GraphEditing, GraphModel, GraphNode, MenuKind, MenuResult, MenuResultKind, NodeDef, NodeTable, NodeTableSystem, NodeValueReader, PortDef, PortRules, PortType, PreviewSystem, TextInputResult, TextureSlotMap, TextureSlots, UiDraw, UiOcclusion, UiSound, UiSoundKind, UiSpace, ValueDef, ValueEditKind, tShader
   class EditorPanel
     +Controls:EditorControls +Draw(EditorSystem,SpriteBatch)
 **EditorSystem.cs** uses: CrashGuard, DevToolGuard, EditorClipboard, EditorHistory, EditorPanel, ExportOutcome, GraphCost, GraphCostResult, GraphEmbed, GraphFileEntry, GraphFolders, GraphJson, GraphLoadResult, GraphLoader, GraphModel, GraphNode, GraphSignature, ModExporter, ModSourceFinder, NodeTable, NodeTableSystem, NodeValue, NodeValueReader, PreviewSystem, ShaderWatcher, TextureSlotMap, TextureSlots, UiSound, UiSoundKind
@@ -233,7 +236,7 @@ tModLoader/other bases -> project types:
     +EdgeInto(GraphModel,string,string) +CanConnect(GraphModel,NodeTable,GraphNode,int,GraphNode,int) +Connect(GraphModel,GraphNode,string,GraphNode,string) +RemoveNode(GraphModel,GraphNode) +HasPropertyName(NodeDef) +Rename(GraphModel,NodeTable,GraphNode,string) +Copy(GraphModel,NodeTable,IEnumerable<GraphNode>,out int) +Paste(GraphModel,NodeTable,EditorClipboard,Vector2) +AddNode(GraphModel,NodeTable,NodeDef,Vector2)
 
 ### Preview/
-**PreviewPanel.cs** uses: DevToolGuard, PreviewParam, PreviewSystem, ShaderHelper, ShaderWatcher, UiDraw, UiOcclusion, UiSound, UiSoundKind, UiSpace
+**PreviewPanel.cs** uses: DevToolGuard, HexColor, PreviewParam, PreviewSystem, ShaderHelper, ShaderWatcher, TextInputResult, UiDraw, UiOcclusion, UiSound, UiSoundKind, UiSpace, UiTextInput
   class PreviewPanel
     +Draw(PreviewSystem,SpriteBatch)
 **PreviewParam.cs**
@@ -241,7 +244,7 @@ tModLoader/other bases -> project types:
     +NodeId:string +Label:string +Parameter:string +IsColor:bool +Value:float +Min:float +Max:float
 **PreviewSystem.cs** uses: CrashGuard, DevToolGuard, GenOutcome, GraphGen, GraphLoadResult, GraphLoader, GraphModel, GraphNode, GraphSignature, ModSourceFinder, NodeDef, NodeTable, NodeTableSystem, NodeValueReader, PortRules, PreviewPanel, PreviewParam, PreviewTextures, ShaderHelper, ShaderWatcher, TextureSlotMap, TextureSlots
   class PreviewSystem : ModSystem
-    +Visible:bool +Graph:GraphModel +Params:List<PreviewParam> +Slots:List<int> +Additive:bool +BlackBackdrop:bool +Message:string +TextureWarning:string +Guard:CrashGuard +Show() +Hide() +RunCommand(string) +Submit(GraphModel,string,string,bool) +Detach() +CheckAttached(ShaderWatcher) +SetValue(PreviewParam,int,float) +RefreshValues() +SlotLabel(int) +TextureFor(int) +CycleTexture(int) +ApplyTextures(ShaderHelper) +SetSlot(int,string) +ModifyInterfaceLayers(List<GameInterfaceLayer>)[ov] +Unload()[ov]
+    +Visible:bool +Graph:GraphModel +Params:List<PreviewParam> +Slots:List<int> +Additive:bool +BlackBackdrop:bool +TextCaptured:bool +Message:string +TextureWarning:string +Guard:CrashGuard +Show() +Hide() +RunCommand(string) +Submit(GraphModel,string,string,bool) +Detach() +CheckAttached(ShaderWatcher) +SetValue(PreviewParam,int,float) +RefreshValues() +SlotLabel(int) +TextureFor(int) +CycleTexture(int) +ApplyTextures(ShaderHelper) +SetSlot(int,string) +PostUpdateInput()[ov] +ModifyInterfaceLayers(List<GameInterfaceLayer>)[ov] +Unload()[ov]
 **PreviewTextures.cs**
   class PreviewTextures
     +Names:string +Has(string) +Get(string) +LoadFile(string,out string) +Dispose()

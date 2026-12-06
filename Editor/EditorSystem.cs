@@ -554,7 +554,7 @@ namespace tShader.Editor
 		{
 			if (toggleKeybind == null || !DevToolGuard.Allowed || Main.gameMenu)
 				return;
-			if (TextCaptured || PlayerInput.WritingText || Main.drawingPlayerChat || Main.editSign)
+			if (TextCaptured || ModContent.GetInstance<PreviewSystem>().TextCaptured || PlayerInput.WritingText || Main.drawingPlayerChat || Main.editSign)
 				return;
 			foreach (string name in toggleKeybind.GetAssignedKeys()) {
 				if (System.Enum.TryParse(name, out Keys key) && Main.keyState.IsKeyDown(key) && !Main.oldKeyState.IsKeyDown(key)) {

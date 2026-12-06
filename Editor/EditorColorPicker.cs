@@ -29,6 +29,7 @@ namespace tShader.Editor
 	{
 		private readonly EditorControls controls;
 		private readonly UiTextInput hex = new UiTextInput();
+		private readonly HexColor hexColor = new HexColor();
 		private readonly string[] channelNames = { "R", "G", "B", "A" };
 		private readonly Color[] channelColors = { new Color(220, 70, 70), new Color(70, 200, 90), new Color(80, 130, 230), new Color(190, 190, 190) };
 		private readonly float[] channels = new float[4];
@@ -229,30 +230,14 @@ namespace tShader.Editor
 
 		private string HexText()
 		{
-			string text = "";
-			for (int i = 0; i < 4; i++)
-				text += ((int)Math.Round(channels[i] * 255f)).ToString("X2", CultureInfo.InvariantCulture);
-			return text;
+			return hexColor.Format(channels);
 		}
 
-		// RRGGBB (alpha stays) or RRGGBBAA, with an optional leading #. Returns false and changes nothing for anything else.
+		// RRGGBB (alpha stays) or RRGGBBAA, with an optional leading #. Returns false and changes nothing for anything else (parsing is in HexColor).
 		private bool ApplyHex(string text)
 		{
-			string digits = text.Trim();
-			if (digits.StartsWith("#"))
-				digits = digits.Substring(1);
-			if (digits.Length != 6 && digits.Length != 8)
+			if (!hexColor.TryParse(text, channels[3], out float[] parsed))
 				return false;
-			foreach (char digit in digits) {
-				if (!Uri.IsHexDigit(digit))
-					return false;
-			}
-			float[] parsed = new float[4];
-			parsed[3] = channels[3];
-			for (int i = 0; i * 2 < digits.Length; i++) {
-				int part = int.Parse(digits.Substring(i * 2, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
-				parsed[i] = (float)Math.Round(part / 255f, 2);
-			}
 			for (int i = 0; i < 4; i++)
 				channels[i] = parsed[i];
 			Changed = true;

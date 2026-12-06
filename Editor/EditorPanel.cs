@@ -336,7 +336,7 @@ namespace tShader.Editor
 			}
 			bool ctrlDown = Main.keyState.IsKeyDown(c.CompileModifierKey) || Main.keyState.IsKeyDown(c.CompileModifierKeyAlt);
 			// while a popup text field is open every editor hotkey is off (the typed letters, Backspace and Ctrl + V belong to the field)
-			bool typing = menus.TextActive || valueEdit.Active || colorPicker.Active;
+			bool typing = menus.TextActive || valueEdit.Active || colorPicker.Active || Terraria.ModLoader.ModContent.GetInstance<PreviewSystem>().TextCaptured;
 			// Ctrl + S compiles; Ctrl + Shift + S opens the Save As box (P4b4d)
 			bool shiftHeld = Main.keyState.IsKeyDown(c.AddModifierKey) || Main.keyState.IsKeyDown(c.AddModifierKeyAlt);
 			if (ctrlDown && !typing && Pressed(c.CompileKey) && panelRect.Contains(mouse.ToPoint()) && !Main.drawingPlayerChat) {
@@ -368,7 +368,7 @@ namespace tShader.Editor
 				if (picked.Kind != MenuResultKind.None)
 					RunMenuResult(editor, graph, table, picked, canvasSize);
 			}
-			editor.TextCaptured = menus.TextActive || valueEdit.Active || colorPicker.Active;
+			editor.TextCaptured = menus.TextActive || valueEdit.Active || colorPicker.Active || Terraria.ModLoader.ModContent.GetInstance<PreviewSystem>().TextCaptured;
 			bool overCanvas = canvasRect.Contains(mouse.ToPoint()) && !movingPanel && !resizing && !overButtons && !menus.Covers(mouse) && !colorPicker.Covers(mouse);
 			if (overCanvas) {
 				PlayerInput.LockVanillaMouseScroll("tShader/Editor");

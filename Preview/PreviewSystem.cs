@@ -30,6 +30,8 @@ namespace tShader.Preview
 		public List<int> Slots { get; } = new List<int> { 0 };
 		public bool Additive;
 		public bool BlackBackdrop;
+		// P6d: a text field of the preview panel (slider number, Hex box) is open; the editor's hotkeys and the editor keybind stay off while it is
+		public bool TextCaptured;
 		// A problem from the last generate or reload, shown in red in the panel; empty when all is well.
 		public string Message { get; private set; } = "";
 
@@ -452,6 +454,13 @@ namespace tShader.Preview
 			if (!good)
 				Message = reply;
 			Main.NewText("tShader: " + reply, good ? Color.LightGreen : Color.OrangeRed);
+		}
+
+		// P6d: while a preview text field is open, Enter must not also open the chat box (same rule as the editor's popups; the editor may be closed).
+		public override void PostUpdateInput()
+		{
+			if (TextCaptured && Visible && DevToolGuard.Allowed && !Main.gameMenu)
+				Main.chatRelease = false;
 		}
 
 		public override void ModifyInterfaceLayers(List<GameInterfaceLayer> layers)
