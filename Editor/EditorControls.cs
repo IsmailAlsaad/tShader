@@ -163,6 +163,17 @@ namespace tShader.Editor
 		public Color FieldColor => new Color(12, 14, 22);
 		public Color MenuDim => new Color(140, 148, 172);
 		public Color ErrorText => new Color(240, 110, 110);
+		// P6l: the leave-unsaved popup: size, text, buttons, the dimming over the window behind it, and the Leave button's color
+		public int LeaveWidth => 280;
+		public float LeaveTextScale => 0.85f;
+		public int LeaveLineHeight => 20;
+		public int LeaveCloseSize => 20;
+		public int LeaveButtonWidth => 84;
+		public int LeaveButtonHeight => 24;
+		public int LeaveButtonGap => 12;
+		public int LeaveGap => 14;
+		public Color LeaveDim => new Color(0, 0, 0) * 0.45f;
+		public Color LeaveButtonColor => new Color(120, 56, 56);
 		public Color MarqueeFill => new Color(120, 160, 255) * 0.18f;
 		public Color MarqueeBorder => new Color(150, 185, 255) * 0.9f;
 		public Color BudgetOk => new Color(210, 214, 226);

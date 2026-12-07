@@ -15,6 +15,16 @@ using tShader.Preview;
 
 namespace tShader.Editor
 {
+	// P6l: where the leave-unsaved question stands. None: nothing is pending. Requested: an action wants to replace the graph while it has unsaved changes and the
+	// panel has not opened the popup yet. Asking: the popup is open. Naming: Save was chosen for a graph that has no file, and the Save As box is open.
+	public enum LeaveStage
+	{
+		None,
+		Requested,
+		Asking,
+		Naming
+	}
+
 	// P4a1: the node editor. Holds the graph being edited and the visible flag, and puts EditorPanel in the UI layer list.
 	// Client-only and singleplayer-only (DevToolGuard); nothing here syncs. The graph lives in memory only until P4b adds save.
 	public class EditorSystem : ModSystem
@@ -40,8 +50,12 @@ namespace tShader.Editor
 		// P4b4d: the name (no extension) of the Graphs\ file this graph was last opened from or saved to. Null when it has none (a new graph, or one opened
 		// from docs\TestGraphs), so Save asks for a name.
 		public string SavedName { get; private set; }
-		// The editor said "do it again to discard your changes" and waits for the same action once more (the Open list reopens while this is true).
-		public bool ConfirmPending { get; private set; }
+		// P6l: the leave-unsaved question (replaces the press-twice warning of P4b4d). The action that wanted to replace the graph waits in pendingLeave until the
+		// player answers the popup: Save or Leave carry it on (FinishLeave), the x, Escape or a click outside drop it (CancelLeave).
+		public LeaveStage LeaveStage { get; private set; }
+		// True while the question is open; the preview panel is hidden meanwhile so nothing sits on top of the popup.
+		public bool LeaveActive => LeaveStage != LeaveStage.None;
+		private System.Func<string> pendingLeave;
 
 		private readonly GraphFolders folders = new GraphFolders();
 		// canonical JSON of the graph at the last open / new / save; the graph is "unsaved" when it differs
@@ -49,8 +63,6 @@ namespace tShader.Editor
 		private int editCount;
 		private int unsavedFor = -1;
 		private bool unsaved;
-		private string armedFor;
-		private int armedAt;
 
 		private int version;
 		private int signatureVersion = -1;
@@ -99,6 +111,7 @@ namespace tShader.Editor
 		public void Hide()
 		{
 			Visible = false;
+			CancelLeave();
 		}
 
 		// "/tshader editor ..." (args are what follows the word editor).
@@ -119,8 +132,7 @@ namespace tShader.Editor
 				string importPath = string.Join(" ", args.Skip(1)).Trim();
 				if (importPath.Length == 0)
 					return "Usage: /tshader editor import <path to a .fx made by tShader> (or use the Import button).";
-				string held = Discard("import:" + importPath.ToLowerInvariant(), "import " + Path.GetFileName(importPath));
-				return held ?? Import(importPath);
+				return AskLeave("import " + Path.GetFileName(importPath), () => Import(importPath));
 			}
 			if (verb == "throw")
 				return ThrowTest(args.Length > 1 ? args[1].ToLowerInvariant() : "");
@@ -148,12 +160,14 @@ namespace tShader.Editor
 			return Save(text);
 		}
 
-		// A new graph with one Output node. Unsaved changes in the current graph ask for the same action twice.
+		// A new graph with one Output node. Unsaved changes in the current graph ask the leave-unsaved question first (P6l).
 		public string New()
 		{
-			string held = Discard("<new>", "start a new graph");
-			if (held != null)
-				return held;
+			return AskLeave("start a new graph", NewNow);
+		}
+
+		private string NewNow()
+		{
 			NewGraph();
 			Show();
 			string text = "Editor: new graph. Save it with the Save button or Ctrl+Shift+S.";
@@ -162,14 +176,16 @@ namespace tShader.Editor
 		}
 
 		// Opens a graph by bare name (Graphs first, then docs\TestGraphs) or by a path with an extension inside the mod source folder.
-		// Unsaved changes in the current graph ask for the same action twice.
+		// Unsaved changes in the current graph ask the leave-unsaved question first (P6l).
 		public string Open(string name)
 		{
 			if (!DevToolGuard.Allowed)
 				return "tShader editor only runs in singleplayer.";
-			string held = Discard("open:" + name.Trim().ToLowerInvariant(), "open " + name.Trim());
-			if (held != null)
-				return held;
+			return AskLeave("open " + name.Trim(), () => OpenNow(name));
+		}
+
+		private string OpenNow(string name)
+		{
 			GraphLoadResult loaded = new GraphLoader().Load(Mod, name, "editor");
 			if (loaded.Error != null)
 				return Fail(loaded.Error);
@@ -203,8 +219,6 @@ namespace tShader.Editor
 			savedText = new GraphJson().ToJson(Graph);
 			editCount++;
 			unsavedFor = -1;
-			armedFor = null;
-			ConfirmPending = false;
 		}
 
 		// The name the Save As box starts with.
@@ -269,19 +283,46 @@ namespace tShader.Editor
 			return text;
 		}
 
-		// Replacing the graph while it has unsaved changes needs the same action twice with no edit in between. Returns the warning (also on the status line),
-		// or null when the action may go ahead.
-		private string Discard(string key, string what)
+		// P6l: every action that replaces the graph (Open, New, Import) goes through here. With nothing unsaved (or no graph yet) carryOn runs at once and its text is
+		// returned. Otherwise the editor is shown, carryOn waits, and the panel opens the popup on its next frame; the returned text says so (for a chat command).
+		// carryOn's own result reaches the player through the status line, as it always did.
+		public string AskLeave(string what, System.Func<string> carryOn)
 		{
-			ConfirmPending = false;
 			if (Graph == null || !IsUnsaved())
-				return null;
-			if (armedFor == key && armedAt == editCount)
-				return null;
-			armedFor = key;
-			armedAt = editCount;
-			ConfirmPending = true;
-			return Fail("Unsaved changes in " + Graph.Name + ". Do it again to discard them and " + what + ", or Save first.");
+				return carryOn();
+			pendingLeave = carryOn;
+			LeaveStage = LeaveStage.Requested;
+			Show();
+			return "Unsaved changes in " + Graph.Name + ". Answer the popup in the editor (Save or Leave) to " + what + ", or cancel it.";
+		}
+
+		// The panel opened the popup.
+		public void LeaveAsking()
+		{
+			if (LeaveStage == LeaveStage.Requested)
+				LeaveStage = LeaveStage.Asking;
+		}
+
+		// Save was chosen for a graph with no file: the Save As box is open and the action stays pending.
+		public void LeaveNaming()
+		{
+			if (pendingLeave != null)
+				LeaveStage = LeaveStage.Naming;
+		}
+
+		// The x, Escape, a click outside, a refused save, or the editor hiding: nothing changes and the action is forgotten.
+		public void CancelLeave()
+		{
+			pendingLeave = null;
+			LeaveStage = LeaveStage.None;
+		}
+
+		// Save or Leave was answered (and the save worked): clears the question first, then carries the action on.
+		public void FinishLeave()
+		{
+			System.Func<string> action = pendingLeave;
+			CancelLeave();
+			action?.Invoke();
 		}
 
 		private void ResetCompileState()
@@ -455,14 +496,6 @@ namespace tShader.Editor
 				SetMessage(preview.TextureWarning, false);
 			else
 				SetMessage(node.Id + ": file = " + Path.GetFileName(text) + (showing ? ". Press Compile to give it a slot in the shader." : ". Compile to see it in the preview."), true);
-		}
-
-		// P5c: the Import button's first step. Returns the unsaved-changes warning (do the same again to discard them), or null when the import may go ahead.
-		public string ImportCheck()
-		{
-			if (!DevToolGuard.Allowed)
-				return "tShader editor only runs in singleplayer.";
-			return Discard("import", "import a shader");
 		}
 
 		// P5c: replaces the open graph with the graph embedded in a shader tShader generated (GraphEmbed.Extract; positions are kept, the round trip is exact).

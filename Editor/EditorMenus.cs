@@ -23,7 +23,9 @@ namespace tShader.Editor
 		// P4b4d: the name box of Save As (same box as Rename, another result)
 		SaveAs,
 		// P4b4d: the list of graph files
-		Open
+		Open,
+		// P6l: the modal "Do you want to leave unsaved changes?" popup, centered in the canvas
+		LeaveUnsaved
 	}
 
 	public enum MenuResultKind
@@ -41,7 +43,10 @@ namespace tShader.Editor
 		// Enter in the Save As box (Text); like Rename the box stays open until the panel closes it or reports an error
 		SaveAs,
 		// a file was picked in the Open list (Text = its path relative to the mod source folder)
-		OpenFile
+		OpenFile,
+		// P6l: Save / Leave was pressed in the leave-unsaved popup (the popup is already closed; the panel carries the answer out)
+		LeaveSave,
+		LeaveLeave
 	}
 
 	public struct MenuResult
@@ -83,6 +88,9 @@ namespace tShader.Editor
 		private List<string> infoLines = new List<string>();
 		private List<string> infoFooter = new List<string>();
 		private List<OpenRow> openRows = new List<OpenRow>();
+		// P6l: the wrapped question of the leave-unsaved popup, and whether the Save As box is centered in the canvas (it is, when it follows that popup)
+		private List<string> leaveLines = new List<string>();
+		private bool centerSaveAs;
 
 		public EditorMenus(EditorControls controls)
 		{
@@ -90,12 +98,12 @@ namespace tShader.Editor
 		}
 
 		public MenuKind Kind { get; private set; }
+		// P6l: the leave-unsaved popup is open. It is handled before everything else in the window, and every editor hotkey is off while it is.
+		public bool Modal => Kind == MenuKind.LeaveUnsaved;
 		// a text field is being edited: the editor must ignore its own hotkeys and the game must not open chat
 		public bool TextActive => input.Active;
 		// where the last popup was opened (the rename box opens where the node menu was)
 		public Vector2 Anchor => anchor;
-		// P5b: the first visible row of the Open list, so the list can come back where it was.
-		public int Scroll => scroll;
 
 		// Is the point inside the open popup? The canvas uses this to ignore clicks and the wheel under it.
 		public bool Covers(Vector2 point)
@@ -163,17 +171,29 @@ namespace tShader.Editor
 		}
 
 		// P4b4d: the Save As box: the rename box with another meaning (its Enter gives MenuResultKind.SaveAs). above puts the bottom-left corner at at.
-		public void OpenSaveAs(Vector2 at, bool above, string text, string hintText)
+		// P6l: centered puts the box in the middle of the canvas instead of at the anchor (used when Save As follows the leave-unsaved popup).
+		public void OpenSaveAs(Vector2 at, bool above, string text, string hintText, bool centered = false)
 		{
 			OpenRename(at, text, hintText);
 			Terraria.ModLoader.ModContent.GetInstance<UiSound>()?.Play(UiSoundKind.Open);
 			Kind = MenuKind.SaveAs;
 			anchorAbove = above;
+			centerSaveAs = centered;
+		}
+
+		// P6l: the modal question. Centered in the canvas; Save and Leave give results, the x, Escape and a click outside just close it (the panel notices and drops the action).
+		public void OpenLeave()
+		{
+			input.End();
+			Terraria.ModLoader.ModContent.GetInstance<UiSound>()?.Play(UiSoundKind.Open);
+			Kind = MenuKind.LeaveUnsaved;
+			anchorAbove = false;
+			error = null;
+			leaveLines = UiDraw.Wrap("Do you want to leave unsaved changes?", controls.LeaveTextScale, controls.LeaveWidth - 2 * controls.MenuPadding - controls.LeaveCloseSize - 8);
 		}
 
 		// P4b4d: the Open list: saved graphs first (newest first), then the test graphs. Heading rows cannot be picked. Mouse only (click, wheel, Escape).
-		// keepScroll / hotPath: when the list comes back after an unsaved-changes warning it keeps its scroll and highlights the file that was picked, so the same click lands on the same file.
-		public void OpenFiles(Vector2 at, bool above, List<GraphFileEntry> files, int keepScroll = 0, string hotPath = null)
+		public void OpenFiles(Vector2 at, bool above, List<GraphFileEntry> files)
 		{
 			input.End();
 			Terraria.ModLoader.ModContent.GetInstance<UiSound>()?.Play(UiSoundKind.Open);
@@ -194,9 +214,8 @@ namespace tShader.Editor
 				foreach (GraphFileEntry file in tests)
 					openRows.Add(new OpenRow { Text = file.Name, RelativePath = file.RelativePath });
 			}
-			int picked = hotPath == null ? -1 : openRows.FindIndex(r => !r.Header && r.RelativePath == hotPath);
-			hot = picked >= 0 ? picked : Math.Max(0, openRows.FindIndex(r => !r.Header));
-			scroll = Math.Max(0, keepScroll);
+			hot = Math.Max(0, openRows.FindIndex(r => !r.Header));
+			scroll = 0;
 		}
 
 		public void Close()
@@ -222,7 +241,7 @@ namespace tShader.Editor
 			layoutBounds = bounds;
 			if (Kind == MenuKind.None)
 				return result;
-			TextInputResult typed = Kind == MenuKind.Node || Kind == MenuKind.Info || Kind == MenuKind.Open ? TextInputResult.None : input.Update();
+			TextInputResult typed = Kind == MenuKind.Node || Kind == MenuKind.Info || Kind == MenuKind.Open || Kind == MenuKind.LeaveUnsaved ? TextInputResult.None : input.Update();
 			if (typed == TextInputResult.Cancelled) {
 				Close();
 				return result;
@@ -232,7 +251,7 @@ namespace tShader.Editor
 			Layout(bounds);
 			bool inside = rect.Contains(mouse.ToPoint());
 
-			if ((Kind == MenuKind.Node || Kind == MenuKind.Info || Kind == MenuKind.Open) && Pressed(Keys.Escape)) {
+			if ((Kind == MenuKind.Node || Kind == MenuKind.Info || Kind == MenuKind.Open || Kind == MenuKind.LeaveUnsaved) && Pressed(Keys.Escape)) {
 				Close();
 				return result;
 			}
@@ -307,6 +326,24 @@ namespace tShader.Editor
 					Close();
 					return result;
 				}
+				if (Kind == MenuKind.LeaveUnsaved) {
+					Point point = mouse.ToPoint();
+					if (LeaveCloseRect().Contains(point)) {
+						Close();
+					}
+					else if (LeaveButtonRect(0).Contains(point)) {
+						Terraria.ModLoader.ModContent.GetInstance<UiSound>()?.Play(UiSoundKind.Click);
+						result.Kind = MenuResultKind.LeaveSave;
+						Close();
+					}
+					else if (LeaveButtonRect(1).Contains(point)) {
+						Terraria.ModLoader.ModContent.GetInstance<UiSound>()?.Play(UiSoundKind.Click);
+						result.Kind = MenuResultKind.LeaveLeave;
+						Close();
+					}
+					lastMouse = mouse;
+					return result;
+				}
 				if (Kind == MenuKind.Search) {
 					int row = RowAt(mouse);
 					if (row >= 0 && shown[row].Def == null) {
@@ -372,6 +409,18 @@ namespace tShader.Editor
 						UiDraw.Fill(spriteBatch, row, controls.MenuHover);
 					UiDraw.Text(spriteBatch, items[i], new Vector2(row.X + 8, row.Y + 2), Color.White, 0.8f);
 				}
+				return;
+			}
+
+			if (Kind == MenuKind.LeaveUnsaved) {
+				int textY = rect.Y + pad + 4;
+				foreach (string line in leaveLines) {
+					UiDraw.Text(spriteBatch, line, new Vector2(rect.X + pad + 2, textY), Color.White, controls.LeaveTextScale);
+					textY += controls.LeaveLineHeight;
+				}
+				UiDraw.Button(spriteBatch, LeaveCloseRect(), "x", mouse, false);
+				UiDraw.Button(spriteBatch, LeaveButtonRect(0), "Save", mouse, false);
+				UiDraw.Button(spriteBatch, LeaveButtonRect(1), "Leave", mouse, false, controls.LeaveButtonColor);
 				return;
 			}
 
@@ -537,9 +586,18 @@ namespace tShader.Editor
 				width = controls.OpenWidth;
 				height = pad * 2 + Math.Max(1, Math.Min(openRows.Count, controls.OpenMaxRows)) * controls.MenuItemHeight;
 			}
+			else if (Kind == MenuKind.LeaveUnsaved) {
+				width = controls.LeaveWidth;
+				height = pad + 4 + Math.Max(1, leaveLines.Count) * controls.LeaveLineHeight + controls.LeaveGap + controls.LeaveButtonHeight + pad;
+			}
 			else {
 				width = controls.RenameWidth;
 				height = pad + controls.SearchFieldHeight + pad + controls.MenuItemHeight + pad;
+			}
+			// P6l: the leave-unsaved popup, and the Save As box that follows it, sit in the middle of the canvas
+			if (Kind == MenuKind.LeaveUnsaved || (Kind == MenuKind.SaveAs && centerSaveAs)) {
+				rect = new Rectangle(Math.Max(bounds.X + 2, bounds.X + (bounds.Width - width) / 2), Math.Max(bounds.Y + 2, bounds.Y + (bounds.Height - height) / 2), width, height);
+				return;
 			}
 			float top = anchorAbove ? anchor.Y - height : anchor.Y;
 			int x = (int)Math.Max(bounds.X + 2, Math.Min(anchor.X, bounds.Right - width - 2));
@@ -558,6 +616,22 @@ namespace tShader.Editor
 		{
 			int pad = controls.MenuPadding;
 			return new Rectangle(rect.X + pad, rect.Y + pad + i * controls.MenuItemHeight, rect.Width - 2 * pad, controls.MenuItemHeight);
+		}
+
+		// P6l: the x at the popup's top right
+		private Rectangle LeaveCloseRect()
+		{
+			int pad = controls.MenuPadding;
+			return new Rectangle(rect.Right - pad - controls.LeaveCloseSize, rect.Y + pad, controls.LeaveCloseSize, controls.LeaveCloseSize);
+		}
+
+		// P6l: button 0 is Save, button 1 is Leave, side by side along the popup's bottom
+		private Rectangle LeaveButtonRect(int index)
+		{
+			int pad = controls.MenuPadding;
+			int total = 2 * controls.LeaveButtonWidth + controls.LeaveButtonGap;
+			int left = rect.X + (rect.Width - total) / 2;
+			return new Rectangle(left + index * (controls.LeaveButtonWidth + controls.LeaveButtonGap), rect.Bottom - pad - controls.LeaveButtonHeight, controls.LeaveButtonWidth, controls.LeaveButtonHeight);
 		}
 
 		// The rename box and the Save As box are the same box.

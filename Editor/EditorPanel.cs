@@ -201,7 +201,22 @@ namespace tShader.Editor
 			// a wire that left the graph (its node was deleted, an input was rewired) is no longer selected
 			selectedEdges.RemoveWhere(edge => !graph.Edges.Contains(edge));
 
-			bool capture = panelRect.Contains(mouse.ToPoint()) || movingPanel || resizing || panning || draggedNode != null || boxPending || wiring;
+			// P6l: the leave-unsaved question. SyncLeave opens or drops the popup for the pending action. While the popup is open it is handled first and the rest of
+			// the window sees no cursor and no click (the real cursor is kept for the capture test below and for the popup's own hover).
+			SyncLeave(editor);
+			Vector2 realMouse = mouse;
+			bool leaveModal = menus.Modal;
+			if (leaveModal) {
+				MenuResult leaveResult = menus.HandleInput(mouse, ref click, ref rightClick, canvasRect);
+				if (leaveResult.Kind != MenuResultKind.None)
+					RunMenuResult(editor, graph, table, leaveResult, canvasSize);
+				click = false;
+				rightClick = false;
+				middleClick = false;
+				mouse = new Vector2(-10000f, -10000f);
+			}
+
+			bool capture = panelRect.Contains((leaveModal ? realMouse : mouse).ToPoint()) || movingPanel || resizing || panning || draggedNode != null || boxPending || wiring;
 
 			if (capture) {
 				Main.LocalPlayer.mouseInterface = true;
@@ -371,7 +386,7 @@ namespace tShader.Editor
 			}
 			bool ctrlDown = Main.keyState.IsKeyDown(c.CompileModifierKey) || Main.keyState.IsKeyDown(c.CompileModifierKeyAlt);
 			// while a popup text field is open every editor hotkey is off (the typed letters, Backspace and Ctrl + V belong to the field)
-			bool typing = menus.TextActive || valueEdit.Active || colorPicker.Active || floatProps.Active || Terraria.ModLoader.ModContent.GetInstance<PreviewSystem>().TextCaptured;
+			bool typing = menus.TextActive || menus.Modal || valueEdit.Active || colorPicker.Active || floatProps.Active || Terraria.ModLoader.ModContent.GetInstance<PreviewSystem>().TextCaptured;
 			// Ctrl + S compiles; Ctrl + Shift + S opens the Save As box (P4b4d)
 			bool shiftHeld = Main.keyState.IsKeyDown(c.AddModifierKey) || Main.keyState.IsKeyDown(c.AddModifierKeyAlt);
 			if (ctrlDown && !typing && Pressed(c.CompileKey) && panelRect.Contains(mouse.ToPoint()) && !Main.drawingPlayerChat) {
@@ -403,7 +418,7 @@ namespace tShader.Editor
 				if (picked.Kind != MenuResultKind.None)
 					RunMenuResult(editor, graph, table, picked, canvasSize);
 			}
-			editor.TextCaptured = menus.TextActive || valueEdit.Active || colorPicker.Active || floatProps.Active || Terraria.ModLoader.ModContent.GetInstance<PreviewSystem>().TextCaptured;
+			editor.TextCaptured = menus.TextActive || menus.Modal || valueEdit.Active || colorPicker.Active || floatProps.Active || Terraria.ModLoader.ModContent.GetInstance<PreviewSystem>().TextCaptured;
 			bool overCanvas = canvasRect.Contains(mouse.ToPoint()) && !movingPanel && !resizing && !overButtons && !menus.Covers(mouse) && !colorPicker.Covers(mouse) && !floatProps.Covers(mouse);
 			if (overCanvas) {
 				PlayerInput.LockVanillaMouseScroll("tShader/Editor");
@@ -616,7 +631,9 @@ namespace tShader.Editor
 			UiDraw.Button(spriteBatch, saveRect, "Save", mouse, false);
 			UiDraw.Button(spriteBatch, openRect, "Open", mouse, false);
 			UiDraw.Button(spriteBatch, compileRect, "Compile", mouse, false, dirty ? c.DirtyButton : (Color?)null);
-			menus.Draw(spriteBatch, mouse);
+			if (menus.Modal)
+				UiDraw.Fill(spriteBatch, panelRect, c.LeaveDim);
+			menus.Draw(spriteBatch, menus.Modal ? realMouse : mouse);
 			colorPicker.Draw(spriteBatch, mouse);
 			floatProps.Draw(spriteBatch, mouse);
 
@@ -827,11 +844,17 @@ namespace tShader.Editor
 		}
 
 		// P5c: the Import button. Same file dialog as the texture Load button; pick a .fx that tShader generated (it carries its graph, see GraphEmbed).
-		// Unsaved changes: the first click only warns (same rule as Open and New), the second click opens the dialog. A cancelled dialog does nothing.
+		// Unsaved changes: the leave-unsaved question comes first (P6l), then the dialog. A cancelled dialog does nothing.
 		private void PickImportFile(EditorSystem editor)
 		{
-			if (editor.ImportCheck() != null)
-				return;
+			editor.AskLeave("import a shader", () => {
+				ImportFromDialog(editor);
+				return "";
+			});
+		}
+
+		private void ImportFromDialog(EditorSystem editor)
+		{
 			string path;
 			try {
 				ExtensionFilter[] filters = new ExtensionFilter[] { new ExtensionFilter("Shader made by tShader (.fx)", "fx") };
@@ -1257,14 +1280,36 @@ namespace tShader.Editor
 					}
 					menus.Close();
 					editor.Save(result.Text);
+					// P6l: the Save As box came from the leave-unsaved popup: a saved graph carries the pending action on, a failed save drops it
+					if (editor.LeaveStage == LeaveStage.Naming) {
+						if (editor.IsUnsaved())
+							editor.CancelLeave();
+						else
+							editor.FinishLeave();
+					}
 					break;
 				}
 				case MenuResultKind.OpenFile: {
-					int keepScroll = menus.Scroll;
 					editor.Open(result.Text);
-					// unsaved changes: the list comes back (same scroll, same file highlighted) so the same pick can be repeated to discard them
-					if (editor.ConfirmPending)
-						menus.OpenFiles(menus.Anchor, true, editor.ListGraphFiles(), keepScroll, result.Text);
+					break;
+				}
+				case MenuResultKind.LeaveSave: {
+					if (editor.SavedName != null) {
+						editor.Save(null);
+						if (editor.IsUnsaved())
+							editor.CancelLeave();
+						else
+							editor.FinishLeave();
+					}
+					else {
+						// never saved: Save As first, in the middle of the canvas; the action stays pending until a name is accepted
+						menus.OpenSaveAs(Vector2.Zero, false, editor.DefaultSaveName, "Graph name (saved in Graphs)", true);
+						editor.LeaveNaming();
+					}
+					break;
+				}
+				case MenuResultKind.LeaveLeave: {
+					editor.FinishLeave();
 					break;
 				}
 				case MenuResultKind.Delete: {
@@ -1272,6 +1317,23 @@ namespace tShader.Editor
 					break;
 				}
 			}
+		}
+
+		// P6l: keeps the leave-unsaved question and the panel in step, once per frame. A request opens the popup (dropping any open field or picker first);
+		// if the popup closed by itself (x, Escape, a click outside) or the Save As box that followed it was dismissed, the pending action is dropped.
+		private void SyncLeave(EditorSystem editor)
+		{
+			if (editor.LeaveStage == LeaveStage.Requested) {
+				valueEdit.Cancel();
+				AbortColorPicker(editor);
+				AbortFloatProps(editor);
+				menus.OpenLeave();
+				editor.LeaveAsking();
+			}
+			else if (editor.LeaveStage == LeaveStage.Asking && menus.Kind != MenuKind.LeaveUnsaved)
+				editor.CancelLeave();
+			else if (editor.LeaveStage == LeaveStage.Naming && menus.Kind != MenuKind.SaveAs)
+				editor.CancelLeave();
 		}
 
 		private void DeleteSelection(EditorSystem editor, GraphModel graph)

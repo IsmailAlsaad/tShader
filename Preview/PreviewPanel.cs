@@ -8,6 +8,7 @@ using Terraria.GameContent;
 using Terraria.ModLoader;
 using tShader.Common;
 using tShader.Core.Compile;
+using tShader.Editor;
 
 namespace tShader.Preview
 {
@@ -42,7 +43,8 @@ namespace tShader.Preview
 
 			ShaderWatcher watcher = ModContent.GetInstance<ShaderWatcher>();
 			preview.CheckAttached(watcher);
-			if (!preview.Visible || !DevToolGuard.Allowed || Main.gameMenu) {
+			// P6l: hidden (not closed) while the editor's leave-unsaved question is open, so nothing covers the popup and nothing here takes the click
+			if (!preview.Visible || !DevToolGuard.Allowed || Main.gameMenu || ModContent.GetInstance<EditorSystem>().LeaveActive) {
 				dragging = false;
 				activeSlider = null;
 				EndField(preview);
