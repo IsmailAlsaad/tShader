@@ -30,6 +30,19 @@ namespace tShader.Core.Codegen
 
 		public SortResult Sort(GraphModel graph, NodeTable table)
 		{
+			return Run(graph, table, null);
+		}
+
+		// P6k1: the same walk started at any node instead of the Output, so a probe gets exactly the nodes upstream of the probed node (which is last in Order).
+		// No Output check and no "does not feed the Output" warnings: everything that is not upstream is left out on purpose. A cycle upstream is still an error.
+		public SortResult SortFrom(GraphModel graph, NodeTable table, GraphNode root)
+		{
+			return Run(graph, table, root);
+		}
+
+		// probeRoot null means the normal walk from the single Output node.
+		private SortResult Run(GraphModel graph, NodeTable table, GraphNode probeRoot)
+		{
 			SortResult result = new SortResult();
 			Dictionary<string, GraphNode> nodes = new Dictionary<string, GraphNode>();
 			foreach (GraphNode node in graph.Nodes) {
@@ -44,21 +57,25 @@ namespace tShader.Core.Codegen
 				result.Incoming.TryAdd(edge.ToNode + "." + edge.ToPort, edge);
 			}
 
-			List<GraphNode> outputs = graph.Nodes.Where(n => n != null && n.Id != null && table.Get(n.Type) != null && table.Get(n.Type).IsOutput).ToList();
-			if (outputs.Count == 0) {
-				result.Errors.Add("The graph has no Output node.");
-				return result;
+			GraphNode root = probeRoot;
+			if (root == null) {
+				List<GraphNode> outputs = graph.Nodes.Where(n => n != null && n.Id != null && table.Get(n.Type) != null && table.Get(n.Type).IsOutput).ToList();
+				if (outputs.Count == 0) {
+					result.Errors.Add("The graph has no Output node.");
+					return result;
+				}
+				if (outputs.Count > 1) {
+					result.Errors.Add("The graph has " + outputs.Count + " Output nodes (" + string.Join(", ", outputs.Select(n => n.Id)) + "); it needs exactly one.");
+					return result;
+				}
+				result.Output = outputs[0];
+				root = result.Output;
 			}
-			if (outputs.Count > 1) {
-				result.Errors.Add("The graph has " + outputs.Count + " Output nodes (" + string.Join(", ", outputs.Select(n => n.Id)) + "); it needs exactly one.");
-				return result;
-			}
-			result.Output = outputs[0];
 
 			// 1 = on the stack, 2 = finished.
 			Dictionary<string, int> state = new Dictionary<string, int>();
 			List<Frame> stack = new List<Frame>();
-			Push(stack, state, table, result.Output);
+			Push(stack, state, table, root);
 			while (stack.Count > 0) {
 				Frame top = stack[stack.Count - 1];
 				bool pushed = false;
@@ -85,8 +102,10 @@ namespace tShader.Core.Codegen
 				stack.RemoveAt(stack.Count - 1);
 			}
 
-			foreach (GraphNode node in graph.Nodes.Where(n => n != null && n.Id != null && !state.ContainsKey(n.Id)).OrderBy(n => n.Id, System.StringComparer.Ordinal))
-				result.Warnings.Add("Node '" + node.Id + "' (" + node.Type + ") does not feed the Output and is left out of the shader.");
+			if (probeRoot == null) {
+				foreach (GraphNode node in graph.Nodes.Where(n => n != null && n.Id != null && !state.ContainsKey(n.Id)).OrderBy(n => n.Id, System.StringComparer.Ordinal))
+					result.Warnings.Add("Node '" + node.Id + "' (" + node.Type + ") does not feed the Output and is left out of the shader.");
+			}
 			return result;
 		}
 

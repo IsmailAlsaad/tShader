@@ -1,10 +1,10 @@
 # CODEBASE INDEX - tShader
-generated 2026-12-07 | 55 .cs files | regenerate: `python index_codebase.py` (project root)
+generated 2026-12-09 | 56 .cs files | regenerate: `python index_codebase.py` (project root)
 
 Legend: `+` public `#` protected `~` internal | s=static ab=abstract v=virtual ov=override c=const | `Name(Types)` method, `Name:Type` field/prop | `uses:` other project types used in file | `ns!=X` namespace differs from folder path (matters for `using`) | no line numbers: grep the name | private members and SetDefaults/SetStaticDefaults omitted
 
 ## Most-referenced types (files referencing them)
-GraphModel(21) GraphNode(20) NodeDef(18) NodeTable(17) NodeValue(10) DevToolGuard(10) PortType(9) PortRules(9) PortDef(9) GraphEdge(9) ValueDef(8) NodeValueReader(8) UiDraw(7) UiSoundKind(6) UiSound(6) TextInputResult(6) NodeTableSystem(6) NameRules(6) GraphJson(6) EditorControls(6)
+GraphModel(21) GraphNode(20) NodeDef(18) NodeTable(17) DevToolGuard(11) NodeValue(10) PortType(9) PortRules(9) PortDef(9) GraphEdge(9) ValueDef(8) NodeValueReader(8) UiDraw(7) UiSoundKind(6) UiSound(6) TextInputResult(6) NodeTableSystem(6) NameRules(6) GraphJson(6) EditorControls(6)
 
 ## Inheritance
 Project bases -> derived:
@@ -66,7 +66,7 @@ tModLoader/other bases -> project types:
   class GenOutcome
     +Error:string +Emitted:EmitResult +FileName:string +Unchanged:bool +Summary:string +WarningsText:string
   class GraphGen
-    +Run(Mod,string) +EmitFor(Mod,GraphModel,string,string,out string) +Generate(Mod,GraphModel,string,string)
+    +Run(Mod,string) +EmitFor(Mod,GraphModel,string,string,out string,string,string) +Generate(Mod,GraphModel,string,string)
 **GraphSignature.cs** uses: GraphModel, GraphNode, NodeDef, NodeTable, NodeValue, NodeValueReader, PortDefaults
   class GraphSignature
     +Of(GraphModel,NodeTable)
@@ -74,7 +74,7 @@ tModLoader/other bases -> project types:
   class SortResult
     +Order:List<GraphNode> +Output:GraphNode +Incoming:Dictionary<string, GraphEdge> +Errors:List<string> +Warnings:List<string>
   class GraphSorter
-    +Sort(GraphModel,NodeTable)
+    +Sort(GraphModel,NodeTable) +SortFrom(GraphModel,NodeTable,GraphNode)
     class Frame
       +Node:GraphNode +Def:NodeDef +Next:int
 **GraphTypeChecker.cs** uses: GraphEdge, GraphModel, GraphNode, NameRules, NodeDef, NodeTable, NodeValue, PortDef, PortDefaults, PortRules, PortType, ValueDef
@@ -84,13 +84,13 @@ tModLoader/other bases -> project types:
     +Check(GraphModel,NodeTable)
 **HlslEmitter.cs** uses: GraphEdge, GraphEmbed, GraphModel, GraphNode, GraphSorter, GraphTypeChecker, GraphValidator, InstructionEstimate, NameRules, NodeDef, NodeTable, NodeValue, PortDef, PortDefaults, PortRules, PortType, SortResult, TextureSlotMap, TextureSlots, TypeCheckResult, ValueDef
   class EmitResult
-    +Hlsl:string +Ok:bool +Errors:List<string> +Warnings:List<string> +Parameters:List<string> +Slots:List<int> +NodesEmitted:int +Estimate:InstructionEstimate +ParameterInfo:List<EmitParameter> +SlotFiles:SortedDictionary<int, string>
+    +Hlsl:string +Ok:bool +Errors:List<string> +Warnings:List<string> +Parameters:List<string> +Slots:List<int> +NodesEmitted:int +Estimate:InstructionEstimate +ProbePort:string +ProbeWidth:int +ParameterInfo:List<EmitParameter> +SlotFiles:SortedDictionary<int, string>
   class EmitParameter
     +Name:string +Components:int +Defaults:List<float>
   class TokenSet
     +Values:Dictionary<string, string> +Fractional:HashSet<string> +UnsafeText:HashSet<string>
   class HlslEmitter
-    +Emit(GraphModel,NodeTable,string)
+    +Emit(GraphModel,NodeTable,string,string,string)
 **InstructionEstimate.cs** uses: NodeDef
   class InstructionEstimate
     +Arithmetic:int +Textures:int +Ps20Arithmetic:int +Ps20Textures:int +Ps30Slots:int +Add(NodeDef) +AddEpilogue() +Check(string) +Describe()
@@ -116,6 +116,9 @@ tModLoader/other bases -> project types:
 **PortDefaults.cs** uses: GraphNode, NodeValue, NodeValueReader, PortDef, PortRules
   class PortDefaults
     +KeyOf(PortDef) +IsKey(string) +PortOf(string) +TryLiteral(PortDef,out List<float>) +Typed(GraphNode,PortDef) +Effective(GraphNode,PortDef) +Set(GraphNode,PortDef,List<float>) +Clear(GraphNode,PortDef) +Same(List<float>,List<float>) +Parse(string,int,out List<float>)
+**ProbeGen.cs** uses: CrashGuard, DevToolGuard, EmitResult, FxcResult, FxcRunner, GraphFolders, GraphGen, GraphLoadResult, GraphLoader, ShaderWatcher
+  class ProbeGen
+    +Run(Mod,string)
 **SplitWidths.cs** uses: GraphEdge, GraphModel, GraphNode, NodeDef, NodeTable, PortDef, PortRules, PortType
   class SplitWidths
     +Counts(GraphModel,NodeTable)
@@ -137,7 +140,7 @@ tModLoader/other bases -> project types:
 **ShaderHelper.cs**
   class ShaderHelper
     +Effect:Effect +Loaded:bool +LastError:string +LoadFromBytes(byte,out string) +LoadFromAsset(string,out string) +Unload() +ClearValues() +TrySetParameter(string,float) +TrySetParameter(string,bool) +TrySetParameter(string,Vector2) +TrySetParameter(string,Vector3) +TrySetParameter(string,Vector4) +TrySetParameter(string,Color) +TrySetParameter(string,Texture2D) +SetTexture(int,Texture2D) +Apply()
-**ShaderWatcher.cs** uses: CrashGuard, DevToolGuard, EditorSystem, FxcResult, FxcRunner, GraphCheck, GraphGen, ModSourceFinder, NodeTableSystem, PreviewSystem, ShaderHelper, UiSound, UiSoundKind
+**ShaderWatcher.cs** uses: CrashGuard, DevToolGuard, EditorSystem, FxcResult, FxcRunner, GraphCheck, GraphGen, ModSourceFinder, NodeTableSystem, PreviewSystem, ProbeGen, ShaderHelper, UiSound, UiSoundKind
   class ShaderWatcher : ModSystem
     +Helper:ShaderHelper +WatchedFx:string +Label:string +Status:string +Start(string) +Stop() +Guard:CrashGuard +Unload()[ov]
   class TShaderCommand : ModCommand
@@ -164,7 +167,7 @@ tModLoader/other bases -> project types:
   class GraphFileEntry
     +Name:string +RelativePath:string +IsTest:bool
   class GraphFolders
-    +Saved:string +Tests:string +FileFor(string) +Clean(string) +NameProblem(string) +List(string)
+    +Saved:string +Tests:string +ProbeFolder:string +FileFor(string) +Clean(string) +NameProblem(string) +List(string)
 **GraphJson.cs** uses: GraphEdge, GraphModel, GraphNode, NodeValue
   class GraphJson
     +ToJson(GraphModel) +FromJson(string,out string) +Load(string,out string) +Save(GraphModel,string,out string)
@@ -249,7 +252,7 @@ tModLoader/other bases -> project types:
     +EdgeInto(GraphModel,string,string) +CanConnect(GraphModel,NodeTable,GraphNode,int,GraphNode,int) +Connect(GraphModel,GraphNode,string,GraphNode,string) +RemoveNode(GraphModel,GraphNode) +PruneSplitWires(GraphModel,NodeTable) +HasPropertyName(NodeDef) +Rename(GraphModel,NodeTable,GraphNode,string) +Copy(GraphModel,NodeTable,IEnumerable<GraphNode>,out int) +Paste(GraphModel,NodeTable,EditorClipboard,Vector2) +AddNode(GraphModel,NodeTable,NodeDef,Vector2)
 
 ### Preview/
-**PreviewPanel.cs** uses: DevToolGuard, EditorSystem, HexColor, PreviewParam, PreviewSystem, ShaderHelper, ShaderWatcher, TextInputResult, UiDraw, UiOcclusion, UiSound, UiSoundKind, UiSpace, UiTextInput, tShader
+**PreviewPanel.cs** uses: DevToolGuard, EditorSystem, HexColor, PreviewParam, PreviewSystem, ShaderHelper, ShaderWatcher, TextInputResult, UiDraw, UiOcclusion, UiSound, UiSoundKind, UiSpace, UiTextInput
   class PreviewPanel
     +Draw(PreviewSystem,SpriteBatch)
 **PreviewParam.cs**

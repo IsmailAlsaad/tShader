@@ -49,7 +49,8 @@ namespace tShader.Core.Codegen
 
 		// P5a: the first half of Generate, shared with the exporter: the node table, the template and the emitter, with the warnings and problems logged.
 		// Returns null and sets error when the table or the template is missing; otherwise the result, with error set when the graph cannot be generated.
-		public EmitResult EmitFor(Mod mod, GraphModel graph, string root, string fileName, out string error)
+		// P6k1: probeId and probePort (both optional) make it a probe emit, see HlslEmitter.Emit.
+		public EmitResult EmitFor(Mod mod, GraphModel graph, string root, string fileName, out string error, string probeId = null, string probePort = null)
 		{
 			error = null;
 			NodeTable table = ModContent.GetInstance<NodeTableSystem>().Table;
@@ -72,12 +73,13 @@ namespace tShader.Core.Codegen
 				return null;
 			}
 
-			EmitResult emitted = new HlslEmitter().Emit(graph, table, template);
+			EmitResult emitted = new HlslEmitter().Emit(graph, table, template, probeId, probePort);
+			string tag = probeId == null ? "tShader graph gen: " : "tShader probe: ";
 			foreach (string warning in emitted.Warnings)
-				mod.Logger.Warn("tShader graph gen: " + warning);
+				mod.Logger.Warn(tag + warning);
 			if (!emitted.Ok) {
-				mod.Logger.Warn("tShader graph gen: " + emitted.Errors.Count + " problem(s) in " + fileName + ", nothing written:\n" + string.Join("\n", emitted.Errors));
-				error = "Cannot generate: " + emitted.Errors.Count + " problem(s): " + string.Join(" | ", emitted.Errors.Take(4)) + (emitted.Errors.Count > 4 ? " | ... (rest in client.log)" : "") + (emitted.Warnings.Count > 0 ? " (+" + emitted.Warnings.Count + " warning(s))" : "");
+				mod.Logger.Warn(tag + emitted.Errors.Count + " problem(s) in " + fileName + ", nothing written:\n" + string.Join("\n", emitted.Errors));
+				error = (probeId == null ? "Cannot generate: " : "Cannot probe: ") + emitted.Errors.Count + " problem(s): " + string.Join(" | ", emitted.Errors.Take(4)) + (emitted.Errors.Count > 4 ? " | ... (rest in client.log)" : "") + (emitted.Warnings.Count > 0 ? " (+" + emitted.Warnings.Count + " warning(s))" : "");
 			}
 			return emitted;
 		}

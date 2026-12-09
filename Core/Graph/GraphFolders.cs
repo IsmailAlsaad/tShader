@@ -21,6 +21,10 @@ namespace tShader.Core.Graph
 		public string Saved => "Graphs";
 		public string Tests => Path.Combine("docs", "TestGraphs");
 
+		// P6k1: where probe shaders (/tshader probe) are written and compiled. Absolute, in the system temp folder: the repo sits under OneDrive and repeated writes
+		// should not sync. It is never the target mod's folder and never exported.
+		public string ProbeFolder => Path.Combine(Path.GetTempPath(), "tShader", "Probes");
+
 		// Graphs\<name>.json, relative to the mod source folder.
 		public string FileFor(string name)
 		{

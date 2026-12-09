@@ -187,7 +187,7 @@ namespace tShader.Core.Compile
 	{
 		public override string Command => "tshader";
 		public override CommandType Type => CommandType.Chat;
-		public override string Usage => "/tshader watch [file under Assets] | /tshader watch off | /tshader graph check <name> | /tshader graph gen <name> | /tshader preview [<graph> | off | tex <slot> <name or png path>] | /tshader editor [<graph> | new | save [name] | export | throw draw/trip/preview/timer/command] | /tshader nodes";
+		public override string Usage => "/tshader watch [file under Assets] | /tshader watch off | /tshader graph check <name> | /tshader graph gen <name> | /tshader preview [<graph> | off | tex <slot> <name or png path>] | /tshader editor [<graph> | new | save [name] | export | throw draw/trip/preview/timer/command] | /tshader probe <graph> <nodeId> [port] | /tshader nodes";
 		public override string Description => "tShader dev tool: recompile .fx on save and show the result on screen.";
 
 		public override void Action(CommandCaller caller, string input, string[] args)
@@ -219,11 +219,13 @@ namespace tShader.Core.Compile
 				reply = ModContent.GetInstance<PreviewSystem>().RunCommand(args.Skip(1).ToArray());
 			else if (args.Length > 0 && args[0].ToLowerInvariant() == "editor")
 				reply = ModContent.GetInstance<EditorSystem>().RunCommand(args.Skip(1).ToArray());
+			else if (args.Length > 0 && args[0].ToLowerInvariant() == "probe")
+				reply = new ProbeGen().Run(Mod, args.Skip(1).ToArray());
 			else if (args.Length > 0 && args[0].ToLowerInvariant() == "nodes")
 				reply = ModContent.GetInstance<NodeTableSystem>().Describe();
 			else
 				reply = "Usage: " + Usage;
-			bool good = reply.StartsWith("Watching") || reply.StartsWith("Stopped") || reply.StartsWith("Not watching") || reply.StartsWith("Graph OK") || reply.StartsWith("Node table OK") || reply.StartsWith("Generated") || reply.StartsWith("Preview") || reply.StartsWith("Editor");
+			bool good = reply.StartsWith("Watching") || reply.StartsWith("Stopped") || reply.StartsWith("Not watching") || reply.StartsWith("Graph OK") || reply.StartsWith("Node table OK") || reply.StartsWith("Generated") || reply.StartsWith("Preview") || reply.StartsWith("Editor") || reply.StartsWith("Probe");
 			caller.Reply(reply, good ? Color.LightGreen : Color.OrangeRed);
 		}
 	}
