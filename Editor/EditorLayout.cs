@@ -50,7 +50,52 @@ namespace tShader.Editor
 		public Vector2 Size(GraphNode node, NodeDef def)
 		{
 			float values = def == null ? 0 : def.ShownValues;
-			return new Vector2(controls.NodeWidth, controls.HeaderHeight + Rows(node, def) * controls.RowHeight + values * controls.ValueRowHeight + controls.NodeBottomPad);
+			return new Vector2(controls.NodeWidth, controls.HeaderHeight + Rows(node, def) * controls.RowHeight + values * controls.ValueRowHeight + ThumbHeight(node, def) + controls.NodeBottomPad);
+		}
+
+		// P6k2: ids of the nodes whose thumbnail is open. Owned by ThumbnailSystem; the panel hands it over every frame. An open thumbnail grows the node
+		// downward (Size), so drawing, hit-testing, box select and the menus all see the grown node; the ports stay where they are.
+		public HashSet<string> OpenThumbs { get; set; }
+
+		// Every node but the Output has a thumbnail toggle (a node with no outputs live, or of an unknown type, has none).
+		public bool HasThumb(GraphNode node, NodeDef def)
+		{
+			return node != null && def != null && !def.IsOutput && OutputCount(node, def) > 0;
+		}
+
+		public bool ThumbOpen(GraphNode node, NodeDef def)
+		{
+			return HasThumb(node, def) && OpenThumbs != null && node.Id != null && OpenThumbs.Contains(node.Id);
+		}
+
+		public float ThumbHeight(GraphNode node, NodeDef def)
+		{
+			return ThumbOpen(node, def) ? controls.ThumbPad + controls.ThumbSize : 0f;
+		}
+
+		public Vector2 TogglePos(GraphNode node)
+		{
+			return new Vector2(node.X + controls.NodeWidth - controls.ToggleRight - controls.ToggleSize, node.Y + controls.ToggleTop);
+		}
+
+		public bool ToggleContains(GraphNode node, Vector2 point)
+		{
+			Vector2 pos = TogglePos(node);
+			return point.X >= pos.X && point.X <= pos.X + controls.ToggleSize && point.Y >= pos.Y && point.Y <= pos.Y + controls.ToggleSize;
+		}
+
+		// Top-left of the thumbnail square: centered under the node's value rows.
+		public Vector2 ThumbPos(GraphNode node, NodeDef def)
+		{
+			return new Vector2(node.X + (controls.NodeWidth - controls.ThumbSize) / 2f, ValueTop(node, def, def.ShownValues) + controls.ThumbPad);
+		}
+
+		public bool ThumbContains(GraphNode node, NodeDef def, Vector2 point)
+		{
+			if (!ThumbOpen(node, def))
+				return false;
+			Vector2 pos = ThumbPos(node, def);
+			return point.X >= pos.X && point.X <= pos.X + controls.ThumbSize && point.Y >= pos.Y && point.Y <= pos.Y + controls.ThumbSize;
 		}
 
 		// Top of row i (ports and their labels).

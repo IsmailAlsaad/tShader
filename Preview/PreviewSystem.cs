@@ -259,7 +259,8 @@ namespace tShader.Preview
 			}
 		}
 
-		private void PushParams(ShaderHelper helper)
+		// P6k2: public so the node thumbnails can put the preview's current values on their own effects (parameters a thumbnail's shader lacks are skipped).
+		public void PushParams(ShaderHelper helper)
 		{
 			foreach (PreviewParam param in Params)
 				PushParam(helper, param);
@@ -370,6 +371,20 @@ namespace tShader.Preview
 			if (!texturesDirty)
 				return;
 			texturesDirty = false;
+			for (int slot = 0; slot < 4; slot++) {
+				Texture2D texture = TextureFor(slot);
+				if (texture == null)
+					continue;
+				if (slot == 0)
+					helper.TrySetParameter("textureSize0", new Vector2(texture.Width, texture.Height));
+				else
+					helper.SetTexture(slot, texture);
+			}
+		}
+
+		// P6k2: the same textures as ApplyTextures, set on another helper (a node thumbnail's), every call. ShaderHelper skips values it already holds.
+		public void ApplyTexturesTo(ShaderHelper helper)
+		{
 			for (int slot = 0; slot < 4; slot++) {
 				Texture2D texture = TextureFor(slot);
 				if (texture == null)

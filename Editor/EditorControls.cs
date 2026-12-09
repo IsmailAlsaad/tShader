@@ -123,6 +123,22 @@ namespace tShader.Editor
 		public int PropsHeight => 100;
 		public float PropsLimit => 100000f;
 		public float NodeBottomPad => 6f;
+		// P6k2: the per-node thumbnail (canvas units): the toggle in the node's header, the square under the node's values, and what runs it
+		public float ToggleSize => 14f;
+		public float ToggleRight => 5f;
+		public float ToggleTop => 5f;
+		public float ThumbSize => 96f;
+		public float ThumbPad => 6f;
+		public float ThumbCheckCell => 12f;
+		public int ThumbnailMax => 4;
+		public int ThumbDebounceMs => 300;
+		public Color ToggleColor => new Color(52, 66, 104);
+		public Color ToggleOnColor => new Color(86, 116, 178);
+		public Color ThumbBorder => new Color(10, 12, 18);
+		public Color ThumbCheckA => new Color(74, 78, 92);
+		public Color ThumbCheckB => new Color(48, 52, 64);
+		public Color ThumbError => new Color(230, 150, 60);
+		public Color ThumbLabelBack => new Color(0, 0, 0, 150);
 		public float PortRadius => 5f;
 		public float BorderWidth => 1.5f;
 		public float TextScale => 0.75f;

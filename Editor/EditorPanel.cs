@@ -24,6 +24,9 @@ namespace tShader.Editor
 	public class EditorPanel
 	{
 		public EditorControls Controls { get; } = new EditorControls();
+		private ThumbnailSystem thumbs => ModContent.GetInstance<ThumbnailSystem>();
+		// P6k2: the canvas matrix of this frame, for the thumbnails' nested SpriteBatch passes
+		private Matrix drawMatrix;
 
 		private readonly EditorLayout layout;
 		private RasterizerState scissor;
@@ -128,6 +131,7 @@ namespace tShader.Editor
 			NodeTable table = ModContent.GetInstance<NodeTableSystem>().Table;
 			slotMap = editor.Visible && graph != null && table != null ? editor.GetTextureSlots(table) : null;
 			layout.OutputCounts = editor.Visible && graph != null && table != null ? new SplitWidths().Counts(graph, table) : null;
+			layout.OpenThumbs = thumbs.Open;
 			if (!editor.Visible || !DevToolGuard.Allowed || Main.gameMenu || graph == null) {
 				movingPanel = false;
 				resizing = false;
@@ -462,6 +466,11 @@ namespace tShader.Editor
 				layout.FindPort(graph, table, world, c.PortHitPixels / zoom, null, null, out hoverNode, out hoverIndex, out hoverIsOutput);
 			// Click a node: select only it. Shift or Ctrl + click toggles it. A press on empty canvas waits to see whether it becomes a box.
 			bool additive = ctrlDown || Main.keyState.IsKeyDown(c.AddModifierKey) || Main.keyState.IsKeyDown(c.AddModifierKeyAlt);
+			// P6k2: a click on a node's thumbnail toggle opens or closes it; a click on an open thumbnail shows the node's next output
+			if (click && overCanvas && hoverNode == null && table != null && zoom >= c.TextHideZoom && !altDown && TryThumbClick(editor, graph, table, world)) {
+				click = false;
+				Sound?.Play(UiSoundKind.Click);
+			}
 			// P4b4a: a click on an editable value row edits it instead of selecting or dragging the node
 			if (click && overCanvas && hoverNode == null && table != null && zoom >= c.TextHideZoom && !altDown && TryValueClick(editor, graph, table, world, canvasOrigin, canvasRect)) {
 				click = false;
@@ -594,6 +603,8 @@ namespace tShader.Editor
 			if (draggedNode == null && !wiring && !boxPending)
 				editor.CommitHistory();
 
+			thumbs.Update(editor, graph, table, layout, c);
+
 			// the canvas: clipped to its rectangle, drawn through the zoom/pan matrix on top of the UI-scale matrix
 			GraphicsDevice device = Main.instance.GraphicsDevice;
 			Rectangle clip = Rectangle.Intersect(new Rectangle((int)Math.Floor(canvasRect.X * Main.UIScale), (int)Math.Floor(canvasRect.Y * Main.UIScale), (int)Math.Ceiling(canvasRect.Width * Main.UIScale), (int)Math.Ceiling(canvasRect.Height * Main.UIScale)), device.Viewport.Bounds);
@@ -605,6 +616,7 @@ namespace tShader.Editor
 				spriteBatch.End();
 				device.ScissorRectangle = clip;
 				Matrix canvasMatrix = Matrix.CreateScale(zoom, zoom, 1f) * Matrix.CreateTranslation(canvasOrigin.X + pan.X, canvasOrigin.Y + pan.Y, 0f) * Main.UIScaleMatrix;
+				drawMatrix = canvasMatrix;
 				spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, Main.DefaultSamplerState, DepthStencilState.None, scissor, null, canvasMatrix);
 				DrawGrid(spriteBatch, canvasSize);
 				skippedWires = DrawWires(spriteBatch, graph, table);
@@ -771,6 +783,27 @@ namespace tShader.Editor
 				editor.SetMessage(valueEdit.Summary, true);
 			}
 			return true;
+		}
+
+		// P6k2: the thumbnail toggle (header) and the thumbnail itself. The click is consumed, so it neither selects nor drags the node.
+		private bool TryThumbClick(EditorSystem editor, GraphModel graph, NodeTable table, Vector2 world)
+		{
+			GraphNode node = HitNode(graph, table, world);
+			NodeDef def = node == null ? null : table.Get(node.Type);
+			if (!layout.HasThumb(node, def))
+				return false;
+			if (layout.ToggleContains(node, world)) {
+				menus.Close();
+				string refused = thumbs.Toggle(node.Id, Controls);
+				if (refused != null)
+					editor.SetMessage(refused, false);
+				return true;
+			}
+			if (layout.ThumbContains(node, def, world)) {
+				thumbs.CyclePort(node.Id, layout.OutputCount(node, def));
+				return true;
+			}
+			return false;
 		}
 
 		private bool TryValueClick(EditorSystem editor, GraphModel graph, NodeTable table, Vector2 world, Vector2 canvasOrigin, Rectangle canvasRect)
@@ -1529,10 +1562,20 @@ namespace tShader.Editor
 			UiDraw.FillF(spriteBatch, pos, new Vector2(nodeSize.X, c.HeaderHeight), c.HeaderColor(def));
 			bool text = zoom >= c.TextHideZoom;
 			string title = def == null ? "Unknown: " + node.Type : string.IsNullOrEmpty(node.Label) ? def.DisplayName : node.Label;
-			UiDraw.Text(spriteBatch, UiDraw.Fit(title, c.HeaderTextScale, (int)(nodeSize.X - (text ? 44f : 12f))), pos + new Vector2(6f, 3f), Color.White, c.HeaderTextScale);
+			// P6k2: the thumbnail toggle sits at the right end of the header; the title and the id make room for it
+			bool hasThumb = layout.HasThumb(node, def);
+			float toggleRoom = hasThumb ? c.ToggleSize + 4f : 0f;
+			UiDraw.Text(spriteBatch, UiDraw.Fit(title, c.HeaderTextScale, (int)(nodeSize.X - (text ? 44f : 12f) - toggleRoom)), pos + new Vector2(6f, 3f), Color.White, c.HeaderTextScale);
 			if (text) {
 				string id = UiDraw.Fit(node.Id, c.ValueTextScale, 40);
-				UiDraw.Text(spriteBatch, id, pos + new Vector2(nodeSize.X - 6f - UiDraw.TextWidth(id, c.ValueTextScale), 4f), c.ValueText, c.ValueTextScale);
+				UiDraw.Text(spriteBatch, id, pos + new Vector2(nodeSize.X - 6f - toggleRoom - UiDraw.TextWidth(id, c.ValueTextScale), 4f), c.ValueText, c.ValueTextScale);
+			}
+			if (hasThumb) {
+				bool open = layout.ThumbOpen(node, def);
+				Vector2 togglePos = layout.TogglePos(node);
+				UiDraw.FillF(spriteBatch, togglePos, new Vector2(c.ToggleSize), open ? c.ToggleOnColor : c.ToggleColor);
+				if (text)
+					UiDraw.Text(spriteBatch, open ? "v" : ">", togglePos + new Vector2(open ? 4f : 5f, 0f), Color.White, c.ValueTextScale);
 			}
 			if (def == null)
 				return;
@@ -1584,6 +1627,9 @@ namespace tShader.Editor
 				if (valueEdit.Active && valueEdit.Node == node && valueEdit.Kind == ValueEditKind.InputDefault)
 					DrawInputField(spriteBatch, table);
 			}
+			// P6k2: the open thumbnail, under the values (it does its own nested SpriteBatch pass for the effect, then returns to this batch's state)
+			if (layout.ThumbOpen(node, def))
+				thumbs.Draw(spriteBatch, node, def, layout.ThumbPos(node, def), layout.OutputCount(node, def), drawMatrix, scissor, c);
 		}
 	}
 }

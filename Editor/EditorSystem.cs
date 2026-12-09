@@ -65,6 +65,8 @@ namespace tShader.Editor
 		private bool unsaved;
 
 		private int version;
+		// P6k2: counts every change to the graph (edits, undo and redo, loading another graph). The thumbnails recompute their cut graph's signature only when it moves.
+		public int Version => version;
 		private int signatureVersion = -1;
 		private string currentSignature;
 		private string compiledSignature;
