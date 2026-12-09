@@ -269,6 +269,8 @@ tModLoader/other bases -> project types:
     +Open:HashSet<string> +Guard:CrashGuard +Toggle(string) +OpenAll(IEnumerable<string>) +CyclePort(string,int) +CloseAll() +OnWorldUnload()[ov] +Unload()[ov] +Update(EditorSystem,GraphModel,NodeTable,EditorLayout,EditorControls) +Draw(SpriteBatch,GraphNode,NodeDef,Vector2,int,Matrix,RasterizerState,EditorControls)
     class Thumb
       +Helper:ShaderHelper +Port:int +Version:int +SignedPort:int +Signature:string +ChangedAt:long +Pending:bool +LastHlsl:string +Request:int +EmitFailed:bool +Error:string
+    class CompileJob
+      +Id:string +Request:int +Path:string
 
 ## Non-code files (png omitted; sprites follow <Name>_On/_Off/_On_FirstLiquid naming)
 - (root)/: .gitattributes, .gitignore, LICENSE; tShader.csproj; README.md; build.txt, description.txt, description_workshop.txt

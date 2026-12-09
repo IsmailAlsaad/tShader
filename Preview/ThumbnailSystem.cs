@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -46,7 +47,17 @@ namespace tShader.Preview
 		// ids of the nodes whose thumbnail is open; the editor's layout reads this to grow those nodes
 		public readonly HashSet<string> Open = new HashSet<string>();
 		private readonly Dictionary<string, Thumb> thumbs = new Dictionary<string, Thumb>();
-		private readonly object compileLock = new object();
+		// P6k4: one dedicated worker thread (not the .NET thread pool) takes jobs from this list, newest job per node only. A pool thread per compile blocked on a lock
+		// starved the pool when many thumbnails were open, which deadlocked the game's own FastParallel light blur and then crashed the game.
+		private class CompileJob
+		{
+			public string Id;
+			public int Request;
+			public string Path;
+		}
+		private readonly object queueLock = new object();
+		private readonly List<CompileJob> jobs = new List<CompileJob>();
+		private bool workerRunning;
 		private int nextRequest;
 		private GraphModel trackedGraph;
 		private string sourceRoot;
@@ -54,7 +65,7 @@ namespace tShader.Preview
 		// keeps an exception in a background compile or its callback from killing the game; see CrashGuard
 		public readonly CrashGuard Guard = new CrashGuard("thumbnails");
 
-		// P6k3: there is no limit on open thumbnails (P6k2 capped them at 4). Compiles run one at a time behind compileLock, so many open ones just fill in one by one.
+		// P6k3: there is no limit on open thumbnails (P6k2 capped them at 4). Compiles run one at a time on a single worker thread, so many open ones just fill in one by one.
 		public void Toggle(string id)
 		{
 			if (Open.Contains(id))
@@ -98,6 +109,8 @@ namespace tShader.Preview
 				thumb.Helper.Unload();
 			thumbs.Clear();
 			Open.Clear();
+			lock (queueLock)
+				jobs.Clear();
 		}
 
 		public override void OnWorldUnload()
@@ -196,15 +209,36 @@ namespace tShader.Preview
 			int request = ++nextRequest;
 			thumb.Request = request;
 			string id = node.Id;
+			lock (queueLock) {
+				// a newer job for the same node replaces the one still waiting: only the latest graph is worth compiling
+				jobs.RemoveAll(j => j.Id == id);
+				jobs.Add(new CompileJob { Id = id, Request = request, Path = path });
+				if (!workerRunning) {
+					workerRunning = true;
+					new Thread(CompileWorker) { IsBackground = true, Name = "tShader thumbnail compiler" }.Start();
+				}
+			}
+		}
+
+		// Worker thread: takes jobs until the list is empty, then ends (the next job starts a new one). Never touches the GPU; results go back through the main thread.
+		private void CompileWorker()
+		{
 			FxcRunner runner = ModContent.GetInstance<FxcRunner>();
-			Task.Run(() => {
+			while (true) {
+				CompileJob job;
+				lock (queueLock) {
+					if (jobs.Count == 0) {
+						workerRunning = false;
+						return;
+					}
+					job = jobs[0];
+					jobs.RemoveAt(0);
+				}
 				Guard.Safe(Mod, () => {
-					FxcResult result;
-					lock (compileLock)
-						result = runner.Compile(path);
-					Main.QueueMainThreadAction(() => Guard.Safe(Mod, () => OnCompiled(id, request, result)));
+					FxcResult result = runner.Compile(job.Path);
+					Main.QueueMainThreadAction(() => Guard.Safe(Mod, () => OnCompiled(job.Id, job.Request, result)));
 				});
-			});
+			}
 		}
 
 		// Main thread. A result for a thumbnail that was closed, or that has asked for a newer compile since, is dropped.

@@ -44,6 +44,7 @@ Legend: `[ ]` not started, `[~]` applied untested, `[x]` tested done. One chat =
   - [~] P6k1 per-node preview, part 1: probe codegen (the graph cut at a node) and `/tshader probe` to test it (applied, untested)
   - [~] P6k2 per-node preview, part 2: collapsible live thumbnail under each node (applied, untested)
   - [~] P6k3 thumbnails: no limit on open ones, "Expand nodes" / "Collapse nodes" button, Mute button moved into the canvas's top-left corner (applied, untested)
+  - [~] P6k4 fix: thumbnail compiles on one dedicated worker thread instead of a thread-pool task each (Expand nodes on a big graph starved the pool: FastParallelFor deadlock, then access violation) (applied, untested)
   - [~] P6l unsaved-changes popup ("Save" / "Leave" / x) instead of the press-twice warning when leaving a graph (applied, untested)
   - [ ] P6o "+ New graph" entry pinned to the top of the Open list (after P6l)
   - [ ] P6m Vector2 gets the Properties entry in its right-click menu, like Float
@@ -599,6 +600,8 @@ fxc source: `fxc.exe` is Microsoft's binary (the copy in the Luminance repo is t
 - [ ] P6k3: opening five or more thumbnails one by one works (no refusal message); `Expand nodes` on `kitchen_sink` opens every node's thumbnail except Output's and the button turns into `Collapse nodes`; they fill in one by one after Compile; `Collapse nodes` closes them all.
 - [ ] P6k3: with some open, the button still says `Expand nodes` and opens the rest; closing one by hand while all are open flips the label back to `Expand nodes`.
 - [ ] P6k3: the Expand / Collapse and Mute buttons sit at the top-left of the canvas (not in the title bar); the title text starts at the left edge and the title bar still drags the window; clicking either button does not start a box select, pan or node drag, and they stay put when you pan and zoom; Mute still turns red as Unmute and is remembered after a restart.
+- [ ] P6k4: `Expand nodes` on a large graph (10+ nodes) no longer freezes the game for seconds and client.log shows no `Fatal Deadlock in FastParallelFor`; the thumbnails fill in one by one; editing a value upstream while they compile ends with every thumbnail showing the latest graph.
+- [ ] P6k4: `Collapse nodes` while thumbnails are still compiling, and leaving the world, do not crash or print errors.
 - [ ] P6k3: the frame rate with a large graph fully expanded is acceptable (if not, note the node count and we add a limit back or a draw-only-visible rule).
 - [ ] P6k2: the Output node has no toggle; zoomed far out the toggle is not clickable but the open thumbnails still draw; nothing is written to the graph file (Save, close, reopen: all thumbnails closed).
 
