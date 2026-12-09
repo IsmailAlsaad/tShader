@@ -54,18 +54,26 @@ namespace tShader.Preview
 		// keeps an exception in a background compile or its callback from killing the game; see CrashGuard
 		public readonly CrashGuard Guard = new CrashGuard("thumbnails");
 
-		// Returns null, or why the thumbnail could not be opened.
-		public string Toggle(string id, EditorControls c)
+		// P6k3: there is no limit on open thumbnails (P6k2 capped them at 4). Compiles run one at a time behind compileLock, so many open ones just fill in one by one.
+		public void Toggle(string id)
 		{
-			if (Open.Contains(id)) {
+			if (Open.Contains(id))
 				Close(id);
-				return null;
-			}
-			if (Open.Count >= c.ThumbnailMax)
-				return "At most " + c.ThumbnailMax + " thumbnails can be open at once. Close one first.";
-			Open.Add(id);
-			thumbs[id] = new Thumb();
-			return null;
+			else
+				OpenOne(id);
+		}
+
+		private void OpenOne(string id)
+		{
+			if (Open.Add(id))
+				thumbs[id] = new Thumb();
+		}
+
+		// P6k3: the "Expand nodes" button. Opens the thumbnail of every given node id that is not open yet.
+		public void OpenAll(IEnumerable<string> ids)
+		{
+			foreach (string id in ids)
+				OpenOne(id);
 		}
 
 		// Click on an open thumbnail: the node's next output (the node has outputCount of them live).

@@ -234,12 +234,7 @@ namespace tShader.Editor
 			UiDraw.Fill(spriteBatch, new Rectangle(x, y, 1, h), c.PanelBorder);
 			UiDraw.Fill(spriteBatch, new Rectangle(x + w - 1, y, 1, h), c.PanelBorder);
 			UiDraw.Fill(spriteBatch, new Rectangle(x + 1, y + 1, w - 2, c.TitleHeight), c.TitleColor);
-			UiDraw.Text(spriteBatch, UiDraw.Fit("tShader editor: " + graph.Name + (editor.IsUnsaved() ? " *" : ""), 0.85f, w - 150 - c.MuteButtonWidth), new Vector2(x + 8 + c.MuteButtonWidth + 4, y + 5), Color.White, 0.85f);
-			UiSound muteSound = ModContent.GetInstance<UiSound>();
-			if (UiDraw.Button(spriteBatch, new Rectangle(x + 4, y + 3, c.MuteButtonWidth, 20), muteSound.Muted ? "Unmute" : "Mute", mouse, click, muteSound.Muted ? c.MuteButtonColor : (Color?)null)) {
-				muteSound.Muted = !muteSound.Muted;
-				click = false;
-			}
+			UiDraw.Text(spriteBatch, UiDraw.Fit("tShader editor: " + graph.Name + (editor.IsUnsaved() ? " *" : ""), 0.85f, w - 150), new Vector2(x + 8, y + 5), Color.White, 0.85f);
 			bool dirty = editor.IsDirty(table);
 			if (UiDraw.Button(spriteBatch, new Rectangle(x + w - 24, y + 3, 20, 20), "x", mouse, click)) {
 				editor.Hide();
@@ -294,7 +289,10 @@ namespace tShader.Editor
 			Rectangle saveRect = new Rectangle(openRect.X - c.CanvasButtonGap - c.SaveButtonWidth, compileRect.Y, c.SaveButtonWidth, c.CanvasButtonHeight);
 			Rectangle exportRect = new Rectangle(saveRect.X - c.CanvasButtonGap - c.ExportButtonWidth, compileRect.Y, c.ExportButtonWidth, c.CanvasButtonHeight);
 			Rectangle importRect = new Rectangle(exportRect.X - c.CanvasButtonGap - c.ImportButtonWidth, compileRect.Y, c.ImportButtonWidth, c.CanvasButtonHeight);
-			bool overButtons = !movingPanel && !resizing && !colorPicker.Covers(mouse) && !floatProps.Covers(mouse) && (compileRect.Contains(mouse.ToPoint()) || openRect.Contains(mouse.ToPoint()) || saveRect.Contains(mouse.ToPoint()) || exportRect.Contains(mouse.ToPoint()) || importRect.Contains(mouse.ToPoint()));
+			// P6k3: Expand / Collapse nodes and Mute sit in the top-left corner of the canvas (Mute used to be in the title bar)
+			Rectangle thumbAllRect = new Rectangle(canvasRect.X + c.CanvasButtonMargin, canvasRect.Y + c.CanvasButtonMargin, c.ThumbAllButtonWidth, c.CanvasButtonHeight);
+			Rectangle muteRect = new Rectangle(thumbAllRect.Right + c.CanvasButtonGap, thumbAllRect.Y, c.MuteButtonWidth, c.CanvasButtonHeight);
+			bool overButtons = !movingPanel && !resizing && !colorPicker.Covers(mouse) && !floatProps.Covers(mouse) && (compileRect.Contains(mouse.ToPoint()) || openRect.Contains(mouse.ToPoint()) || saveRect.Contains(mouse.ToPoint()) || exportRect.Contains(mouse.ToPoint()) || importRect.Contains(mouse.ToPoint()) || thumbAllRect.Contains(mouse.ToPoint()) || muteRect.Contains(mouse.ToPoint()));
 			// P4b4a: the open value field. Enter accepts, Escape cancels, a click anywhere else accepts first, so Compile and every other control see the new value.
 			if (valueEdit.Active) {
 				if (table == null || !graph.Nodes.Contains(valueEdit.Node))
@@ -370,6 +368,14 @@ namespace tShader.Editor
 				else if (importRect.Contains(mouse.ToPoint())) {
 					menus.Close();
 					PickImportFile(editor);
+				}
+				else if (thumbAllRect.Contains(mouse.ToPoint())) {
+					menus.Close();
+					ToggleAllThumbs(graph, table);
+				}
+				else if (muteRect.Contains(mouse.ToPoint())) {
+					UiSound muteSound = ModContent.GetInstance<UiSound>();
+					muteSound.Muted = !muteSound.Muted;
 				}
 				else if (exportRect.Contains(mouse.ToPoint())) {
 					menus.Close();
@@ -643,6 +649,9 @@ namespace tShader.Editor
 			UiDraw.Button(spriteBatch, saveRect, "Save", mouse, false);
 			UiDraw.Button(spriteBatch, openRect, "Open", mouse, false);
 			UiDraw.Button(spriteBatch, compileRect, "Compile", mouse, false, dirty ? c.DirtyButton : (Color?)null);
+			UiDraw.Button(spriteBatch, thumbAllRect, AllThumbsOpen(graph, table) ? "Collapse nodes" : "Expand nodes", mouse, false);
+			UiSound muteDraw = ModContent.GetInstance<UiSound>();
+			UiDraw.Button(spriteBatch, muteRect, muteDraw.Muted ? "Unmute" : "Mute", mouse, false, muteDraw.Muted ? c.MuteButtonColor : (Color?)null);
 			if (menus.Modal)
 				UiDraw.Fill(spriteBatch, panelRect, c.LeaveDim);
 			menus.Draw(spriteBatch, menus.Modal ? realMouse : mouse);
@@ -794,9 +803,7 @@ namespace tShader.Editor
 				return false;
 			if (layout.ToggleContains(node, world)) {
 				menus.Close();
-				string refused = thumbs.Toggle(node.Id, Controls);
-				if (refused != null)
-					editor.SetMessage(refused, false);
+				thumbs.Toggle(node.Id);
 				return true;
 			}
 			if (layout.ThumbContains(node, def, world)) {
@@ -804,6 +811,39 @@ namespace tShader.Editor
 				return true;
 			}
 			return false;
+		}
+
+		// P6k3: the nodes that have a thumbnail toggle (every node but Output)
+		private List<GraphNode> ThumbNodes(GraphModel graph, NodeTable table)
+		{
+			List<GraphNode> list = new List<GraphNode>();
+			if (graph == null || table == null)
+				return list;
+			foreach (GraphNode node in graph.Nodes) {
+				NodeDef def = node == null ? null : table.Get(node.Type);
+				if (node != null && node.Id != null && layout.HasThumb(node, def))
+					list.Add(node);
+			}
+			return list;
+		}
+
+		// the button says "Collapse nodes" only when every node that can open its thumbnail has it open
+		private bool AllThumbsOpen(GraphModel graph, NodeTable table)
+		{
+			List<GraphNode> nodes = ThumbNodes(graph, table);
+			return nodes.Count > 0 && nodes.All(n => thumbs.Open.Contains(n.Id));
+		}
+
+		// Expand nodes opens every thumbnail that is closed; Collapse nodes (everything already open) closes them all. Session-only, nothing is written to the graph.
+		private void ToggleAllThumbs(GraphModel graph, NodeTable table)
+		{
+			List<GraphNode> nodes = ThumbNodes(graph, table);
+			if (nodes.Count == 0)
+				return;
+			if (nodes.All(n => thumbs.Open.Contains(n.Id)))
+				thumbs.CloseAll();
+			else
+				thumbs.OpenAll(nodes.Select(n => n.Id));
 		}
 
 		private bool TryValueClick(EditorSystem editor, GraphModel graph, NodeTable table, Vector2 world, Vector2 canvasOrigin, Rectangle canvasRect)
