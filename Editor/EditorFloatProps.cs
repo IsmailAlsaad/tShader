@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Globalization;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
@@ -20,6 +21,7 @@ namespace tShader.Editor
 	}
 
 	// P6e: the popup behind "Properties" in a Float node's menu: a slider for the node's value over a range, and two boxes (Min, Max) that set that range.
+	// P6m: a Vector2 node uses the same popup with two sliders, X and Y, that share the one range (Count is 1 or 2).
 	// Like EditorColorPicker it owns no graph state: it keeps its own copy of the value and the range and tells EditorPanel what happened (PropsResult);
 	// the panel writes the node (value, and min / max once the user typed a range), refreshes the preview while it is live and calls MarkChanged once when
 	// the popup is accepted, so one finished edit is one undo step. The range is editor and preview data only: the generated HLSL and GraphSignature ignore it.
@@ -37,6 +39,8 @@ namespace tShader.Editor
 		private Rectangle bounds;
 		private string title = "";
 		private bool dragging;
+		// which slider the drag moves
+		private int dragIndex;
 		// 1: the Min box has the keyboard, 2: the Max box
 		private int focus = 1;
 		private string problem;
@@ -45,9 +49,12 @@ namespace tShader.Editor
 
 		public bool Active { get; private set; }
 		public GraphNode Node { get; private set; }
-		// the value now / as it was when the popup opened
-		public float Value { get; private set; }
-		public float OriginalValue { get; private set; }
+		// P6m: one slider per component: 1 for a Float, 2 (X and Y) for a Vector2. They all run over the one range below.
+		public int Count { get; private set; } = 1;
+		// the values now / as they were when the popup opened
+		public float[] Values { get; private set; } = new float[1];
+		public float[] OriginalValues { get; private set; } = new float[1];
+		public bool ValuesChanged => !Values.SequenceEqual(OriginalValues);
 		// the node had its own range when the popup opened, and which one
 		public bool OriginalHadRange { get; private set; }
 		public float OriginalMin { get; private set; }
@@ -71,15 +78,16 @@ namespace tShader.Editor
 
 		// anchorPoint is the popup's top-left corner in UI space; canvasBounds keeps it inside the editor's canvas. low and high are the range the slider
 		// starts with: the node's own (hadRange) or the automatic one.
-		public void Open(GraphNode node, string name, float value, bool hadRange, float low, float high, Vector2 anchorPoint, Rectangle canvasBounds)
+		public void Open(GraphNode node, string name, float[] startValues, bool hadRange, float low, float high, Vector2 anchorPoint, Rectangle canvasBounds)
 		{
 			Node = node;
 			Active = true;
 			anchor = anchorPoint;
 			bounds = canvasBounds;
 			title = "Properties: " + name;
-			Value = value;
-			OriginalValue = value;
+			Count = startValues.Length;
+			Values = (float[])startValues.Clone();
+			OriginalValues = (float[])startValues.Clone();
 			OriginalHadRange = hadRange;
 			OriginalMin = low;
 			OriginalMax = high;
@@ -151,18 +159,24 @@ namespace tShader.Editor
 					if (focus != 2)
 						SwitchFocus(2);
 				}
-				else if (TrackHit().Contains(mouse.ToPoint()))
-					dragging = true;
+				else {
+					for (int i = 0; i < Count; i++) {
+						if (TrackHit(i).Contains(mouse.ToPoint())) {
+							dragging = true;
+							dragIndex = i;
+						}
+					}
+				}
 			}
 			if (dragging) {
 				if (!left)
 					dragging = false;
 				else {
-					Rectangle track = Track();
+					Rectangle track = Track(dragIndex);
 					float t = MathHelper.Clamp((mouse.X - track.X) / (float)track.Width, 0f, 1f);
 					float value = (float)Math.Round(min + t * (max - min), 3);
-					if (value != Value) {
-						Value = value;
+					if (value != Values[dragIndex]) {
+						Values[dragIndex] = value;
 						Changed = true;
 						result = PropsResult.Live;
 					}
@@ -178,15 +192,17 @@ namespace tShader.Editor
 			UiDraw.Fill(spriteBatch, new Rectangle(rect.X - 1, rect.Y - 1, rect.Width + 2, rect.Height + 2), controls.PanelBorder);
 			UiDraw.Fill(spriteBatch, rect, controls.MenuColor);
 			UiDraw.Text(spriteBatch, UiDraw.Fit(title, 0.75f, rect.Width - 16), new Vector2(rect.X + 8, rect.Y + 5), Color.White, 0.75f);
-			Rectangle track = Track();
-			UiDraw.Text(spriteBatch, "Value", new Vector2(rect.X + 8, ValueTop() + 2), Color.White, 0.75f);
-			UiDraw.Fill(spriteBatch, track, controls.FieldColor);
-			float t = MathHelper.Clamp((Value - min) / (max - min), 0f, 1f);
-			int filled = (int)(track.Width * t);
-			UiDraw.Fill(spriteBatch, new Rectangle(track.X, track.Y, filled, track.Height), sliderColor);
-			bool hot = dragging || TrackHit().Contains(mouse.ToPoint());
-			UiDraw.Fill(spriteBatch, new Rectangle(track.X + filled - 2, track.Y - 4, 4, track.Height + 8), hot ? Color.White : new Color(200, 205, 220));
-			UiDraw.Text(spriteBatch, UiDraw.Fit(Format(Value), 0.7f, rect.Right - track.Right - 12), new Vector2(track.Right + 8, ValueTop() + 2), controls.ValueText, 0.7f);
+			for (int i = 0; i < Count; i++) {
+				Rectangle track = Track(i);
+				UiDraw.Text(spriteBatch, Count == 1 ? "Value" : (i == 0 ? "X" : "Y"), new Vector2(rect.X + 8, ValueTop(i) + 2), Color.White, 0.75f);
+				UiDraw.Fill(spriteBatch, track, controls.FieldColor);
+				float t = MathHelper.Clamp((Values[i] - min) / (max - min), 0f, 1f);
+				int filled = (int)(track.Width * t);
+				UiDraw.Fill(spriteBatch, new Rectangle(track.X, track.Y, filled, track.Height), sliderColor);
+				bool hot = (dragging && dragIndex == i) || TrackHit(i).Contains(mouse.ToPoint());
+				UiDraw.Fill(spriteBatch, new Rectangle(track.X + filled - 2, track.Y - 4, 4, track.Height + 8), hot ? Color.White : new Color(200, 205, 220));
+				UiDraw.Text(spriteBatch, UiDraw.Fit(Format(Values[i]), 0.7f, rect.Right - track.Right - 12), new Vector2(track.Right + 8, ValueTop(i) + 2), controls.ValueText, 0.7f);
+			}
 			Rectangle minBox = MinBox();
 			Rectangle maxBox = MaxBox();
 			UiDraw.Text(spriteBatch, "Min", new Vector2(rect.X + 8, FieldsTop() + 1), Color.White, 0.75f);
@@ -196,7 +212,7 @@ namespace tShader.Editor
 			UiDraw.Fill(spriteBatch, maxBox, focus == 2 ? controls.MenuHover : controls.FieldColor);
 			maxField.Draw(spriteBatch, maxBox, "max", Color.White, controls.ValueText, 0.7f, 2);
 			string note = problem ?? "Click a box to type, Enter accepts, Esc cancels";
-			UiDraw.Text(spriteBatch, UiDraw.Fit(note, 0.6f, rect.Width - 16), new Vector2(rect.X + 8, rect.Y + 80), problem == null ? controls.MenuDim : controls.ErrorText, 0.6f);
+			UiDraw.Text(spriteBatch, UiDraw.Fit(note, 0.6f, rect.Width - 16), new Vector2(rect.X + 8, FieldsTop() + 26), problem == null ? controls.MenuDim : controls.ErrorText, 0.6f);
 		}
 
 		// ---- layout (UI space) ----
@@ -204,33 +220,35 @@ namespace tShader.Editor
 		private void Layout()
 		{
 			int width = controls.PropsWidth;
-			int height = controls.PropsHeight;
+			int height = controls.PropsHeight + (Count - 1) * controls.PropsRowPitch;
 			int x = Math.Max(bounds.X + 2, Math.Min((int)anchor.X, bounds.Right - width - 2));
 			int y = Math.Max(bounds.Y + 2, Math.Min((int)anchor.Y, bounds.Bottom - height - 2));
 			rect = new Rectangle(x, y, width, height);
 		}
 
-		private int ValueTop()
+		// top of slider row i
+		private int ValueTop(int i)
 		{
-			return rect.Y + 26;
+			return rect.Y + 26 + i * controls.PropsRowPitch;
 		}
 
+		// the Min / Max row sits under the last slider
 		private int FieldsTop()
 		{
-			return rect.Y + 54;
+			return rect.Y + 26 + Count * controls.PropsRowPitch;
 		}
 
-		// the visible bar of the slider
-		private Rectangle Track()
+		// the visible bar of slider i
+		private Rectangle Track(int i)
 		{
-			return new Rectangle(rect.X + 44, ValueTop() + 7, rect.Width - 44 - 54, 6);
+			return new Rectangle(rect.X + 44, ValueTop(i) + 7, rect.Width - 44 - 54, 6);
 		}
 
-		// the click area of the slider: the whole row, a little wider than the bar
-		private Rectangle TrackHit()
+		// the click area of slider i: the whole row, a little wider than the bar
+		private Rectangle TrackHit(int i)
 		{
-			Rectangle track = Track();
-			return new Rectangle(track.X - 4, ValueTop(), track.Width + 8, controls.ColorPickerRowHeight);
+			Rectangle track = Track(i);
+			return new Rectangle(track.X - 4, ValueTop(i), track.Width + 8, controls.ColorPickerRowHeight);
 		}
 
 		private Rectangle MinBox()

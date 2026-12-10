@@ -242,20 +242,23 @@ namespace tShader.Preview
 			min = v < 0f ? -limit : 0f;
 		}
 
-		// P6e: a Float node with its own range (min and max, set in its Properties) uses it instead of the automatic one; a value outside it still
+		// P6e / P6m: a Float or Vector2 node with its own range (min and max, set in its Properties; a Vector2's X and Y share it) uses it instead of the automatic one; a value outside it still
 		// widens it. When the node's range was removed again the automatic range comes back.
 		private void ApplyRange(GraphNode node, NodeDef def, PreviewParam param)
 		{
 			if (param.IsColor)
 				return;
 			if (reader.Range(node, def, out float low, out float high)) {
-				param.Min[0] = Math.Min(low, param.Value[0]);
-				param.Max[0] = Math.Max(high, param.Value[0]);
+				for (int i = 0; i < param.Value.Length; i++) {
+					param.Min[i] = Math.Min(low, param.Value[i]);
+					param.Max[i] = Math.Max(high, param.Value[i]);
+				}
 				param.Ranged = true;
 			}
 			else if (param.Ranged) {
 				param.Ranged = false;
-				ChooseRange(param, 0, null);
+				for (int i = 0; i < param.Value.Length; i++)
+					ChooseRange(param, i, null);
 			}
 		}
 

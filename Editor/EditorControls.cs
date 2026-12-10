@@ -125,6 +125,8 @@ namespace tShader.Editor
 		// P6e: the Float Properties popup (size, and the largest number a range box accepts)
 		public int PropsWidth => 220;
 		public int PropsHeight => 100;
+		// P6m: how far the Min / Max row moves down for each extra slider
+		public int PropsRowPitch => 28;
 		public float PropsLimit => 100000f;
 		public float NodeBottomPad => 6f;
 		// P6k2: the per-node thumbnail (canvas units): the toggle in the node's header, the square under the node's values, and what runs it

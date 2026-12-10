@@ -39,8 +39,8 @@ namespace tShader.Core.Codegen
 			// P6f: the first property node that is not a scalar or a color. Exposed it is a float2 parameter (uName), unexposed the pair is baked in.
 			Add(new NodeDef {
 				Type = "Vector2", DisplayName = "Vector2", Category = "Input", IsProperty = true,
-				Info = "Two numbers, X and Y, in one value. Exposed works like on Float: on gives a live parameter (the preview panel shows an X slider and a Y slider, and your mod code gets a Vector2 field), off bakes the pair into the shader. Click the value row to type both numbers, separated by a comma or a space, for example 0.5, 0.5. Plug Out into a two-number input such as Tiling, Offset, Center or the ranges of Remap.",
-				Values = { TextVal("name", "Vec"), NumVal("value", 0, 0, 0, 0), NumVal("exposed", 0, 1, 1) },
+				Info = "Two numbers, X and Y, in one value. Exposed works like on Float: on gives a live parameter (the preview panel shows an X slider and a Y slider, and your mod code gets a Vector2 field), off bakes the pair into the shader. Click the value row to type both numbers, separated by a comma or a space, for example 0.5, 0.5. Plug Out into a two-number input such as Tiling, Offset, Center or the ranges of Remap. Right-click, Properties, opens an X and a Y slider with one Min and Max range for both; the preview panel's sliders use it.",
+				Values = { TextVal("name", "Vec"), NumVal("value", 0, 0, 0, 0), NumVal("exposed", 0, 1, 1), HiddenNum("min", 0), HiddenNum("max", 0) },
 				Outputs = { Out("Out", PortType.Vec2, "{Param}") }
 			});
 			Add(new NodeDef {

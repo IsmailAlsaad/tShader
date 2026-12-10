@@ -1029,19 +1029,30 @@ namespace tShader.Editor
 			NodeDef def = menuNode == null ? null : table.Get(menuNode.Type);
 			if (def == null || !graph.Nodes.Contains(menuNode))
 				return;
+			// P6m: a Float has one slider, a Vector2 two (X and Y) over one shared range
+			int count = def.Outputs.Count == 0 ? 1 : Math.Max(1, PortRules.Components(def.Outputs[0].Type));
 			List<float> numbers = colorReader.Numbers(menuNode, def, "value");
-			if (numbers.Count < 1)
+			if (numbers.Count < count)
 				return;
 			bool stored = colorReader.Range(menuNode, def, out float low, out float high);
-			if (!stored)
-				ModContent.GetInstance<PreviewSystem>().AutoRange(numbers[0], out low, out high);
-			floatProps.Open(menuNode, colorReader.Text(menuNode, def, "name"), numbers[0], stored, low, high, menus.Anchor, lastCanvasRect);
+			if (!stored) {
+				// no range of its own: the boxes show the span of the automatic ranges of the components, so they hold numbers the sliders really run over
+				PreviewSystem previewSystem = ModContent.GetInstance<PreviewSystem>();
+				low = float.MaxValue;
+				high = float.MinValue;
+				for (int i = 0; i < count; i++) {
+					previewSystem.AutoRange(numbers[i], out float autoLow, out float autoHigh);
+					low = Math.Min(low, autoLow);
+					high = Math.Max(high, autoHigh);
+				}
+			}
+			floatProps.Open(menuNode, colorReader.Text(menuNode, def, "name"), numbers.Take(count).ToArray(), stored, low, high, menus.Anchor, lastCanvasRect);
 		}
 
 		// Writes the popup's live value (and its range once the user typed one) into the node and the preview. No undo step yet.
 		private void WriteProps(EditorSystem editor)
 		{
-			colorReader.SetNumbers(floatProps.Node, "value", new List<float> { floatProps.Value });
+			colorReader.SetNumbers(floatProps.Node, "value", floatProps.Values.ToList());
 			if (floatProps.RangeEdited)
 				colorReader.SetRange(floatProps.Node, floatProps.Min, floatProps.Max);
 			editor.RefreshPreview();
@@ -1055,18 +1066,18 @@ namespace tShader.Editor
 				return;
 			GraphNode node = floatProps.Node;
 			bool rangeChanged = floatProps.RangeEdited && (!floatProps.OriginalHadRange || floatProps.Min != floatProps.OriginalMin || floatProps.Max != floatProps.OriginalMax);
-			bool changed = accept && floatProps.Changed && (floatProps.Value != floatProps.OriginalValue || rangeChanged);
+			bool changed = accept && floatProps.Changed && (floatProps.ValuesChanged || rangeChanged);
 			if (changed)
 				WriteProps(editor);
 			else if (floatProps.Changed) {
-				colorReader.SetNumbers(node, "value", new List<float> { floatProps.OriginalValue });
+				colorReader.SetNumbers(node, "value", floatProps.OriginalValues.ToList());
 				if (floatProps.OriginalHadRange)
 					colorReader.SetRange(node, floatProps.OriginalMin, floatProps.OriginalMax);
 				else
 					colorReader.ClearRange(node);
 				editor.RefreshPreview();
 			}
-			string summary = node.Id + ": value = " + floatProps.Value.ToString("0.###", CultureInfo.InvariantCulture)
+			string summary = node.Id + ": value = " + string.Join(", ", floatProps.Values.Select(v => v.ToString("0.###", CultureInfo.InvariantCulture)))
 				+ (floatProps.RangeEdited ? ", range " + floatProps.Min.ToString("0.###", CultureInfo.InvariantCulture) + " to " + floatProps.Max.ToString("0.###", CultureInfo.InvariantCulture) : "") + ".";
 			floatProps.Close();
 			if (changed) {
