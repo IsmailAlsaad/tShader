@@ -49,6 +49,15 @@ Legend: `[ ]` not started, `[~]` applied untested, `[x]` tested done. One chat =
   - [x] P6o "+ New graph" row pinned to the top of the Open list (tested)
   - [x] P6m Vector2 gets the Properties entry in its right-click menu, like Float (tested)
   - [x] P6n Split output labels follow the naming of the thing being split (X Y Z, U V, R G B A) (tested)
+- [ ] S0 Standalone prep: freeze the mod, golden outputs, move the repo
+- [ ] S1 Spike: FNA window, in-process shader compile, text, dialogs
+- [ ] S2 tShader.Core library and golden check
+- [ ] S3 App shell and UI foundation
+- [ ] S4 Preview and compile
+- [ ] S5 Editor: canvas, nodes, wires
+- [ ] S6 Editor: menus, fields, pickers, thumbnails
+- [ ] S7 Files, settings, import and export
+- [ ] S8 Release and cleanup
 
 ## Decisions
 - Separate dev-tool mod, client-only, singleplayer-only, depends on nothing.
@@ -56,6 +65,7 @@ Legend: `[ ]` not started, `[~]` applied untested, `[x]` tested done. One chat =
 - Wiring changes recompile; value/color/texture changes set parameters only.
 - Restricted node vocabulary: anything outside the node table is a warning, not a guess.
 - Dropped by Ismail (roadmap cleanup chat), not planned: Pick Sprite (the old P6h and its follow-ups), comments and groups, the primitive-trail template, a live link to a running weapon, importing hand-written `.fx` files, and color swatch boxes for Vec3 and Vec4 default inputs. The game-UI button that opens the editor is something Ismail adds himself.
+- tShader moves from a tModLoader mod to a standalone Windows application (see Standalone migration). Once S0 is done this replaces the "Separate dev-tool mod, client-only, singleplayer-only" decision, and the mod gets no more features.
 
 ## P0 Foundation
 **Goal:** the mod loads, the repo is healthy, and the two biggest unknowns are answered.
@@ -608,6 +618,77 @@ fxc source: `fxc.exe` is Microsoft's binary (the copy in the Luminance repo is t
 - [ ] P6k3: the frame rate with a large graph fully expanded is acceptable (if not, note the node count and we add a limit back or a draw-only-visible rule).
 - [ ] P6k2: the Output node has no toggle; zoomed far out the toggle is not clickable but the open thumbnails still draw; nothing is written to the graph file (Save, close, reopen: all thumbnails closed).
 
+## Standalone migration (S0 to S8)
+**Goal:** tShader runs as its own Windows program with everything the mod's editor does today. Terraria is not needed to use it. The shaders it exports still run in tModLoader mods.
+
+**Decisions:**
+- C#, .NET 10 (LTS), FNA from source (git submodule in `lib\FNA`) with the fnalibs native DLLs, Windows x64 only. FNA is what tModLoader draws with and loads the same `fx_2_0` effects, so the preview should match the game.
+- The existing UI is ported, not rewritten: same look, same controls, same hotkeys. No Dear ImGui.
+- Text is drawn with FontStashSharp (source reference) and a bundled font whose license allows shipping.
+- Shaders are compiled in-process with `d3dcompiler_47.dll` (part of Windows) if S1 proves it; otherwise `fxc.exe` as today.
+- The shader contract, the graph JSON format, the embedded graph block and the exported C# stub do not change. A graph or an `.fx` made by the mod opens in the app.
+- Sounds: the app starts silent (vanilla sounds cannot be shipped). The Mute button comes back only if Ismail adds sound files.
+- Chat commands are not ported. Buttons and menus cover the editor actions; the graph check, graph gen and node table checks move to `tShader.Check`. `/tshader watch` (recompile hand-edited `.fx` files) is not ported.
+- Same GitHub repo. The last mod version is the tag `mod-final`.
+
+**Layout after the migration** (namespace = project name plus folder path):
+- `tShader.Core\` class library with no FNA and no UI: `Graph\`, `Codegen\`, `Compile\`, `Export\`.
+- `tShader.App\` the program: `Editor\`, `Preview\`, `Common\`, `Platform\` (window, input, dialogs, clipboard, settings, log), `Assets\`.
+- `tShader.Check\` console program that tests Core against the golden outputs.
+- `tests\Golden\`, `docs\`, `tools\`, `lib\` (submodules), `tShader.sln`.
+
+**Rules during the migration:** one phase per chat; every phase ends with something that runs; move code with as few changes as possible and fix or improve in later patches; no `ModSystem` replacements through statics (objects are created once at startup and passed in).
+
+### S0 Prep and baseline (before any code moves)
+**Steps:**
+1. Commit and push everything, then `git tag mod-final` and `git push origin mod-final`.
+2. In game, run `/tshader graph gen <name>` for every graph in `docs\TestGraphs\` and `Graphs\`. Copy the resulting `Assets\Generated\*.fx` into `tests\Golden\`. For graphs that are meant to fail, save the messages from `client.log` as `tests\Golden\<name>.txt`. Commit.
+3. Install the SDK: `winget install Microsoft.DotNet.SDK.10`.
+4. Move the repo folder out of `ModSources` (preferably out of OneDrive too), so tModLoader stops seeing it as a mod.
+5. Update by hand: the default `$Root` in `patch_template.ps1`; `PROJECT_CONTEXT.md` and the Project instructions (paths, build with `dotnet build`, drop the singleplayer and vanilla-art rules, never reference Terraria from tShader code); check `index_codebase.py` for hardcoded paths and make it skip `lib\`, `bin\`, `obj\`.
+**Done when:** the tag is on GitHub, the golden files are committed and a patch dry run works from the new folder.
+
+### S1 Spike (prove the risky parts first)
+**Build:** the solution, the FNA submodule, fnalibs copied to the output folder, and a window that:
+1. compiles a golden `.fx` through `d3dcompiler_47.dll` (target `fx_2_0`),
+2. loads it with `new Effect(device, bytes)` and draws an animated quad,
+3. draws text with FontStashSharp,
+4. opens a native file dialog and a native folder dialog.
+**Test:** the quad looks like it did in game; a broken shader gives a readable error with a line number; an `.fxc` made in-process also loads and draws in a tModLoader mod (it is what Export ships).
+**Fallback:** if in-process compile fails either test, keep `FxcRunner` and the Windows SDK requirement.
+
+### S2 Core library
+**Move:** `Core\Graph`, `Core\Codegen`, `Core\Export`, the compiler, `NameRules`, `HexColor`, `EditorHistory` if it stays free of graphics types, and `Assets\Templates` as a file shipped with the program.
+**Replace:** `NodeTableSystem` and `ModContent.GetInstance` with constructor arguments; `Mod.Logger` with a small log interface; `ModSourceFinder` with explicit workspace and template paths; `TShaderConfig` with a plain settings class. `StubWriter` keeps writing `Terraria` code: that is its output, not a dependency.
+**Add:** `tShader.Check`: runs the node table self-check, generates every graph and compares byte for byte with `tests\Golden\`.
+**Done when:** every golden file matches and `tShader.Core` references neither FNA nor tModLoader.
+
+### S3 App shell and UI foundation
+**Build:** the main loop, resizable window, own UI scale setting, mouse, wheel, keys with repeat, text typing (`TextInputEXT`), clipboard, a 1x1 white texture in place of `MagicPixel`, `UiDraw`, `UiTextInput`, a plain "this click is used" flag in place of `UiOcclusion`, `CrashGuard`, a log file and on-screen messages in place of chat.
+**Test:** a test screen with buttons, a text field and a scrolling list; typing, paste, resize, UI scale 75% and 150%, minimize and restore.
+
+### S4 Preview and compile
+**Build:** `ShaderHelper` (own device, `globalTime` from a timer), `PreviewTextures`, `PreviewSystem`, `PreviewPanel`, compile off the main thread. A graph can be opened from the command line or a file dialog.
+**Test:** every golden graph previews like it did in game; sliders and colors change the picture with no recompile; textures load; alpha and additive blending match; a failed compile keeps the old shader.
+
+### S5 Editor: canvas
+**Build:** `EditorSystem`, `EditorPanel`, `EditorLayout`, `EditorControls`, `GraphEditing`, clipboard, undo and redo: pan, zoom, nodes, wires, selection, marquee, Compile, cost readout. The editor fills the window instead of floating over the game, and the preview is a panel inside it.
+**Test:** the P4a and P4b1 to P4b3 checklists, ignoring the game-only lines.
+
+### S6 Editor: menus and fields
+**Build:** `EditorMenus` (search, node menu, Info, rename, leave popup), `EditorValueEdit`, input default boxes, `EditorColorPicker`, `EditorFloatProps`, `ThumbnailSystem`.
+**Test:** the P6 checklists, ignoring sounds, keybinds and chat commands.
+
+### S7 Files, settings, import and export
+**Build:** workspace folder (default `Documents\tShader\Graphs`, changeable), test graphs shipped read-only as examples, Open, Save, Save As, recovery file, unsaved-changes question also when the window is closed, Import, Export with the real folder dialog and the last target mod remembered, `settings.json` in `%AppData%\tShader`.
+**Test:** the P4b4d and P5 checklists; copy old `Graphs\` files into the workspace and open them; export into the Weapon Reworks mod and use the shader in game.
+
+### S8 Release and cleanup
+**Build:** self-contained `win-x64` publish (users install nothing), version number, a zip on GitHub Releases, third-party license files (FNA, SDL, FontStashSharp, the font), new `README.md` and `TUTORIAL.md`, app icon (Ismail makes it: `tShader.App\Assets\icon.ico` with 16, 32, 48 and 256 px). Delete the mod leftovers (`build.txt`, `description*.txt`, localization, mod icons, `Properties\launchSettings.json`).
+**Test:** unzip on a PC or user account without the .NET SDK and run the whole tutorial. If the mod was ever put on the Workshop, mark it as discontinued there.
+
+**Order and size:** S0 is manual; S1, S3, S4, S7 and S8 are about one patch each; S2, S5 and S6 may need two. S2 and later move files, so each patch comes with the manual move and delete commands (the patch engine cannot move or delete).
+
 ## Expansion backlog
 Numbers are kept so references elsewhere in this file still work; ideas that were removed are gone for good.
 2. Per-node preview thumbnails. Moved into P6k (two patches, see the P6 section).
@@ -619,3 +700,4 @@ Numbers are kept so references elsewhere in this file still work; ideas that wer
 12. Combine node (Float inputs into Vec2, Vec3 or Vec4; the inverse of Split). It would also lift the rule that widening a vector is an error. Proposed after P6g, not asked for yet.
 14. Vector3 and Vector4 property nodes (P6f adds only Vector2; Split already works on the vector types other nodes produce).
 15. Save the open or closed state of the P6k thumbnails in the graph file (the first version keeps it for the session only; it would be an editor-only field like a node's position, ignored by codegen and the signature).
+16. Note only, not planned: after the migration, the tShader mod could come back as a small companion that lists the shaders currently active in game, previews them, and lets the player adjust their parameters in real time. Parameters only: no node editing and no recompile.
