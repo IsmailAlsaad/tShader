@@ -44,6 +44,8 @@ namespace tShader.Editor
 		SaveAs,
 		// a file was picked in the Open list (Text = its path relative to the mod source folder)
 		OpenFile,
+		// P6o: the pinned "+ New graph" row of the Open list was picked (the popup is already closed; the panel starts the new graph, through the P6l question when needed)
+		NewGraph,
 		// P6l: Save / Leave was pressed in the leave-unsaved popup (the popup is already closed; the panel carries the answer out)
 		LeaveSave,
 		LeaveLeave
@@ -75,6 +77,8 @@ namespace tShader.Editor
 		private Rectangle rect;
 		private Rectangle layoutBounds;
 		private int hot;
+		// P6o: the mouse is over the pinned "+ New graph" row of the Open list
+		private bool newHot;
 		private int scroll;
 		private Vector2 lastMouse;
 		private string hint = "";
@@ -215,6 +219,7 @@ namespace tShader.Editor
 					openRows.Add(new OpenRow { Text = file.Name, RelativePath = file.RelativePath });
 			}
 			hot = Math.Max(0, openRows.FindIndex(r => !r.Header));
+			newHot = false;
 			scroll = 0;
 		}
 
@@ -304,6 +309,7 @@ namespace tShader.Editor
 				}
 				scroll = Math.Max(0, Math.Min(scroll, openRows.Count - rows));
 				if (inside && mouse != lastMouse) {
+					newHot = NewRowRect().Contains(mouse.ToPoint());
 					int row = OpenRowAt(mouse);
 					if (row >= 0 && !openRows[row].Header)
 						hot = row;
@@ -359,6 +365,11 @@ namespace tShader.Editor
 					}
 				}
 				else if (Kind == MenuKind.Open) {
+					if (NewRowRect().Contains(mouse.ToPoint())) {
+						result.Kind = MenuResultKind.NewGraph;
+						Close();
+						return result;
+					}
 					int row = OpenRowAt(mouse);
 					if (row >= 0 && !openRows[row].Header) {
 						result.Kind = MenuResultKind.OpenFile;
@@ -443,6 +454,12 @@ namespace tShader.Editor
 			}
 
 			if (Kind == MenuKind.Open) {
+				// P6o: the pinned row, in its own color, with a thin line under it; the list scrolls below it
+				Rectangle newRow = NewRowRect();
+				if (newHot)
+					UiDraw.Fill(spriteBatch, newRow, controls.MenuHover);
+				UiDraw.Text(spriteBatch, "+ New graph", new Vector2(newRow.X + 10, newRow.Y + 2), controls.OpenNewColor, 0.8f);
+				UiDraw.Fill(spriteBatch, new Rectangle(newRow.X, newRow.Bottom - 1, newRow.Width, 1), controls.PanelBorder);
 				int visible = Math.Min(openRows.Count, controls.OpenMaxRows);
 				for (int i = 0; i < visible; i++) {
 					int index = scroll + i;
@@ -584,7 +601,7 @@ namespace tShader.Editor
 			}
 			else if (Kind == MenuKind.Open) {
 				width = controls.OpenWidth;
-				height = pad * 2 + Math.Max(1, Math.Min(openRows.Count, controls.OpenMaxRows)) * controls.MenuItemHeight;
+				height = pad * 2 + (1 + Math.Max(1, Math.Min(openRows.Count, controls.OpenMaxRows))) * controls.MenuItemHeight;
 			}
 			else if (Kind == MenuKind.LeaveUnsaved) {
 				width = controls.LeaveWidth;
@@ -654,11 +671,18 @@ namespace tShader.Editor
 			public string RelativePath;
 		}
 
-		// Visible row i of the Open list (no filter field above it).
+		// P6o: the pinned "+ New graph" row, first in the Open popup (it does not scroll).
+		private Rectangle NewRowRect()
+		{
+			int pad = controls.MenuPadding;
+			return new Rectangle(rect.X + pad, rect.Y + pad, rect.Width - 2 * pad, controls.MenuItemHeight);
+		}
+
+		// Visible row i of the Open list (no filter field above it; the pinned New graph row is above row 0).
 		private Rectangle OpenRowRect(int i)
 		{
 			int pad = controls.MenuPadding;
-			return new Rectangle(rect.X + pad, rect.Y + pad + i * controls.MenuItemHeight, rect.Width - 2 * pad, controls.MenuItemHeight);
+			return new Rectangle(rect.X + pad, rect.Y + pad + (i + 1) * controls.MenuItemHeight, rect.Width - 2 * pad, controls.MenuItemHeight);
 		}
 
 		// Index into openRows of the visible row under the mouse, or -1.

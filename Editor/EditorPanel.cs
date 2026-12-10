@@ -1366,6 +1366,11 @@ namespace tShader.Editor
 					editor.Open(result.Text);
 					break;
 				}
+				case MenuResultKind.NewGraph: {
+					// same as /tshader editor new: unsaved changes go through the P6l question first
+					editor.New();
+					break;
+				}
 				case MenuResultKind.LeaveSave: {
 					if (editor.SavedName != null) {
 						editor.Save(null);

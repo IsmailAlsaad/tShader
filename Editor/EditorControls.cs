@@ -94,6 +94,8 @@ namespace tShader.Editor
 		// P4b4d: the Open list
 		public int OpenWidth => 280;
 		public int OpenMaxRows => 12;
+		// P6o: the pinned "+ New graph" row of the Open list
+		public Color OpenNewColor => new Color(130, 220, 140);
 		public int RenameWidth => 240;
 		public int NameMaxLength => 32;
 
