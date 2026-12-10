@@ -30,7 +30,7 @@ Legend: `[ ]` not started, `[~]` applied untested, `[x]` tested done. One chat =
   - [x] P5c Import button: file dialog for a .fx made by tShader, replaces the open graph with the embedded one (tested)
   - [x] P5d tutorial graph `docs/TestGraphs/tutorial.json` and `docs/TUTORIAL.md` (tested)
   - [x] P5e test pass (Ismail reported all tests passed)
-- [ ] P6 Editor additions (planned from Ismail's notes after P5, nothing built yet; see the P6 section)
+- [x] P6 Editor additions (P6a to P6o, all tested; the P6 section below keeps the designs and test lists)
   - [x] P6a editor open/close keybind (the comma key since P6d2), + Node button removed (tested)
   - [x] P6b menu sounds (clicks, drags, buttons, popups; tested)
   - [x] P6c search menu: collapsible category sub-menus (tested)
@@ -46,9 +46,9 @@ Legend: `[ ]` not started, `[~]` applied untested, `[x]` tested done. One chat =
   - [x] P6k3 thumbnails: no limit on open ones, "Expand nodes" / "Collapse nodes" button, Mute button moved into the canvas's top-left corner (tested)
   - [x] P6k4 fix: thumbnail compiles on one dedicated worker thread instead of a thread-pool task each (Expand nodes on a big graph starved the pool: FastParallelFor deadlock, then access violation) (tested)
   - [x] P6l unsaved-changes popup ("Save" / "Leave" / x) instead of the press-twice warning when leaving a graph (tested)
-  - [~] P6o "+ New graph" row pinned to the top of the Open list (applied, untested)
-  - [~] P6m Vector2 gets the Properties entry in its right-click menu, like Float (applied, untested)
-  - [~] P6n Split output labels follow the naming of the thing being split (X Y Z, U V, R G B A) (applied, untested)
+  - [x] P6o "+ New graph" row pinned to the top of the Open list (tested)
+  - [x] P6m Vector2 gets the Properties entry in its right-click menu, like Float (tested)
+  - [x] P6n Split output labels follow the naming of the thing being split (X Y Z, U V, R G B A) (tested)
 
 ## Decisions
 - Separate dev-tool mod, client-only, singleplayer-only, depends on nothing.
@@ -558,9 +558,9 @@ fxc source: `fxc.exe` is Microsoft's binary (the copy in the Luminance repo is t
 11. P6k1 [x]: `Core/Codegen/GraphSorter.cs` (`SortFrom`), `HlslEmitter.cs` (probe mode), `GraphGen.cs` (`EmitFor` probe arguments), `ProbeGen.cs` (new, the command), `Core/Compile/ShaderWatcher.cs` (`TShaderCommand` routing, not `EditorSystem`), `Core/Graph/GraphFolders.cs` (`ProbeFolder`); no test graph of its own (uses `kitchen_sink.json`).
 12. P6k2 [x]: `Preview/ThumbnailSystem.cs` (new: open set, signature, debounce, compile queue, drawing), `Preview/PreviewSystem.cs` (`PushParams` public, `ApplyTexturesTo`), `Editor/EditorLayout.cs` (grown node height, toggle and thumbnail rectangles), `EditorPanel.cs` (toggle, click, draw), `EditorControls.cs` (sizes and colors), `EditorSystem.cs` (`Version`).
 13. P6l [x]: `Editor/EditorMenus.cs` (`LeaveUnsaved` popup, centered Save As), `EditorSystem.cs` (`LeaveStage`, `AskLeave`, the old `Discard` guard and `ImportCheck` removed), `EditorPanel.cs` (modal handling, `SyncLeave`), `EditorControls.cs`, `Preview/PreviewPanel.cs` (hidden while the question is open).
-14. P6o [~]: `Editor/EditorMenus.cs` (pinned first row of the Open list), `EditorPanel.cs`, `EditorControls.cs`.
-15. P6m [~]: `Editor/EditorMenus.cs` (Properties item for Vector2), `EditorFloatProps.cs` or a sibling, `EditorPanel.cs`, `Core/Codegen/NodeTable.cs` (hidden `min` and `max` on Vector2), `Preview/PreviewSystem.cs` (`ApplyRange` for two components).
-16. P6n [~]: `Core/Codegen/SplitWidths.cs` (naming family), `NodeTable.cs` (families on outputs, Info text), `Editor/EditorLayout.cs` and `EditorPanel.cs` (labels).
+14. P6o [x]: `Editor/EditorMenus.cs` (pinned first row of the Open list), `EditorPanel.cs`, `EditorControls.cs`.
+15. P6m [x]: `Editor/EditorMenus.cs` (Properties item for Vector2), `EditorFloatProps.cs` or a sibling, `EditorPanel.cs`, `Core/Codegen/NodeTable.cs` (hidden `min` and `max` on Vector2), `Preview/PreviewSystem.cs` (`ApplyRange` for two components).
+16. P6n [x]: `Core/Codegen/SplitWidths.cs` (naming family), `NodeTable.cs` (families on outputs, Info text), `Editor/EditorLayout.cs` and `EditorPanel.cs` (labels).
 **Test checklist:**
 - [ ] P6a: the keybind (default: the comma key, was the period until P6d2) appears in Mod Controls, opens the editor (a new graph when none is open) and closes it again, also with the cursor over the editor; it does nothing while typing in a text field, the rename box, the search box, the color picker hex field or the vanilla chat; it does nothing on a server or in the main menu.
 - [ ] P6a: the + Node button is gone, the other five buttons are visible without overlapping at the minimum panel width, zoom 0.5, 1, 2, in full screen and at UI scale 75% and 150%; right-click on empty canvas and a wire dropped on empty canvas still open the search menu.
