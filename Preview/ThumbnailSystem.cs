@@ -259,7 +259,7 @@ namespace tShader.Preview
 
 		// Draws the open thumbnail of a node at pos (canvas units). Called from inside the canvas batch (matrix and raster are that batch's); the batch is
 		// ended and restarted around the effect pass and is in the same state again when this returns.
-		public void Draw(SpriteBatch spriteBatch, GraphNode node, NodeDef def, Vector2 pos, int outputCount, Matrix matrix, RasterizerState raster, EditorControls c)
+		public void Draw(SpriteBatch spriteBatch, GraphNode node, NodeDef def, Vector2 pos, int outputCount, Matrix matrix, RasterizerState raster, EditorControls c, EditorLayout layout)
 		{
 			if (!thumbs.TryGetValue(node.Id, out Thumb thumb))
 				return;
@@ -291,7 +291,7 @@ namespace tShader.Preview
 				}
 			}
 
-			string label = def.Outputs[Math.Min(thumb.Port, def.Outputs.Count - 1)].Name + (outputCount > 1 ? "  (click: next)" : "");
+			string label = layout.OutputLabel(node, def, Math.Min(thumb.Port, def.Outputs.Count - 1)) + (outputCount > 1 ? "  (click: next)" : "");
 			UiDraw.FillF(spriteBatch, pos, new Vector2(UiDraw.TextWidth(label, c.ValueTextScale) + 6f, 13f), c.ThumbLabelBack);
 			UiDraw.Text(spriteBatch, label, pos + new Vector2(3f, 0f), Color.White, c.ValueTextScale);
 		}

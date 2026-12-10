@@ -96,7 +96,7 @@ tModLoader/other bases -> project types:
     +Arithmetic:int +Textures:int +Ps20Arithmetic:int +Ps20Textures:int +Ps30Slots:int +Add(NodeDef) +AddEpilogue() +Check(string) +Describe()
 **NodeDef.cs** uses: PortType
   class PortDef
-    +Name:string +Type:PortType +Default:string +Expr:string
+    +Name:string +Type:PortType +Default:string +Expr:string +Family:string
   class ValueDef
     +Key:string +IsText:bool +TextDefault:string +NumberDefaults:List<float> +Min:float +Max:float +Hidden:bool
   class NodeDef
@@ -121,7 +121,7 @@ tModLoader/other bases -> project types:
     +Run(Mod,string)
 **SplitWidths.cs** uses: GraphEdge, GraphModel, GraphNode, NodeDef, NodeTable, PortDef, PortRules, PortType
   class SplitWidths
-    +Counts(GraphModel,NodeTable)
+    +Counts(GraphModel,NodeTable) +Labels(Dictionary<string, int>)
 **TextureSlots.cs** uses: GraphModel, GraphNode, NodeDef, NodeTable, NodeValueReader
   class TextureSlotMap
     +SlotOf:Dictionary<string, int> +FileOf:SortedDictionary<int, string> +Errors:List<string>
@@ -220,7 +220,7 @@ tModLoader/other bases -> project types:
     +UndoCount:int +RedoCount:int +Reset(GraphModel) +Commit(GraphModel,int) +TryUndo(out GraphModel) +TryRedo(out GraphModel)
 **EditorLayout.cs** uses: EditorControls, GraphEdge, GraphModel, GraphNode, NodeDef, NodeTable, PortType
   class EditorLayout
-    +Rows(NodeDef) +Size(NodeDef) +OutputCounts:Dictionary<string, int> +OutputCount(GraphNode,NodeDef) +Rows(GraphNode,NodeDef) +Size(GraphNode,NodeDef) +OpenThumbs:HashSet<string> +HasThumb(GraphNode,NodeDef) +ThumbOpen(GraphNode,NodeDef) +ThumbHeight(GraphNode,NodeDef) +TogglePos(GraphNode) +ToggleContains(GraphNode,Vector2) +ThumbPos(GraphNode,NodeDef) +ThumbContains(GraphNode,NodeDef,Vector2) +RowTop(GraphNode,int) +InputPort(GraphNode,int) +OutputPort(GraphNode,int) +ValueTop(GraphNode,NodeDef,int) +Contains(GraphNode,NodeDef,Vector2) +NodesById(GraphModel) +EdgeEnds(Dictionary<string, GraphNode>,NodeTable,GraphEdge,out Vector2,out Vector2,out PortType) +WirePoints(Vector2,Vector2) +FindPort(GraphModel,NodeTable,Vector2,float,bool?,GraphNode,out GraphNode,out int,out bool) +HitEdge(GraphModel,NodeTable,Vector2,float) +EdgesInBox(GraphModel,NodeTable,Vector2,Vector2)
+    +Rows(NodeDef) +Size(NodeDef) +OutputCounts:Dictionary<string, int> +OutputCount(GraphNode,NodeDef) +OutputLabels:Dictionary<string, string > +OutputLabel(GraphNode,NodeDef,int) +Rows(GraphNode,NodeDef) +Size(GraphNode,NodeDef) +OpenThumbs:HashSet<string> +HasThumb(GraphNode,NodeDef) +ThumbOpen(GraphNode,NodeDef) +ThumbHeight(GraphNode,NodeDef) +TogglePos(GraphNode) +ToggleContains(GraphNode,Vector2) +ThumbPos(GraphNode,NodeDef) +ThumbContains(GraphNode,NodeDef,Vector2) +RowTop(GraphNode,int) +InputPort(GraphNode,int) +OutputPort(GraphNode,int) +ValueTop(GraphNode,NodeDef,int) +Contains(GraphNode,NodeDef,Vector2) +NodesById(GraphModel) +EdgeEnds(Dictionary<string, GraphNode>,NodeTable,GraphEdge,out Vector2,out Vector2,out PortType) +WirePoints(Vector2,Vector2) +FindPort(GraphModel,NodeTable,Vector2,float,bool?,GraphNode,out GraphNode,out int,out bool) +HitEdge(GraphModel,NodeTable,Vector2,float) +EdgesInBox(GraphModel,NodeTable,Vector2,Vector2)
 **EditorMenus.cs** uses: EditorControls, GraphFileEntry, NodeDef, TextInputResult, UiDraw, UiSound, UiSoundKind, UiTextInput
   enum MenuKind
     {None, Search, Node, Info, Rename, SaveAs, Open, LeaveUnsaved}
@@ -266,7 +266,7 @@ tModLoader/other bases -> project types:
     +Names:string +Has(string) +Get(string) +LoadFile(string,out string) +Dispose()
 **ThumbnailSystem.cs** uses: CrashGuard, EditorControls, EditorLayout, EditorSystem, EmitResult, FxcResult, FxcRunner, GraphFolders, GraphGen, GraphModel, GraphNode, GraphSignature, GraphSorter, ModSourceFinder, NodeDef, NodeTable, PreviewSystem, ShaderHelper, SortResult, UiDraw
   class ThumbnailSystem : ModSystem
-    +Open:HashSet<string> +Guard:CrashGuard +Toggle(string) +OpenAll(IEnumerable<string>) +CyclePort(string,int) +CloseAll() +OnWorldUnload()[ov] +Unload()[ov] +Update(EditorSystem,GraphModel,NodeTable,EditorLayout,EditorControls) +Draw(SpriteBatch,GraphNode,NodeDef,Vector2,int,Matrix,RasterizerState,EditorControls)
+    +Open:HashSet<string> +Guard:CrashGuard +Toggle(string) +OpenAll(IEnumerable<string>) +CyclePort(string,int) +CloseAll() +OnWorldUnload()[ov] +Unload()[ov] +Update(EditorSystem,GraphModel,NodeTable,EditorLayout,EditorControls) +Draw(SpriteBatch,GraphNode,NodeDef,Vector2,int,Matrix,RasterizerState,EditorControls,EditorLayout)
     class Thumb
       +Helper:ShaderHelper +Port:int +Version:int +SignedPort:int +Signature:string +ChangedAt:long +Pending:bool +LastHlsl:string +Request:int +EmitFailed:bool +Error:string
     class CompileJob

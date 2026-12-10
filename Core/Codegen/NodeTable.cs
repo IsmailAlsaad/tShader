@@ -34,7 +34,7 @@ namespace tShader.Core.Codegen
 				Type = "Color", DisplayName = "Color", Category = "Input", IsProperty = true,
 				Info = "A color with red, green, blue and alpha, each from 0 to 1. Exposed works like on Float: on gives a live parameter (change it with the sliders or the Hex box in the preview panel), off bakes the color in. Plug Out into a Multiply to tint another value.",
 				Values = { TextVal("name", "Color"), NumVal("value", 0, 0, 1, 1, 1, 1), NumVal("exposed", 0, 1, 1) },
-				Outputs = { Out("Out", PortType.Vec4, "{Param}") }
+				Outputs = { Out("Out", PortType.Vec4, "{Param}", "RGBA") }
 			});
 			// P6f: the first property node that is not a scalar or a color. Exposed it is a float2 parameter (uName), unexposed the pair is baked in.
 			Add(new NodeDef {
@@ -51,7 +51,7 @@ namespace tShader.Core.Codegen
 			Add(new NodeDef {
 				Type = "UV", DisplayName = "UV", Category = "Input",
 				Info = "The position of the pixel being drawn on the sprite, as two numbers from 0 to 1: (0, 0) is the top left corner and (1, 1) the bottom right. Inputs named UV already use it when left unconnected. Run it through Tiling/Offset or Rotate UV before a Texture Sample to move, repeat or spin the texture.",
-				Outputs = { Out("Out", PortType.Vec2, "coords") }
+				Outputs = { Out("Out", PortType.Vec2, "coords", "UV") }
 			});
 			Add(new NodeDef {
 				Type = "TextureSample", DisplayName = "Texture Sample", Category = "Texture", Textures = 1,
@@ -60,7 +60,7 @@ namespace tShader.Core.Codegen
 				Values = { TextVal("file", TextureSlots.NoFile), NumVal("slot", 0, 3, 0) },
 				Pre = { "float4 {id}_s = tex2D(uImage{slot}, {UV});" },
 				Outputs = {
-					Out("RGBA", PortType.Vec4, "{id}_s"), Out("R", PortType.Float, "{id}_s.r"), Out("G", PortType.Float, "{id}_s.g"),
+					Out("RGBA", PortType.Vec4, "{id}_s", "RGBA"), Out("R", PortType.Float, "{id}_s.r"), Out("G", PortType.Float, "{id}_s.g"),
 					Out("B", PortType.Float, "{id}_s.b"), Out("A", PortType.Float, "{id}_s.a")
 				}
 			});
@@ -127,19 +127,19 @@ namespace tShader.Core.Codegen
 				Info = "Spins UV around Center by Rotation, in radians (6.28 is one full turn). Center defaults to the middle of the sprite, (0.5, 0.5). Connect the result to a Texture Sample UV, and feed Time into Rotation (multiply it to set the speed) to make the texture spin.",
 				Inputs = { In("UV", PortType.Vec2, "coords"), In("Center", PortType.Vec2, "float2(0.5, 0.5)"), In("Rotation", PortType.Float, "0") },
 				Pre = { "float {id}_c = cos({Rotation});", "float {id}_s = sin({Rotation});" },
-				Outputs = { Out("Out", PortType.Vec2, "mul({UV} - {Center}, float2x2({id}_c, -{id}_s, {id}_s, {id}_c)) + {Center}") }
+				Outputs = { Out("Out", PortType.Vec2, "mul({UV} - {Center}, float2x2({id}_c, -{id}_s, {id}_s, {id}_c)) + {Center}", "UV") }
 			});
 			Add(new NodeDef {
 				Type = "TilingOffset", DisplayName = "Tiling/Offset", Category = "UV", Arithmetic = 1,
 				Info = "Multiplies UV by Tiling, then adds Offset. Tiling above 1 repeats the texture and below 1 zooms in; Offset slides it sideways or up and down. Connect the result to a Texture Sample UV.",
 				Inputs = { In("UV", PortType.Vec2, "coords"), In("Tiling", PortType.Vec2, "float2(1, 1)"), In("Offset", PortType.Vec2, "float2(0, 0)") },
-				Outputs = { Out("Out", PortType.Vec2, "{UV} * {Tiling} + {Offset}") }
+				Outputs = { Out("Out", PortType.Vec2, "{UV} * {Tiling} + {Offset}", "UV") }
 			});
 			// P6g: one channel per output. The expressions here only document what is emitted: the emitter swizzles the input itself (HlslEmitter.ChannelExpression),
 			// because the swizzle depends on the input's width. Costs nothing: a swizzle is free.
 			Add(new NodeDef {
 				Type = "Split", DisplayName = "Split", Category = "Channel", SplitsInput = true,
-				Info = "Splits a value into its channels, one float each: R, G, B and A, the same names Texture Sample uses. Only the channels the input really has are shown: a Color or Vec4 gives four, a Vec3 three, a Vec2 two and a Float one; with nothing connected all four show and each reads as the typed default. If you connect something narrower, the wires that left the channels that went away are removed (one Ctrl+Z puts them back). Use it to take the red channel as a mask, or the X of a UV on its own.",
+				Info = "Splits a value into its channels, one float each. The labels follow what is connected: U and V for a UV, R, G, B and A for a color or a Texture Sample, X, Y, Z and W for other vectors and for a single float, and R, G, B and A with nothing connected (saved graphs and the generated code always call them R, G, B and A). Only the channels the input really has are shown: a Color or Vec4 gives four, a Vec3 three, a Vec2 two and a Float one; with nothing connected all four show and each reads as the typed default. If you connect something narrower, the wires that left the channels that went away are removed (one Ctrl+Z puts them back). Use it to take the red channel as a mask, or the X of a UV on its own.",
 				Inputs = { In("In", PortType.Dynamic, "0") },
 				Outputs = { Out("R", PortType.Float, "{In}.x"), Out("G", PortType.Float, "{In}.y"), Out("B", PortType.Float, "{In}.z"), Out("A", PortType.Float, "{In}.w") }
 			});
@@ -164,9 +164,9 @@ namespace tShader.Core.Codegen
 			return new PortDef { Name = name, Type = type, Default = defaultExpr };
 		}
 
-		private PortDef Out(string name, PortType type, string expr)
+		private PortDef Out(string name, PortType type, string expr, string family = null)
 		{
-			return new PortDef { Name = name, Type = type, Expr = expr };
+			return new PortDef { Name = name, Type = type, Expr = expr, Family = family };
 		}
 
 		private ValueDef TextVal(string key, string defaultText)

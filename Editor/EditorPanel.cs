@@ -130,7 +130,9 @@ namespace tShader.Editor
 			GraphModel graph = editor.Graph;
 			NodeTable table = ModContent.GetInstance<NodeTableSystem>().Table;
 			slotMap = editor.Visible && graph != null && table != null ? editor.GetTextureSlots(table) : null;
-			layout.OutputCounts = editor.Visible && graph != null && table != null ? new SplitWidths().Counts(graph, table) : null;
+			SplitWidths splitWidths = new SplitWidths();
+			layout.OutputCounts = editor.Visible && graph != null && table != null ? splitWidths.Counts(graph, table) : null;
+			layout.OutputLabels = layout.OutputCounts == null ? null : splitWidths.Labels(layout.OutputCounts);
 			layout.OpenThumbs = thumbs.Open;
 			if (!editor.Visible || !DevToolGuard.Allowed || Main.gameMenu || graph == null) {
 				movingPanel = false;
@@ -1647,7 +1649,7 @@ namespace tShader.Editor
 				Vector2 port = layout.OutputPort(node, i);
 				DrawPort(spriteBatch, node, i, true, port, c.PortColor(def.Outputs[i].Type));
 				if (text) {
-					string label = UiDraw.Fit(def.Outputs[i].Name, c.TextScale, (int)(nodeSize.X / 2f - 12f));
+					string label = UiDraw.Fit(layout.OutputLabel(node, def, i), c.TextScale, (int)(nodeSize.X / 2f - 12f));
 					UiDraw.Text(spriteBatch, label, new Vector2(port.X - c.PortRadius - 4f - UiDraw.TextWidth(label, c.TextScale), layout.RowTop(node, i) + c.TextTopOffset), Color.White, c.TextScale);
 				}
 			}
@@ -1685,7 +1687,7 @@ namespace tShader.Editor
 			}
 			// P6k2: the open thumbnail, under the values (it does its own nested SpriteBatch pass for the effect, then returns to this batch's state)
 			if (layout.ThumbOpen(node, def))
-				thumbs.Draw(spriteBatch, node, def, layout.ThumbPos(node, def), layout.OutputCount(node, def), drawMatrix, scissor, c);
+				thumbs.Draw(spriteBatch, node, def, layout.ThumbPos(node, def), layout.OutputCount(node, def), drawMatrix, scissor, c, layout);
 		}
 	}
 }

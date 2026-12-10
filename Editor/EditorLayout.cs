@@ -42,6 +42,17 @@ namespace tShader.Editor
 			return def.Outputs.Count;
 		}
 
+		// P6n: the names drawn on a Split's outputs (U V, R G B A, X Y Z W), by node id. Refilled every frame with OutputCounts; any other node, or a Split not in it,
+		// shows its table names.
+		public Dictionary<string, string[]> OutputLabels { get; set; }
+
+		public string OutputLabel(GraphNode node, NodeDef def, int index)
+		{
+			if (def.SplitsInput && OutputLabels != null && node != null && node.Id != null && OutputLabels.TryGetValue(node.Id, out string[] names) && index < names.Length)
+				return names[index];
+			return def.Outputs[index].Name;
+		}
+
 		public int Rows(GraphNode node, NodeDef def)
 		{
 			return def == null ? 1 : Math.Max(1, Math.Max(def.Inputs.Count, OutputCount(node, def)));

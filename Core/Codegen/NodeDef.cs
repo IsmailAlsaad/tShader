@@ -17,6 +17,9 @@ namespace tShader.Core.Codegen
 		public string Default { get; set; }
 		// Outputs only: HLSL expression template for this output.
 		public string Expr { get; set; }
+		// P6n (outputs only, optional): how the channels of this output are named when a Split shows them, one letter per channel in order ("UV", "RGBA"). Null means X, Y, Z, W.
+		// Only the label drawn on the Split changes: wires, saved graphs and the HLSL keep the Split's stored output names (R, G, B, A).
+		public string Family { get; set; }
 	}
 
 	// A literal stored on the node itself (a property name, a slot number, a color).

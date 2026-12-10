@@ -46,6 +46,8 @@ namespace tShader.Core.Codegen
 				foreach (string line in def.Pre)
 					CheckTemplate(line, def, tokens, label + " Pre", problems);
 				foreach (PortDef port in def.Outputs) {
+					if (port.Family != null && (port.Type == PortType.Dynamic || port.Family.Length < PortRules.Components(port.Type) || port.Family.Length > 4 || !port.Family.All(char.IsLetter)))
+						problems.Add(label + " output '" + port.Name + "' has a naming family that does not fit its type (one letter per channel, at most four, none on a Dynamic output).");
 					if (string.IsNullOrWhiteSpace(port.Expr))
 						problems.Add(label + " output '" + port.Name + "' has no expression.");
 					else
